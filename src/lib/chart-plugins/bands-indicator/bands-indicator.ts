@@ -159,7 +159,7 @@ export class BandsIndicator extends PluginBase implements ISeriesPrimitive<Time>
       this._seriesData = cloneReadonly(this.series.data());
       this.calculateBands();
       this._timeIndices = new ClosestTimeIndexFinder(
-        this._bandsData as unknown as { time: number }[],
+        this._bandsData.map((band) => ({ time: band.time as number })),
       );
       return;
     }

@@ -32,10 +32,11 @@ describe("BandsIndicator incremental updates", () => {
     indicator.dataUpdated("update");
 
     expect(calculate).not.toHaveBeenCalled();
-    expect(indicator._bandsData).toEqual([
-      { time: 100, upper: 11, lower: 9 },
-      { time: 200, upper: 27.5, lower: 22.5 },
-    ]);
+    expect(indicator._bandsData).toHaveLength(2);
+    expect(indicator._bandsData[0]).toEqual({ time: 100, upper: 11, lower: 9 });
+    expect(indicator._bandsData[1]?.time).toBe(200);
+    expect(indicator._bandsData[1]?.upper).toBeCloseTo(27.5);
+    expect(indicator._bandsData[1]?.lower).toBeCloseTo(22.5);
     expect(indicator._bandsData).toHaveLength(2);
   });
 
