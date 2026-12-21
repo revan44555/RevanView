@@ -115,6 +115,26 @@ describe("chart realtime updates", () => {
     expect(ctx.liveCandleTs.current).toBe(1_700_000_040_500);
   });
 
+  it("ignores stale buffered live data within the current candle", async () => {
+    const { ctx, series } = makeContext();
+    const original = ctx.lastCandle.current;
+    ctx.liveCandleTs.current = 1_700_000_040_500;
+    const { replayBufferedLive } = await import("./chart-realtime.ts");
+
+    replayBufferedLive({
+      open: 100,
+      high: 102,
+      low: 99,
+      close: 101,
+      volume: 15,
+      timestamp: 1_700_000_040_400,
+    }, [{ time: 1_700_000_040 as Time, open: 100, high: 101, low: 99, close: 100 }], ctx);
+
+    expect(series.update).not.toHaveBeenCalled();
+    expect(ctx.lastCandle.current).toBe(original);
+    expect(ctx.liveCandleTs.current).toBe(1_700_000_040_500);
+  });
+
   it("ignores ticks older than the latest authoritative server candle", () => {
     const { ctx, series, volume } = makeContext();
     ctx.liveCandleTs.current = 1_700_000_060_000;

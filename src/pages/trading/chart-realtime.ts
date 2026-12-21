@@ -328,14 +328,20 @@ export function replayBufferedLive(
 ): void {
   if (!buffered) return;
   const liveTs = toUnixSeconds(buffered.timestamp);
+  const timestampMs = toUnixMs(buffered.timestamp);
   const lastHistBarSec = (chartData[chartData.length - 1]?.time as number) ?? 0;
-  if (Number.isNaN(liveTs) || liveTs <= 0 || liveTs < lastHistBarSec) return;
+  if (
+    Number.isNaN(liveTs) ||
+    liveTs <= 0 ||
+    liveTs < lastHistBarSec ||
+    (ctx.liveCandleTs.current > 0 && timestampMs < ctx.liveCandleTs.current)
+  ) return;
   const liveBar = liveBarFrom(buffered);
   if (!liveBar) return;
   try {
     ctx.series.update(liveBar);
     ctx.lastCandle.current = liveBar;
-    ctx.liveCandleTs.current = toUnixMs(buffered.timestamp);
+    ctx.liveCandleTs.current = timestampMs;
   } catch {
     /* safe to ignore — timestamp may be older than series */
   }
