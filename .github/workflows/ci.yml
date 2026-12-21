@@ -31,13 +31,23 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      # Restore ESLint's content-hash cache after npm ci (which recreates node_modules).
+      # Only unchanged files are skipped; changed source/config files are always linted.
+      - name: Restore ESLint cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/eslint/.eslintcache
+          key: eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-
+
       - name: Typecheck
         run: npm run typecheck
 
       # Warnings are errors here: the tree is at zero, and the React Compiler
       # advisories are the ones most likely to hide a real defect.
       - name: Lint
-        run: npm run lint -- --max-warnings=0
+        run: npm run lint -- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/.eslintcache --max-warnings=0
 
       - name: Test
         run: npm run test
