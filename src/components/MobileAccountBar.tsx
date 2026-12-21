@@ -1,4 +1,6 @@
 /** Slim mobile account summary strip (Balance / Equity / Margin / P&L). */
+import { cn } from "@/lib/utils";
+
 export function MobileAccountBar({
   balance,
   equity,
