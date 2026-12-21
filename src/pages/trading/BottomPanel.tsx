@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { BookOpen, Clock, Code2, Globe, History, Newspaper, TrendingUp } from "lucide-react";
+import { BookOpen, Clock, Code2, FlaskConical, Globe, History, Newspaper, TrendingUp } from "lucide-react";
 import { useAuthStore } from "../../services/store.tsx";
 import { useTradingStore } from "../../services/store.tsx";
 import {
