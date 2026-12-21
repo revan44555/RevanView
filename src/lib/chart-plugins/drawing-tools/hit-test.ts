@@ -1,4 +1,11 @@
-import { dist, distToSegment, type Pt, pointInBox } from "./geometry";
+import {
+  dist,
+  distToSegment,
+  type Pt,
+  pointInBox,
+  pointInEllipse,
+  pointInTriangle,
+} from "./geometry";
 import type { Hit, HitCursor, PriceKey, ResolvedEntry, TimeKey } from "./types";
 
 const HANDLE_TOLERANCE = 8;
@@ -44,8 +51,9 @@ function hitEntry(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
     case "channel":
       return hitChannel(e, p, tol);
     case "ellipse":
+      return hitEllipse(e, p, tol);
     case "triangle":
-      return hitBoxShape(e, p, tol);
+      return hitTriangle(e, p, tol);
     case "text":
       return hitText(e, p, tol);
     default:
@@ -71,12 +79,25 @@ function hitChannel(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
   return onMain || onOff ? bodyHit(e) : null;
 }
 
-// Ellipse / triangle: corner anchors resize, body = inside the bounding box.
-function hitBoxShape(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
+// Ellipse: the four bounding-box corners are resize handles, but the body
+// follows the actual ellipse rather than its rectangular bounds.
+function hitEllipse(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
   if (e.x1 === null || e.y1 === null || e.x2 === null || e.y2 === null) return null;
   const corner = rectCornerHit(e, p, tol);
   if (corner) return corner;
-  return pointInBox(p, e.x1, e.y1, e.x2, e.y2, tol.line) ? bodyHit(e) : null;
+  return pointInEllipse(p, e.x1, e.y1, e.x2, e.y2, tol.line) ? bodyHit(e) : null;
+}
+
+// Triangle: only its two stored anchors are resize handles. Its third vertex
+// is the midpoint of the top edge, matching renderTriangle().
+function hitTriangle(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
+  if (e.x1 === null || e.y1 === null || e.x2 === null || e.y2 === null) return null;
+  const anchor = anchorHit(e, p, tol);
+  if (anchor) return anchor;
+  const a = { x: (e.x1 + e.x2) / 2, y: e.y1 };
+  const b = { x: e.x2, y: e.y2 };
+  const c = { x: e.x1, y: e.y2 };
+  return pointInTriangle(p, a, b, c, tol.line) ? bodyHit(e) : null;
 }
 
 function hitText(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
