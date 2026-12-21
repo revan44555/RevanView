@@ -129,8 +129,10 @@ export function useCandles(
   timeframe: string,
   limit?: number,
   replayVersion?: number,
+  enabled = true,
 ) {
   return useQuery<MarketDataCandlesPayload, Error, Candle[]>({
+    enabled,
     // Include replayVersion in the query key so each replay session forces a
     // completely fresh query — React Query won't reuse structural sharing or
     // stale cache from a previous replay / normal session.
