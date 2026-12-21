@@ -126,15 +126,30 @@ export class SessionHighlighting extends PluginBase implements ISeriesPrimitive<
     this.dataUpdated("full");
   }
 
-  dataUpdated(_scope: DataChangedScope) {
-    // plugin base has fired a data changed event
-    // TODO: only update the last value if the scope is 'update'
-    this._backgroundColors = this.series.data().map((dataPoint) => {
-      return {
+  dataUpdated(scope: DataChangedScope) {
+    // Lightweight Charts reports "update" for a change to the latest bar or
+    // the append of a new latest bar. Recompute only that entry on live ticks;
+    // historical replacements still take the full-data path.
+    if (scope === "update") {
+      const last = this.series.data().at(-1);
+      if (last) {
+        const next = {
+          time: last.time,
+          color: this._highlighter(last.time),
+        };
+        const previous = this._backgroundColors.at(-1);
+        if (previous?.time === last.time) {
+          this._backgroundColors[this._backgroundColors.length - 1] = next;
+        } else {
+          this._backgroundColors.push(next);
+        }
+      }
+    } else {
+      this._backgroundColors = this.series.data().map((dataPoint) => ({
         time: dataPoint.time,
         color: this._highlighter(dataPoint.time),
-      };
-    });
+      }));
+    }
     this.requestUpdate();
   }
 }
