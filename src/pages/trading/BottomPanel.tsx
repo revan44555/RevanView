@@ -213,7 +213,7 @@ export function BottomPanel({
 
   return (
     <div
-      className={`border-t border-border flex flex-col shrink-0 bg-card ${mobileExpanded ? "max-h-[82dvh] !h-[82dvh]" : "max-h-[150px] md:max-h-none"}`}
+      className={`border-t border-border flex flex-col shrink-0 bg-card ${mobileExpanded ? "max-h-[calc(82dvh-52px)] !max-h-[calc(82dvh-52px)] !h-[calc(82dvh-52px)]" : "max-h-[150px] md:max-h-none"}`}
       style={{ height }}
     >
       {/* Tab bar */}
