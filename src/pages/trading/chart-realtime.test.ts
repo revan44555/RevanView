@@ -74,6 +74,27 @@ describe("chart realtime updates", () => {
     });
   });
 
+  it("ignores stale server candles without mutating chart refs or UI", () => {
+    const { ctx, series, volume } = makeContext();
+    const original = ctx.lastCandle.current;
+    ctx.liveCandleTs.current = 1_700_000_040_000;
+
+    applyServerCandle({
+      open: 98,
+      high: 99,
+      low: 97,
+      close: 98,
+      volume: 7,
+      timestamp: 1_700_000_030_000,
+    }, ctx);
+
+    expect(series.update).not.toHaveBeenCalled();
+    expect(volume.update).not.toHaveBeenCalled();
+    expect(ctx.lastCandle.current).toBe(original);
+    expect(ctx.liveCandleTs.current).toBe(1_700_000_040_000);
+    expect(ctx.setLegend).not.toHaveBeenCalled();
+  });
+
   it("ignores ticks older than the latest authoritative server candle", () => {
     const { ctx, series, volume } = makeContext();
     ctx.liveCandleTs.current = 1_700_000_060_000;
