@@ -1,6 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MobileAccountBar } from "../components/MobileAccountBar.tsx";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
+import { StatusStrip } from "../components/axin/StatusStrip.tsx";
+import { CommandPalette } from "../components/axin/CommandPalette.tsx";
+import { IdentityHeader } from "../components/axin/IdentityHeader.tsx";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
 import type { IndicatorType } from "../lib/indicators.ts";
@@ -98,6 +101,15 @@ export function TradingPage() {
     "order" | "watchlist" | "news" | "tv-analysis"
   >("order");
   const [showRightPanel, setShowRightPanel] = useState(true);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((v) => !v); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // ── Vertical resize: chart vs bottom panel ──
   const [bottomPanelHeight, setBottomPanelHeight] = useState(() => {
@@ -167,7 +179,18 @@ export function TradingPage() {
       </div>
 
       {/* ── Top Toolbar ──────────────────────────────────── */}
-      <ChartToolbar
+      <StatusStrip onOpenPalette={() => setPaletteOpen(true)} />
+
+      <MarketClosedBanner symbolInfo={symbolInfo} />
+
+      {/* ── Main Layout ──────────────────────────────────── */}
+      <div className="axin-canvas flex flex-col md:flex-row flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        {/* Chart + Bottom Panel */}
+        <div className="flex flex-col flex-1 min-w-0">
+          {/* Chart Area */}
+          <div className="axin-chartcard flex flex-col flex-1 min-h-[200px] relative">
+            <IdentityHeader />
+            <div className="axin-toolbar shrink-0">      <ChartToolbar
         selectedSymbol={selectedSymbol}
         symbols={symbols}
         onSymbolChange={setSelectedSymbol}
@@ -199,16 +222,8 @@ export function TradingPage() {
         onToggleStayInDrawingMode={() =>
           updateChartPreferences({ stayInDrawingMode: !chartPrefs.stayInDrawingMode })
         }
-      />
-
-      <MarketClosedBanner symbolInfo={symbolInfo} />
-
-      {/* ── Main Layout ──────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-        {/* Chart + Bottom Panel */}
-        <div className="flex flex-col flex-1 min-w-0">
-          {/* Chart Area */}
-          <div className="flex-1 min-h-[200px] relative">
+      /></div>
+            <div className="axin-chartwrap flex-1 min-h-0 relative">
             <ChartWorkspace
               symbols={symbols}
               selectedSymbol={selectedSymbol}
@@ -246,6 +261,7 @@ export function TradingPage() {
                 onClearIndicators: handleClearIndicators,
               }}
             />
+            </div>
           </div>
 
           {/* Replay timeline scrubber — disabled until the feature is QA'd */}
@@ -263,7 +279,7 @@ export function TradingPage() {
           </div>
 
           {/* Desktop portfolio panel. Mobile opens the same panel from the workspace dock. */}
-          <div className="hidden md:flex md:flex-col">
+          <div className="axin-ledger hidden md:flex md:flex-col">
             <BottomPanel
               tab={bottomTab}
               onTabChange={setBottomTab}
@@ -287,7 +303,7 @@ export function TradingPage() {
 
         {/* Right Panel */}
         {showRightPanel && (
-          <div className="hidden md:flex w-full md:w-[280px] xl:w-[320px] border-t md:border-t-0 md:border-l border-border flex-col bg-card overflow-hidden shrink-0 md:max-h-none">
+          <div className="axin-shelf hidden md:flex w-full md:w-[280px] xl:w-[320px] border-t md:border-t-0 md:border-l border-border flex-col bg-card overflow-hidden shrink-0 md:max-h-none">
             {rightPanel === "order" && (
               <OrderPanel
                 symbol={selectedSymbol}
@@ -376,6 +392,7 @@ export function TradingPage() {
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
       />
 
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }
