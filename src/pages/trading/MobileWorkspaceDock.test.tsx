@@ -75,12 +75,31 @@ describe("MobileWorkspaceDock", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Trade" }));
+    fireEvent.click(screen.getByRole("button", { name: "Grafik" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit practice order" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "News" }));
-    expect(screen.queryByRole("dialog", { name: "Quick trade" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Grafik" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Market news" })).toHaveTextContent("Market headlines");
   });
+  it("places Grafik in the former indicator slot and moves Indicators to the former trade slot", () => {
+    render(
+      <MobileWorkspaceDock
+        activeIndicators={[]}
+        onToggleIndicator={vi.fn()}
+        watchlist={watchlist}
+        portfolio={<div>Portfolio content</div>}
+        trade={trade}
+        news={<div>Market headlines</div>}
+      />,
+    );
+
+    const navigation = screen.getByRole("navigation", { name: "Mobile trading workspace" });
+    const labels = Array.from(navigation.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"));
+    expect(labels).toEqual(["Watchlist", "Grafik", "Portfolio", "Indicators", "News"]);
+    fireEvent.click(screen.getByRole("button", { name: "Grafik" }));
+    expect(screen.getByRole("dialog", { name: "Grafik" })).toBeInTheDocument();
+  });
+
 });

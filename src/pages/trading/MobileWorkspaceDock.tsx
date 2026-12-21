@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Activity, ArrowLeftRight, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, ChartNoAxesCombined, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
@@ -20,9 +20,9 @@ const NAV_ITEMS: Array<{
   icon: typeof List;
 }> = [
   { id: "watchlist", label: "Watchlist", icon: List },
-  { id: "indicators", label: "Indicators", icon: Activity },
+  { id: "trade", label: "Grafik", icon: ChartNoAxesCombined },
   { id: "portfolio", label: "Portfolio", icon: Wallet },
-  { id: "trade", label: "Trade", icon: ArrowLeftRight },
+  { id: "indicators", label: "Indicators", icon: Activity },
   { id: "news", label: "News", icon: Newspaper },
 ];
 
@@ -30,7 +30,7 @@ const TITLES: Record<MobileSheet, string> = {
   watchlist: "Market watchlist",
   indicators: "Chart indicators",
   portfolio: "Positions and orders",
-  trade: "Quick trade",
+  trade: "Grafik",
   news: "Market news",
 };
 
@@ -167,7 +167,7 @@ export function MobileWorkspaceDock({
                 selected ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className={cn("h-4 w-4", id === "trade" && "h-[18px] w-[18px]")} strokeWidth={id === "trade" ? 2.25 : 2} />
               <span>{label}</span>
             </button>
           );
