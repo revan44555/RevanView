@@ -1384,7 +1384,8 @@ export function ChartPanel({
     colors.up,
     colors.down,
     selectedSymbol,
-  ]); // Re-create on theme / precision / symbol change — NOT timeframe (the
+    syncGroupId,
+  ]); // Re-create on theme / precision / symbol / sync group change — NOT timeframe (the
   // chart persists across TF switches so drawings never blink out; the
   // TF-change effect below updates the live state in place, TradingView-style).
 
