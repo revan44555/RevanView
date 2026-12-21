@@ -46,7 +46,7 @@ function getErrorMessage(error: unknown): string {
 
 export interface BottomPanelProps {
   tab: "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy";
-  onTabChange: (t: "positions" | "orders" | "history" | "journal" | "calendar" | "news") => void;
+  onTabChange: (t: "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy") => void;
   positions: Position[];
   orders: Order[];
   accountId: string | null;
