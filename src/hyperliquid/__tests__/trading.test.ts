@@ -639,11 +639,10 @@ describe("modifyPosition (TP/SL)", () => {
 
     const trading = make();
     const first = trading.modifyPosition("BTC", { takeProfit: 72000 });
-    for (let i = 0; i < 10; i += 1) await Promise.resolve();
-    expect(order).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(order).toHaveBeenCalledTimes(1));
 
     const second = trading.modifyPosition("BTC", { takeProfit: 73000 });
-    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 25));
     expect(order).toHaveBeenCalledTimes(1);
 
     resolveFirst(okOrder([{ resting: { oid: 50 } }]));
