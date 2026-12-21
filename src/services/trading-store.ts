@@ -78,6 +78,7 @@ interface TradingState {
   replaySessionDate: string | null;
 
   setActiveAccount: (id: string) => void;
+  clearAccountState: () => void;
   invalidateAccountRequests: () => void;
   loadAccounts: () => Promise<void>;
   updateAccountInStore: (updated: Partial<Account> & Pick<Account, "id">) => void;
@@ -122,6 +123,14 @@ export const useTradingStore = create<TradingState>((set, get) => ({
       set({ activeAccountId: id, positions: [], orders: [] });
     }
     safeStorage.setItem("active_account", id);
+  },
+
+  clearAccountState: () => {
+    _accountsRequestId += 1;
+    _positionsRequestId += 1;
+    _ordersRequestId += 1;
+    safeStorage.removeItem("active_account");
+    set({ activeAccountId: null, accounts: [], positions: [], orders: [] });
   },
 
   invalidateAccountRequests: () => {
