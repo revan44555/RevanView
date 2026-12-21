@@ -205,6 +205,9 @@ function triggerWire(
     s: size,
     r: reduceOnly,
     t: { trigger: { isMarket: true, triggerPx: formatPx(triggerPx, market.szDecimals), tpsl } },
+    // Every trigger in a grouped action needs its own id so ambiguous transport
+    // outcomes can be reconciled without resubmitting the group.
+    c: newCloid(),
   };
 }
 
@@ -403,8 +406,6 @@ export function positionTpslWire(
   if (!(open > 0)) throw new TradeError(`You have no open ${market.symbol} position.`);
   return {
     ...triggerWire(market, szi < 0, triggerPx, stripZeros(open.toFixed(market.szDecimals)), kind, slippage, true),
-    // Required for submit() to reconcile an ambiguous network result without resending.
-    c: newCloid(),
   };
 }
 

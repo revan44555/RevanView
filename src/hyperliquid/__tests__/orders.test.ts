@@ -306,6 +306,10 @@ describe("planOrder: TP/SL grouping", () => {
       t: { trigger: { isMarket: true, triggerPx: "60000", tpsl: "sl" } },
     });
     expect(plan.action.builder).toEqual({ b: BUILDER.b, f: 100 });
+    expect(entry?.c).toBe(plan.cloid);
+    expect(tp?.c).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(sl?.c).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(new Set([entry?.c, tp?.c, sl?.c]).size).toBe(3);
   });
 
   it("works with only one leg and with a short", () => {
