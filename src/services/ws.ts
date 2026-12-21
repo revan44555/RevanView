@@ -156,6 +156,7 @@ class AdapterWsClient {
       .catch((error: unknown) => {
         if (!this.connected || this.lifecycleId !== lifecycleId) return;
         console.error("[ws] market-data connection failed", error);
+        this.connected = false;
         this.detach();
         this.setState("disconnected");
       });
