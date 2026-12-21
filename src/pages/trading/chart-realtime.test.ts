@@ -152,4 +152,19 @@ describe("chart realtime updates", () => {
     });
     expect(ctx.legendVol.current).toBe(0);
   });
+  it("keeps refs, volume, and legend unchanged when a tick update is rejected", () => {
+    const { ctx, series, volume } = makeContext();
+    const original = ctx.lastCandle.current;
+    vi.mocked(series.update).mockImplementation(() => {
+      throw new Error("chart rejected update");
+    });
+
+    applyTick({ bid: 101, ask: 103, timestamp: 1_700_000_065_000 }, ctx);
+
+    expect(ctx.lastCandle.current).toBe(original);
+    expect(ctx.legendVol.current).toBe(12);
+    expect(volume.update).not.toHaveBeenCalled();
+    expect(ctx.setLegend).not.toHaveBeenCalled();
+  });
+
 });
