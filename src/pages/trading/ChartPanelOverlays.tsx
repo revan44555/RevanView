@@ -73,7 +73,7 @@ function OhlcvLegendRow({ legend, pipDigits }: { legend: OhlcvLegend; pipDigits:
 function BidAskRow({ tick, pipDigits }: { tick: TickData; pipDigits: number }) {
   const spread = ((tick.ask - tick.bid) * 10 ** pipDigits).toFixed(1);
   return (
-    <div className="flex items-center gap-2 text-[10px] font-mono">
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[9px] font-mono md:gap-2 md:text-[10px]">
       <span className="text-muted-foreground/50">Bid</span>
       <span className="text-[#0ecb81]/80">{tick.bid.toFixed(pipDigits)}</span>
       <span className="text-muted-foreground/50">Ask</span>
@@ -106,9 +106,9 @@ export function ChartLegendHeader({
   showCountdown: boolean;
 }) {
   return (
-    <div className="absolute top-2 left-3 z-10 pointer-events-none select-none">
-      <div className="flex items-center gap-2 text-[11px] font-mono leading-none mb-1">
-        <span className="text-foreground font-bold text-[13px] tracking-tight">
+    <div className="absolute left-14 right-2 top-2 z-10 max-w-[calc(100%-4rem)] pointer-events-none select-none md:left-3 md:right-auto md:max-w-none">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono leading-none mb-1 md:text-[11px]">
+        <span className="text-foreground font-bold text-xs tracking-tight md:text-[13px]">
           {selectedSymbol}
         </span>
         <span className="text-muted-foreground font-medium">{timeframe}</span>
