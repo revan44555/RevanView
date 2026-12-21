@@ -96,8 +96,14 @@ function paintServerVolume(live: LiveCandleData, barTime: Time, ctx: RtCtx): voi
 
 export function applyServerCandle(live: LiveCandleData, ctx: RtCtx): void {
   const ts = toUnixSeconds(live.timestamp);
-  if (Number.isNaN(ts) || ts <= 0 || !ctx.lastCandle.current) return;
-  if (ts - (ctx.lastCandle.current.time as number) > intervalSecOf(ctx.timeframe) * 1.5) {
+  const liveTimestampMs = toUnixMs(live.timestamp);
+  const previous = ctx.lastCandle.current;
+  if (Number.isNaN(ts) || ts <= 0 || !previous) return;
+  const previousTs = previous.time as number;
+  // Lightweight Charts only accepts latest-bar updates by default. Reject
+  // delayed server events before mutating refs, volume, or the legend.
+  if (ts < previousTs || (ts === previousTs && liveTimestampMs < ctx.liveCandleTs.current)) return;
+  if (ts - previousTs > intervalSecOf(ctx.timeframe) * 1.5) {
     requestGapRefetch(ctx.gapAt, ctx.qc, ctx.symbol, ctx.timeframe);
   }
   const bar: CandlestickData<Time> = {
@@ -107,13 +113,14 @@ export function applyServerCandle(live: LiveCandleData, ctx: RtCtx): void {
     low: live.low,
     close: live.close,
   };
-  ctx.lastCandle.current = bar;
-  ctx.liveCandleTs.current = toUnixMs(live.timestamp);
   try {
     ctx.series.update(bar);
   } catch {
-    /* timestamp older than series — safe to ignore */
+    /* Keep refs and legend unchanged when the chart rejects the update. */
+    return;
   }
+  ctx.lastCandle.current = bar;
+  ctx.liveCandleTs.current = liveTimestampMs;
   paintServerVolume(live, ts as Time, ctx);
   ctx.setLegend(candleToLegend(bar, live.volume || 0));
 }
@@ -296,12 +303,16 @@ export function reapplyLive(live: LiveCandleData | undefined, ctx: RtCtx): void 
   if (!live) return;
   const bar = liveBarFrom(live);
   if (!bar) return;
+  const previous = ctx.lastCandle.current;
+  if (previous && (bar.time as number) < (previous.time as number)) return;
   try {
     ctx.series.update(bar);
   } catch {
-    /* safe to ignore */
+    /* Keep refs unchanged when the chart rejects the update. */
+    return;
   }
   ctx.lastCandle.current = bar;
+  ctx.liveCandleTs.current = toUnixMs(live.timestamp);
 }
 
 export function replayBufferedLive(
