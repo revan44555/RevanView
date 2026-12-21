@@ -123,6 +123,50 @@ describe("rectangle resize handles", () => {
     expect(point(ellipse, 100, 100)).toMatchObject({ timeKey: "time", priceKey: "price" });
   });
 
+  it("does not select the empty corners outside an ellipse", () => {
+    const ellipse = rectangle({
+      d: {
+        id: "ellipse-2",
+        type: "ellipse",
+        price: 100,
+        price2: 90,
+        time: 1_700_000_000,
+        time2: 1_700_003_600,
+        color: "#2196F3",
+      },
+    });
+
+    expect(hitAt(ellipse, 110, 110)).toBeNull();
+    expect(hitAt(ellipse, 200, 150)?.region.kind).toBe("body");
+    expect(hitAt(ellipse, 200, 100)?.region.kind).toBe("body");
+  });
+
+  it("selects only the rendered triangle and keeps its two anchor handles", () => {
+    const triangle = rectangle({
+      d: {
+        id: "triangle-1",
+        type: "triangle",
+        price: 100,
+        price2: 90,
+        time: 1_700_000_000,
+        time2: 1_700_003_600,
+        color: "#2196F3",
+      },
+    });
+
+    expect(hitAt(triangle, 200, 150)?.region.kind).toBe("body");
+    expect(hitAt(triangle, 110, 110)).toBeNull();
+    expect(hitAt(triangle, 290, 110)).toBeNull();
+    expect(point(triangle, 100, 100)).toMatchObject({
+      timeKey: "time",
+      priceKey: "price",
+    });
+    expect(point(triangle, 300, 200)).toMatchObject({
+      timeKey: "time2",
+      priceKey: "price2",
+    });
+  });
+
   it("still returns nothing outside the rectangle", () => {
     expect(hitAt(rectangle(), 500, 500)).toBeNull();
   });
