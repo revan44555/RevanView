@@ -31,7 +31,6 @@ describe("MobileWorkspaceDock", () => {
         onToggleIndicator={onToggleIndicator}
         watchlist={watchlist}
         portfolio={<div>Open positions</div>}
-        trade={trade}
       />,
     );
 
@@ -48,7 +47,6 @@ describe("MobileWorkspaceDock", () => {
         onToggleIndicator={vi.fn()}
         watchlist={watchlist}
         portfolio={<div>Portfolio content</div>}
-        trade={trade}
       />,
     );
 
@@ -65,7 +63,6 @@ describe("MobileWorkspaceDock", () => {
         onToggleIndicator={vi.fn()}
         watchlist={watchlist}
         portfolio={<div>Portfolio content</div>}
-        trade={trade}
         news={<div>Market headlines</div>}
       />,
     );
@@ -86,7 +83,6 @@ describe("MobileWorkspaceDock", () => {
         onToggleIndicator={vi.fn()}
         watchlist={watchlist}
         portfolio={<div>Portfolio content</div>}
-        trade={trade}
         news={<div>Market headlines</div>}
       />,
     );
