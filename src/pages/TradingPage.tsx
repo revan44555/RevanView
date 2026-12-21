@@ -3,7 +3,7 @@ import { MobileAccountBar, MobileTradingPanel } from "../components/MobileTradin
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
-import { INDICATOR_REGISTRY, type IndicatorType } from "../lib/indicators.ts";
+import type { IndicatorType } from "../lib/indicators.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
 import type { PlaceOrderInput } from "../services/schemas.ts";
 import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
