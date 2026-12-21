@@ -85,7 +85,7 @@ a theme, a bug report or a docs fix — see
   timeframe (fewer where the exchange has less history, e.g. 461 weekly bars).
 - Volume histogram, OHLC legend, live bid/ask price lines, crosshair and bar countdown.
 - Toggleable chart plugins: crosshair highlight, session highlighting, session
-  breaks, bands indicator, OHLCV tooltip and OHLCV tooltip.
+  breaks, bands indicator and OHLCV tooltip.
 - Chart settings dialog, right-click context menu, per-symbol preferences and
   saveable **chart templates** — all persisted to `localStorage`.
 
@@ -354,9 +354,13 @@ src/
 ├─ vendor/                  # types inlined from the original platform's shared package
 ├─ pages/
 │  ├─ TradingPage.tsx       # the default layout, composed from the panels
-│  └─ trading/              # chart, toolbars, order panel, watchlist,
-│                           #   drawing rail, object tree, replay HUD/scrubber,
-│                           #   news overlay, indicators, challenge levels
+│  └─ trading/              # terminal panels and chart workspace
+│     ├─ ChartPanel.tsx      # chart lifecycle and orchestration
+│     ├─ ChartWorkspace.tsx  # 1/2/4 chart layouts and per-tile data
+│     ├─ ChartPanelOverlays.tsx # chart legend and drawing overlays
+│     ├─ chart-data.ts       # candle normalization and series data
+│     ├─ chart-sync.ts       # shared time-range synchronization
+│     └─ use*.ts             # focused chart behavior hooks
 ├─ lib/
 │  ├─ chart-plugins/        # lightweight-charts plugins used by the chart
 │  │  ├─ drawing-tools/      #   manager, renderers, hit-testing, geometry, alerts
