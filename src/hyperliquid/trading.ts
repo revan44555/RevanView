@@ -54,6 +54,7 @@ import {
   type StatusOutcome,
 } from "./orders.ts";
 import { hlSession } from "./session.ts";
+import { isAddressBlocked } from "./compliance/screen.ts";
 import type { HlMarket, MarketRegistry } from "./types.ts";
 
 export interface HyperliquidTradingOptions {
@@ -142,6 +143,12 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
       session = hlSession.getState().requireReady();
     } catch (e) {
       throw new TradeError(e instanceof Error ? e.message : "Connect your wallet to trade.", "not_ready");
+    }
+    if (isAddressBlocked(session.address)) {
+      throw new TradeError(
+        "Wallet screening has not approved this address. Complete screening before placing orders.",
+        "not_ready",
+      );
     }
     const network = hlSession.getState().network;
     const key = `${network}:${session.agent.address}`;

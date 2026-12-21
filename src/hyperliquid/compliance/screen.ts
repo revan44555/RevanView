@@ -128,7 +128,12 @@ export async function screenAddress(address: string): Promise<ScreenResult> {
 
 /** Synchronous guard for the trading path: false only if this address was screened and refused. */
 export function isAddressBlocked(address: string | null | undefined): boolean {
-  return !!address && cache.get(address.toLowerCase()) === false;
+  if (!address) return false;
+  // When screening is configured, an unknown or in-flight result must not be
+  // treated as approval. The trading gateway calls this synchronously before
+  // creating/sending an exchange action.
+  if (!isScreeningConfigured()) return false;
+  return cache.get(address.toLowerCase()) !== true;
 }
 
 export function resetScreening(): void {

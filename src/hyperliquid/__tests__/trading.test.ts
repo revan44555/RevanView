@@ -6,6 +6,7 @@ import { createHyperliquidTrading, type HyperliquidTrading } from "../trading.ts
 import { ExchangeRunner, type ExchangeApi, type HlInfoApi, type HlStreams } from "../exchange.ts";
 import { TradeError } from "../orders.ts";
 import { hlSession } from "../session.ts";
+import { resetScreening, screenAddress, setAddressScreener } from "../compliance/screen.ts";
 import type { HlMarket, MarketRegistry } from "../types.ts";
 
 vi.mock("../config.ts", async (orig) => ({
@@ -173,6 +174,8 @@ beforeEach(() => setSession());
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  setAddressScreener(undefined);
+  resetScreening();
   hlSession.setState({ address: null, agent: null, status: "disconnected" });
 });
 
@@ -183,6 +186,34 @@ const input = (over: Record<string, unknown> = {}) => ({
   type: "MARKET" as const,
   quantity: 0.001,
   ...over,
+});
+
+describe("wallet screening guard", () => {
+  it("blocks exchange actions when a configured screener refuses the connected wallet", async () => {
+    const { exchange, exchangeFactory, make } = makeEnv();
+    setAddressScreener({ screen: async () => ({ allowed: false }) });
+    await screenAddress(ADDR);
+
+    await expect(make().placeOrder(input())).rejects.toThrow(/screening has not approved/i);
+    expect(exchangeFactory).not.toHaveBeenCalled();
+    expect(exchange.order).not.toHaveBeenCalled();
+  });
+
+  it("blocks exchange actions while a configured screening result is still pending", async () => {
+    const { exchange, exchangeFactory, make } = makeEnv();
+    let resolveScreen!: (result: { allowed: boolean }) => void;
+    setAddressScreener({
+      screen: () => new Promise((resolve) => { resolveScreen = resolve; }),
+    });
+    const pending = screenAddress(ADDR);
+
+    await expect(make().placeOrder(input())).rejects.toThrow(/screening has not approved/i);
+    expect(exchangeFactory).not.toHaveBeenCalled();
+    resolveScreen({ allowed: true });
+    await pending;
+    await expect(make().placeOrder(input())).resolves.toBeDefined();
+    expect(exchange.order).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("placeOrder", () => {
