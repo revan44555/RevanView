@@ -4,7 +4,7 @@
 
 **An open-source trading terminal that runs entirely in your browser — no backend to run, no signup, no API keys.**
 
-Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · depth-of-market · order ticket · built-in paper-trading engine, seeded with **real** market history.
+Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · script editor · strategy tester · order ticket · built-in paper-trading engine, seeded with **real** market history.
 
 [![CI](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml/badge.svg)](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -46,7 +46,7 @@ Advanced charting · full drawing-tool suite · 8 indicators · session replay �
 
 OpenCharts is a self-contained **trading terminal UI**. Open it and you land
 straight in the terminal: a candlestick chart with a TradingView-style drawing
-toolbar, indicators, a watchlist, a depth-of-market ladder and an order ticket —
+toolbar, indicators, a watchlist and an order ticket —
 all wired to an **in-browser paper-trading engine** funded with $100,000.
 
 There is **no server to run**. The session is seeded with *genuine* historical
@@ -84,7 +84,7 @@ a theme, a bug report or a docs fix — see
   timeframe (fewer where the exchange has less history, e.g. 461 weekly bars).
 - Volume histogram, OHLC legend, live bid/ask price lines, crosshair and bar countdown.
 - Toggleable chart plugins: crosshair highlight, session highlighting, session
-  breaks, bands indicator, OHLCV tooltip and delta (multi-touch) tooltip.
+  breaks, bands indicator, OHLCV tooltip and OHLCV tooltip.
 - Chart settings dialog, right-click context menu, per-symbol preferences and
   saveable **chart templates** — all persisted to `localStorage`.
 
@@ -109,9 +109,8 @@ toolbar and removable individually or in bulk from the chart context menu.
   (in-session only — nothing is persisted or delivered offline).
 - Drawings persist per symbol in `localStorage` and survive reloads.
 
-### 📋 Watchlist · DOM · order ticket
+### 📋 Watchlist · order ticket
 - **Watchlist** with live prices across all bundled instruments.
-- **Depth-of-market ladder** around the live mid price.
 - **Order ticket**: market / limit / stop tickets with volume presets,
   take-profit and stop-loss, one-click trade mode and an order confirmation
   dialog. See [what's simulated](#whats-real-and-whats-simulated) for how
@@ -221,7 +220,6 @@ marketing copy:
 | Tick feed | **Real** 1m closes, replayed every 600 ms starting at the latest close and reversing at each end of the series (no price jumps) |
 | Bar timestamps | **Shifted** so the last real bar lands on the current period |
 | Bid/ask spread | **Derived** — synthesized around the replayed close |
-| DOM ladder sizes | **Synthetic** — derived deterministically from each price level, so a level's size is stable while price hovers |
 | Order fills, positions, P&L, margin | Real arithmetic against the in-browser engine |
 | Limit / stop orders | **Rest as PENDING** until a tick crosses their trigger, then fill — limits at their price or better, stops at the market that triggered them |
 | Order modify / cancel | Real, and restricted to pending orders |
@@ -243,7 +241,7 @@ bundled demo backend is simply the adapter that ships by default:
 ```
                 ┌─────────────────────────────────────────────────────────┐
                 │                    Terminal UI                          │
-                │     Chart · OrderTicket · DOM · Watchlist · …           │
+                │     Chart · OrderTicket · Watchlist · Script Editor · …           │
                 └─────────────┬─────────────────────────────┬─────────────┘
                               │ api.*                       │ wsClient.subscribe()
                 ┌─────────────▼─────────────┐ ┌─────────────▼─────────────┐
@@ -303,7 +301,7 @@ Lightweight Charts. OpenCharts is the terminal *around* it: the drawing engine
 primitives, and the panels, order flow and paper engine that surround the chart.
 
 Several plugins under `src/lib/chart-plugins/` (`plugin-base.ts`, `tooltip/`,
-`delta-tooltip/`, `session-highlighting/`, `session-breaks/`,
+`session-highlighting/`, `session-breaks/`,
 `bands-indicator/`, `highlight-bar-crosshair/`, `helpers/`) are adapted from the
 `plugin-examples` shipped in the Lightweight Charts repository, and carry that
 project's license.
@@ -351,13 +349,13 @@ src/
 ├─ vendor/                  # types inlined from the original platform's shared package
 ├─ pages/
 │  ├─ TradingPage.tsx       # the default layout, composed from the panels
-│  └─ trading/              # chart, toolbars, order panel, DOM, watchlist,
+│  └─ trading/              # chart, toolbars, order panel, watchlist,
 │                           #   drawing rail, object tree, replay HUD/scrubber,
 │                           #   news overlay, indicators, challenge levels
 ├─ lib/
 │  ├─ chart-plugins/        # lightweight-charts plugins used by the chart
 │  │  ├─ drawing-tools/      #   manager, renderers, hit-testing, geometry, alerts
-│  │  ├─ delta-tooltip/ tooltip/ highlight-bar-crosshair/
+│  │  ├─ tooltip/ highlight-bar-crosshair/
 │  │  └─ session-breaks/ session-highlighting/ bands-indicator/
 │  ├─ indicators.ts         # SMA/EMA/RSI/MACD/BOLL/ATR/STOCH/VWAP
 │  ├─ livePnl.ts            # live P&L / price math shared by the tables
@@ -846,8 +844,6 @@ and Vitest.
 - **Timeline is normalized** — bundled history is shifted so the latest bar is
   "now", and the tick replay loops when it reaches the end of the 1m series.
   OHLC values are real; the timestamps are remapped to feel live.
-- **The DOM ladder is synthetic** — real mid price, simulated depth. There is no
-  order book in the bundled data, so sizes are derived from the price level.
 - **One position per fill.** The engine is hedging-style: a buy and a sell on the
   same symbol coexist rather than netting off.
 - **Crypto-only demo symbols** out of the box (the data source is Binance). Wire
