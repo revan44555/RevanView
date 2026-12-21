@@ -185,12 +185,13 @@ export function applyTick(tick: TickData, ctx: RtCtx): void {
   const isContinuation = prev.time === bucketTime;
   const bar = buildTickBar(prev, isContinuation, bucketTime, mid, ctx);
   if (!bar) return;
-  ctx.lastCandle.current = bar;
   try {
     ctx.series.update(bar);
   } catch {
-    /* safe to ignore */
+    /* Keep refs, volume, and legend unchanged when the chart rejects the update. */
+    return;
   }
+  ctx.lastCandle.current = bar;
   paintTickVolume(bar, isContinuation, bucketTime, ctx);
   ctx.setLegend((prevLegend) => ({
     ...candleToLegend(bar, 0),
