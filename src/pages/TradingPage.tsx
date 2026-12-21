@@ -205,7 +205,7 @@ export function TradingPage() {
       <MarketClosedBanner symbolInfo={symbolInfo} />
 
       {/* ── Main Layout ──────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
         {/* Chart + Bottom Panel */}
         <div className="flex flex-col flex-1 min-w-0">
           {/* Chart Area */}
