@@ -53,11 +53,7 @@ import {
 } from "./constants.ts";
 import { ChartContextMenu } from "./ChartContextMenu.tsx";
 import { ChartSettingsDialog } from "./ChartSettingsDialog.tsx";
-import {
-  DrawingContextMenu,
-  DrawingFloatingToolbar,
-  DrawingSettingsDialog,
-} from "./DrawingToolsOverlay.tsx";
+import { DrawingContextMenu } from "./DrawingToolsOverlay.tsx";
 import { DrawingToolRail } from "./DrawingToolRail.tsx";
 import { DRAWING_STYLES_EVENT, getStyleDefaults } from "./drawingStyles.ts";
 import { NewsOverlay } from "./NewsOverlay.tsx";
