@@ -158,7 +158,7 @@ export function ChartToolbar({
       <div className="relative shrink-0">
         <button
           onClick={() => setShowSymbolSearch((v) => !v)}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-secondary font-bold text-sm tracking-tight"
+          className="flex min-h-9 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-bold tracking-tight hover:bg-secondary"
         >
           {selectedSymbol}
           <ChevronDown className="h-3 w-3 opacity-60" />
@@ -294,9 +294,10 @@ export function ChartToolbar({
             key={tf}
             onClick={() => onTimeframeChange(tf)}
             disabled={isReplaying}
-            title={isReplaying ? "Timeframe is fixed to 1m during replay" : undefined}
+            aria-pressed={tf === timeframe}
+            title={isReplaying ? "Timeframe is fixed to 1m during replay" : `Change timeframe to ${tf}`}
             className={cn(
-              "px-2 py-1 rounded-md text-xs font-medium transition-all",
+              "min-h-9 min-w-9 rounded-md px-2 py-1.5 text-xs font-medium transition-all md:min-h-0 md:min-w-0 md:py-1",
               tf === timeframe
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "hover:bg-secondary/80 text-muted-foreground hover:text-foreground",
