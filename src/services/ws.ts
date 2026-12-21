@@ -70,7 +70,6 @@ class AdapterWsClient {
   private teardown: Unsubscribe[] = [];
   private connected = false;
   private lifecycleId = 0;
-  private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     // Swapping the adapter mid-session reconnects the streams.
@@ -146,17 +145,14 @@ class AdapterWsClient {
       );
       const currentState = adapter.marketData.getConnectionState?.();
       if (currentState) this.setState(currentState);
-    } else {
-      // A source without health callbacks is considered connected only after
-      // its connect() promise resolves, not merely because subscriptions exist.
-      this.fallbackTimer = setTimeout(() => {
-        this.fallbackTimer = null;
-        if (this.connected && this.lifecycleId === lifecycleId) this.setState("connected");
-      }, 0);
     }
 
     void Promise.resolve()
       .then(() => adapter.marketData.connect?.())
+      .then(() => {
+        if (!this.connected || this.lifecycleId !== lifecycleId || reportsConnection) return;
+        this.setState(adapter.marketData.getConnectionState?.() ?? "connected");
+      })
       .catch((error: unknown) => {
         if (!this.connected || this.lifecycleId !== lifecycleId) return;
         console.error("[ws] market-data connection failed", error);
@@ -168,10 +164,6 @@ class AdapterWsClient {
   private detach(): void {
     // Invalidates pending connect completions and fallback callbacks.
     this.lifecycleId += 1;
-    if (this.fallbackTimer !== null) {
-      clearTimeout(this.fallbackTimer);
-      this.fallbackTimer = null;
-    }
     for (const off of this.teardown.splice(0)) {
       try {
         off();
