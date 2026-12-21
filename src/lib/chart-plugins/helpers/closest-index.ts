@@ -8,6 +8,12 @@ export class ClosestTimeIndexFinder<T extends { time: number }> {
     this.cache = new Map();
   }
 
+  /** Append a new chronological item without rebuilding the index. */
+  public append(item: T): void {
+    this.numbers.push(item);
+    this.cache.clear();
+  }
+
   public findClosestIndex(target: number, direction: SearchDirection): number {
     const cacheKey = `${target}:${direction}`;
     if (this.cache.has(cacheKey)) {
