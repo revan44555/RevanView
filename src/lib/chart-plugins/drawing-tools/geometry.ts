@@ -17,6 +17,57 @@ export function distToSegment(p: Pt, a: Pt, b: Pt): number {
   return dist(p, { x: a.x + t * abx, y: a.y + t * aby });
 }
 
+/** True when p is inside an axis-aligned ellipse, including a pixel tolerance. */
+export function pointInEllipse(
+  p: Pt,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  tolerance = 0,
+): boolean {
+  const rx = Math.abs(x2 - x1) / 2 + tolerance;
+  const ry = Math.abs(y2 - y1) / 2 + tolerance;
+  if (rx <= 0 || ry <= 0) return false;
+  const cx = (x1 + x2) / 2;
+  const cy = (y1 + y2) / 2;
+  const dx = (p.x - cx) / rx;
+  const dy = (p.y - cy) / ry;
+  return dx * dx + dy * dy <= 1;
+}
+
+/** Point-in-triangle test using signed edge areas, with edge hit tolerance. */
+export function pointInTriangle(
+  p: Pt,
+  a: Pt,
+  b: Pt,
+  c: Pt,
+  tolerance = 0,
+): boolean {
+  const cross = (u: Pt, v: Pt, w: Pt) =>
+    (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x);
+  const area = cross(a, b, c);
+  if (Math.abs(area) < 1e-8) {
+    return (
+      distToSegment(p, a, b) <= tolerance ||
+      distToSegment(p, b, c) <= tolerance ||
+      distToSegment(p, c, a) <= tolerance
+    );
+  }
+
+  const ab = cross(a, b, p);
+  const bc = cross(b, c, p);
+  const ca = cross(c, a, p);
+  const inside = (ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0);
+  if (inside) return true;
+  return (
+    tolerance > 0 &&
+    (distToSegment(p, a, b) <= tolerance ||
+      distToSegment(p, b, c) <= tolerance ||
+      distToSegment(p, c, a) <= tolerance)
+  );
+}
+
 /** Constrain p to the nearest 45° increment around anchor (Shift-snap). */
 export function snapAngle(anchor: Pt, p: Pt): Pt {
   const dx = p.x - anchor.x;
