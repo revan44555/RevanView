@@ -1,5 +1,4 @@
 import { ChartPanel } from "../pages/trading/ChartPanel.tsx";
-import { DOMPanel } from "../pages/trading/DOMPanel.tsx";
 import { OrderPanel } from "../pages/trading/OrderPanel.tsx";
 import { OrdersTable } from "../pages/trading/OrdersTable.tsx";
 import { PositionsTable } from "../pages/trading/PositionsTable.tsx";
@@ -75,12 +74,6 @@ export function OrderTicket() {
       onOrderSuccess={t.onOrderSuccess}
     />
   );
-}
-
-/** Depth ladder around the live mid price. */
-export function DepthLadder() {
-  const t = useTerminal();
-  return <DOMPanel symbol={t.selectedSymbol} tick={t.tick} />;
 }
 
 /** Instrument list with live prices. */
