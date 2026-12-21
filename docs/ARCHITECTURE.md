@@ -114,3 +114,32 @@ flowchart LR
 - Unified accounts (verified live via `userAbstraction`): equity/free margin come from spot USDC + unrealised PnL and `tokenToAvailableAfterMaintenance`, not the near-empty perp slice. PortfolioMargin is not modelled.
 - `TradeError.code === "builder-fee-unapproved"` is set from the raw HL text before humanising; use `isBuilderFeeUnapprovedError`.
 - Known limitation: the SDK `modify` action has no `builder` field, so modified orders carry no builder fee.
+
+
+## Chart workspace boundaries
+
+The chart implementation is intentionally split by responsibility:
+
+- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Avoid adding large unrelated helpers or UI subtrees here.
+- `ChartWorkspace.tsx`: 1/2/4-panel layout and per-tile symbol/timeframe market-data subscriptions.
+- `ChartPanelOverlays.tsx`: presentational OHLCV legend, bid/ask row, drawing toolbar/settings and object-tree overlay.
+- `chart-data.ts`: candle timestamp normalization, sorting, de-duplication and candle/volume series preparation.
+- `chart-sync.ts`: visible calendar-time range synchronization for charts in the same workspace.
+- `useIndicators.ts`, `useChallengeLevels.ts`, `useNewsOverlay.ts`, `useSlTpDrag.ts`: isolated chart behavior hooks.
+
+### Change placement rules
+
+- Put pure calculations and data transforms in a focused utility module, not in `ChartPanel.tsx`.
+- Put React lifecycle behavior in a focused hook when it can be tested or reasoned about independently.
+- Put presentational groups in their own component file when they have independent props and responsibilities.
+- Keep API and exchange access behind the adapter and `src/services/api.ts`.
+- Do not reintroduce order-flow/DOM, Footprint, CVD or Delta Tooltip features unless explicitly requested.
+- Keep script execution and backtesting claims aligned with their actual runtime status; editor and tester placeholders are not execution engines.
+
+### AI-assisted development
+
+Before changing a feature, trace its entry point, state owner, data source and cleanup path. Prefer small changes with explicit file boundaries. After a refactor, inspect imports and callers, then run typecheck, lint, tests and production build. If a check cannot be run, record it as unverified rather than assuming it passes.
+
+### Repository identity follow-up
+
+The repository is named `RevanView`, but the npm package metadata and several README links still identify the upstream `OpenCharts` project. This may be intentional fork/package compatibility. Confirm the intended published package name and canonical URLs before changing `package.json`, `package-lock.json`, package exports or public links.
