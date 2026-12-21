@@ -10,7 +10,6 @@ interface MobileWorkspaceDockProps {
   onToggleIndicator: (type: IndicatorType) => void;
   watchlist: (close: () => void) => ReactNode;
   portfolio: ReactNode;
-  trade: (close: () => void) => ReactNode;
   news?: ReactNode | null;
 }
 
