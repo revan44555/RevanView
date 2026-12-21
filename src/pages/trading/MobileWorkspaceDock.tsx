@@ -39,7 +39,6 @@ export function MobileWorkspaceDock({
   onToggleIndicator,
   watchlist,
   portfolio,
-  trade,
   news = null,
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
@@ -134,12 +133,6 @@ export function MobileWorkspaceDock({
               </div>
             )}
 
-            {activeSheet === "trade" && (
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {trade(close)}
-              </div>
-            )}
-
             {activeSheet === "news" && news != null && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
                 {news}
@@ -161,7 +154,7 @@ export function MobileWorkspaceDock({
               type="button"
               aria-label={label}
               aria-expanded={selected}
-              onClick={() => setActiveSheet((current) => (current === id ? null : id))}
+              onClick={() => setActiveSheet((current) => (id === "trade" ? null : current === id ? null : id))}
               className={cn(
                 "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-medium transition-colors",
                 selected ? "text-primary" : "text-muted-foreground hover:text-foreground",
