@@ -31,18 +31,21 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
 
-      # Restore ESLint's content-hash cache after npm ci (which recreates node_modules).
-      # Only unchanged files are skipped; changed source/config files are always linted.
-      - name: Restore ESLint cache
+      # npm ci recreates node_modules, so restore only tool-generated analysis caches.
+      # ESLint uses content hashes; TypeScript validates source/dependency versions from tsbuildinfo.
+      - name: Restore analysis caches
         uses: actions/cache@v4
         with:
-          path: node_modules/.cache/eslint/.eslintcache
-          key: eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-${{ github.sha }}
+          path: node_modules/.cache
+          key: analysis-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-${{ github.sha }}
           restore-keys: |
-            eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-
+            analysis-${{ runner.os }}-${{ hashFiles('package-lock.json', 'eslint.config.js', 'tsconfig.json') }}-
+
+      - name: Prepare analysis cache directory
+        run: mkdir -p node_modules/.cache
 
       - name: Typecheck
-        run: npm run typecheck
+        run: npm run typecheck -- --incremental --tsBuildInfoFile node_modules/.cache/tsconfig.tsbuildinfo
 
       # Warnings are errors here: the tree is at zero, and the React Compiler
       # advisories are the ones most likely to hide a real defect.

@@ -22,14 +22,26 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.13.0
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      # Cache only compiler metadata, never node_modules or test results.
+      - name: Restore TypeScript cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/tsconfig.tsbuildinfo
+          key: tsc-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            tsc-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig.json') }}-
+
+      - name: Prepare TypeScript cache directory
+        run: mkdir -p node_modules/.cache
 
       - name: Typecheck
-        run: npm run typecheck
+        run: npm run typecheck -- --incremental --tsBuildInfoFile node_modules/.cache/tsconfig.tsbuildinfo
 
       - name: Unit tests
         run: npm run test
