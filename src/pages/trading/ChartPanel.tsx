@@ -28,7 +28,6 @@ import {
 } from "react";
 import { useChartPreferences } from "../../hooks/useChartPreferences.ts";
 import { BandsIndicator } from "../../lib/chart-plugins/bands-indicator/bands-indicator.ts";
-import { DeltaTooltipPrimitive } from "../../lib/chart-plugins/delta-tooltip/delta-tooltip.ts";
 import {
   detectCrossings,
   playAlertBeep,
@@ -313,7 +312,6 @@ const PLUGIN_FACTORIES: Record<string, (ctx: PluginBuildCtx) => ISeriesPrimitive
   "session-breaks": buildSessionBreaks,
   bands: () => new BandsIndicator(),
   tooltip: () => new TooltipPrimitive({}),
-  "delta-tooltip": () => new DeltaTooltipPrimitive({}),
 };
 
 function buildPlugin(id: string, ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
