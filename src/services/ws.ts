@@ -69,6 +69,8 @@ class AdapterWsClient {
   private stateListeners = new Set<(s: ConnectionState) => void>();
   private teardown: Unsubscribe[] = [];
   private connected = false;
+  private lifecycleId = 0;
+  private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     // Swapping the adapter mid-session reconnects the streams.
@@ -98,6 +100,7 @@ class AdapterWsClient {
   private attach(): void {
     if (!hasAdapter()) return;
     const adapter = getAdapter();
+    const lifecycleId = ++this.lifecycleId;
 
     this.teardown.push(
       adapter.marketData.subscribe((event: MarketEvent) => {
@@ -134,19 +137,41 @@ class AdapterWsClient {
       );
     }
 
-    if (adapter.marketData.onConnectionChange) {
-      this.teardown.push(adapter.marketData.onConnectionChange((s) => this.setState(s)));
+    const reportsConnection = typeof adapter.marketData.onConnectionChange === "function";
+    if (reportsConnection) {
+      this.teardown.push(
+        adapter.marketData.onConnectionChange!((state) => {
+          if (this.connected && this.lifecycleId === lifecycleId) this.setState(state);
+        }),
+      );
+      const currentState = adapter.marketData.getConnectionState?.();
+      if (currentState) this.setState(currentState);
+    } else {
+      // A source without health callbacks is considered connected only after
+      // its connect() promise resolves, not merely because subscriptions exist.
+      this.fallbackTimer = setTimeout(() => {
+        this.fallbackTimer = null;
+        if (this.connected && this.lifecycleId === lifecycleId) this.setState("connected");
+      }, 0);
     }
 
-    void adapter.marketData.connect?.();
-
-    // Sources that do not report health are treated as connected once attached.
-    if (!adapter.marketData.onConnectionChange) {
-      setTimeout(() => this.setState("connected"), 0);
-    }
+    void Promise.resolve()
+      .then(() => adapter.marketData.connect?.())
+      .catch((error: unknown) => {
+        if (!this.connected || this.lifecycleId !== lifecycleId) return;
+        console.error("[ws] market-data connection failed", error);
+        this.detach();
+        this.setState("disconnected");
+      });
   }
 
   private detach(): void {
+    // Invalidates pending connect completions and fallback callbacks.
+    this.lifecycleId += 1;
+    if (this.fallbackTimer !== null) {
+      clearTimeout(this.fallbackTimer);
+      this.fallbackTimer = null;
+    }
     for (const off of this.teardown.splice(0)) {
       try {
         off();
