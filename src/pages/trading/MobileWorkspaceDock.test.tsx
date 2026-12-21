@@ -90,6 +90,8 @@ describe("MobileWorkspaceDock", () => {
     const navigation = screen.getByRole("navigation", { name: "Mobile trading workspace" });
     const labels = Array.from(navigation.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"));
     expect(labels).toEqual(["Watchlist", "Grafik", "Portfolio", "Indicators", "News"]);
+    expect(screen.getByRole("button", { name: "Grafik" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Watchlist" })).toHaveAttribute("aria-haspopup", "dialog");
     fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Grafik" }));
     expect(screen.queryByRole("dialog")).toBeNull();
