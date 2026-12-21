@@ -208,7 +208,7 @@ function ChartTile({
       <div className="min-h-0 flex-1">
         <ChartPanel
           {...baseProps}
-          candles={chartCandles ?? []}
+          syncGroupId="trading-workspace"\n          candles={chartCandles ?? []}
           selectedSymbol={slot.symbol}
           timeframe={slot.timeframe}
           tick={chartTick}
