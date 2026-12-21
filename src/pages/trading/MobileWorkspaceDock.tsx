@@ -3,7 +3,7 @@ import { Activity, ArrowLeftRight, List, Newspaper, Wallet, X } from "lucide-rea
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type MobileSheet = "watchlist" | "indicators" | "portfolio" | "trade";
+type MobileSheet = "watchlist" | "indicators" | "portfolio" | "trade" | "news";
 
 interface MobileWorkspaceDockProps {
   activeIndicators: IndicatorType[];
@@ -31,6 +31,7 @@ const TITLES: Record<MobileSheet, string> = {
   indicators: "Chart indicators",
   portfolio: "Positions and orders",
   trade: "Quick trade",
+  news: "Market news",
 };
 
 export function MobileWorkspaceDock({
@@ -150,7 +151,7 @@ export function MobileWorkspaceDock({
 
       <nav
         aria-label="Mobile trading workspace"
-        className="safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid grid-cols-4 border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"
+        className={cn("safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl", news != null ? "grid-cols-5" : "grid-cols-4")}
       >
         {NAV_ITEMS.filter((item) => item.id !== "news" || news != null).map(({ id, label, icon: Icon }) => {
           const selected = activeSheet === id;
