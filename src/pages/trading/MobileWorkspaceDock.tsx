@@ -49,6 +49,7 @@ export function MobileWorkspaceDock({
           data-testid="mobile-workspace-backdrop"
         >
           <section
+            id="mobile-workspace-panel"
             role="dialog"
             aria-modal="true"
             aria-label={TITLES[activeSheet]}
@@ -148,7 +149,10 @@ export function MobileWorkspaceDock({
               key={id}
               type="button"
               aria-label={label}
-              aria-expanded={selected}
+              aria-expanded={id === "chart" ? undefined : selected}
+              aria-controls={id === "chart" ? undefined : "mobile-workspace-panel"}
+              aria-haspopup={id === "chart" ? undefined : "dialog"}
+              aria-current={id === "chart" ? "page" : undefined}
               onClick={() => setActiveSheet((current) => (id === "chart" ? null : current === id ? null : id))}
               className={cn(
                 "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-medium transition-colors",
