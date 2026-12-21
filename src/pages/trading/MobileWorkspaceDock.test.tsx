@@ -63,7 +63,7 @@ describe("MobileWorkspaceDock", () => {
     expect(screen.getByRole("dialog", { name: "Positions and orders" })).toHaveTextContent("Portfolio content");
   });
 
-  it("closes the trade sheet after the order action and exposes news when supplied", () => {
+  it("returns to the main chart from Grafik and exposes news when supplied", () => {
     render(
       <MobileWorkspaceDock
         activeIndicators={[]}
@@ -75,8 +75,9 @@ describe("MobileWorkspaceDock", () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
+    expect(screen.getByRole("dialog", { name: "Market watchlist" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Grafik" }));
-    fireEvent.click(screen.getByRole("button", { name: "Submit practice order" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "News" }));
@@ -98,8 +99,9 @@ describe("MobileWorkspaceDock", () => {
     const navigation = screen.getByRole("navigation", { name: "Mobile trading workspace" });
     const labels = Array.from(navigation.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"));
     expect(labels).toEqual(["Watchlist", "Grafik", "Portfolio", "Indicators", "News"]);
+    fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Grafik" }));
-    expect(screen.getByRole("dialog", { name: "Grafik" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
 });
