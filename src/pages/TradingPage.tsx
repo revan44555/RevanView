@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import { MobileAccountBar, MobileTradingPanel } from "../components/MobileTradingPanel.tsx";
+import { MobileAccountBar } from "../components/MobileTradingPanel.tsx";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
 import type { IndicatorType } from "../lib/indicators.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
-import type { PlaceOrderInput } from "../services/schemas.ts";
 import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
 import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
@@ -79,7 +78,6 @@ export function TradingPage() {
     toggleSoundMute,
     onOrderSuccess,
     requestOrderConfirmation: setConfirmOrder,
-    submitOrderDirect,
     quickOrder: handleQuickOrder,
     modifyPositionLevels: handleChartModifyPosition,
     editPosition: setModifyingPosition,
@@ -375,38 +373,6 @@ export function TradingPage() {
             mobileExpanded
           />
         }
-        trade={(closeMobileSheet) => (
-          <MobileTradingPanel
-            symbol={selectedSymbol}
-            bid={tick?.bid}
-            ask={tick?.ask}
-            positions={positions || []}
-            onPlaceOrder={(order) => {
-              if (oneClick) {
-                void submitOrderDirect({
-                  ...order,
-                  accountId: activeAccountId!,
-                } as PlaceOrderInput)
-                  .then(onOrderSuccess)
-                  .catch(() => {
-                    // Already reported by submitOrderDirect.
-                  });
-                closeMobileSheet();
-                return;
-              }
-              setConfirmOrder({
-                ...(order as PlaceOrderInput),
-                accountId: activeAccountId!,
-                _submit: () =>
-                  submitOrderDirect({
-                    ...order,
-                    accountId: activeAccountId!,
-                  } as PlaceOrderInput),
-              });
-              closeMobileSheet();
-            }}
-          />
-        )}
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
       />
 
