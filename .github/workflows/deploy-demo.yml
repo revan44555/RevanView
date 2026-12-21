@@ -32,7 +32,7 @@ jobs:
           node-version: 20
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
 
       # BASE_PATH makes asset URLs resolve under /<repo>/ on project Pages.
       - name: Build
