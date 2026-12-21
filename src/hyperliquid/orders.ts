@@ -401,7 +401,11 @@ export function positionTpslWire(
   if (!isPositive(triggerPx)) throw new TradeError(`${kind === "tp" ? "Take profit" : "Stop loss"} must be a positive price.`);
   const open = Math.abs(szi);
   if (!(open > 0)) throw new TradeError(`You have no open ${market.symbol} position.`);
-  return triggerWire(market, szi < 0, triggerPx, stripZeros(open.toFixed(market.szDecimals)), kind, slippage, true);
+  return {
+    ...triggerWire(market, szi < 0, triggerPx, stripZeros(open.toFixed(market.szDecimals)), kind, slippage, true),
+    // Required for submit() to reconcile an ambiguous network result without resending.
+    c: newCloid(),
+  };
 }
 
 /** TP/SL sanity relative to the position entry. */

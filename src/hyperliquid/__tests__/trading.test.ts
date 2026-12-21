@@ -597,6 +597,29 @@ describe("modifyPosition (TP/SL)", () => {
     expect(pos.id).toBe("BTC");
   });
 
+  it("reconciles a position TP/SL accepted before a network response was lost", async () => {
+    const { world, exchange, info, make } = makeEnv({
+      exchange: { order: vi.fn(async () => { throw new HttpRequestError(); }) },
+    });
+    world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
+    world.openOrders[""] = protect();
+    info.orderStatus.mockResolvedValue({
+      status: "order",
+      order: { order: openOrd({ oid: 505, coin: "BTC" }), status: "open", statusTimestamp: 1 },
+    } as never);
+
+    await make().modifyPosition("BTC", { takeProfit: 72000 });
+
+    const action = (exchange.order.mock.calls[0] as unknown[])[0] as {
+      orders: Array<{ c?: string }>;
+    };
+    const cloid = action.orders[0]?.c;
+    expect(cloid).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(info.orderStatus).toHaveBeenCalledWith({ user: ADDR, oid: cloid });
+    expect(exchange.order).toHaveBeenCalledTimes(1);
+    expect(exchange.cancel).toHaveBeenCalledWith({ cancels: [{ a: 0, o: 41 }] });
+  });
+
   it("clearing a leg only cancels, and leaves untouched legs alone", async () => {
     const { world, exchange, make } = makeEnv();
     world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
