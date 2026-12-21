@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import {
   type CandlestickData,
+  type HistogramData,
   ColorType,
   CrosshairMode,
   createChart,
@@ -200,6 +201,35 @@ const PLUGIN_FACTORIES: Record<string, (ctx: PluginBuildCtx) => ISeriesPrimitive
 
 function buildPlugin(id: string, ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
   return PLUGIN_FACTORIES[id]?.(ctx) ?? null;
+}
+
+function detachPlugins(series: ISeriesApi<"Candlestick">, list: ISeriesPrimitive<Time>[]): void {
+  for (const p of list) {
+    try {
+      series.detachPrimitive(p);
+    } catch {
+      /* stale ref */
+    }
+  }
+}
+
+function attachPlugins(
+  series: ISeriesApi<"Candlestick">,
+  ids: string[],
+  ctx: PluginBuildCtx,
+  list: ISeriesPrimitive<Time>[],
+): void {
+  for (const id of ids) {
+    const p = buildPlugin(id, ctx);
+    if (p) {
+      try {
+        series.attachPrimitive(p);
+        list.push(p);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 }
 
 // ── Position / order overlay helpers ─────────────────────────────────────────
