@@ -80,6 +80,7 @@ a theme, a bug report or a docs fix — see
 
 ### 📊 Charting
 - Candlestick chart powered by [`lightweight-charts`](https://github.com/tradingview/lightweight-charts) v4 with custom plugins.
+- Multi-chart workspace with 1, 2 or 4 panels; secondary panels have independent symbol and timeframe selectors and market-data queries.
 - Timeframes **1m → 1w** (1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w), up to 1000 bars per
   timeframe (fewer where the exchange has less history, e.g. 461 weekly bars).
 - Volume histogram, OHLC legend, live bid/ask price lines, crosshair and bar countdown.
