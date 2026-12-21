@@ -57,14 +57,6 @@ export function ChartWorkspace({
   ]);
 
   useEffect(() => {
-    setSlots((current) => {
-      const next = [...current];
-      next[0] = { symbol: selectedSymbol, timeframe };
-      return next;
-    });
-  }, [selectedSymbol, timeframe]);
-
-  useEffect(() => {
     if (seededSecondarySymbols || symbols.length < 2) return;
     const alternatives = symbols.filter((symbol) => symbol.name !== selectedSymbol);
     if (alternatives.length === 0) return;
@@ -114,7 +106,11 @@ export function ChartWorkspace({
 
       <div
         className={`grid min-h-0 flex-1 gap-px bg-border ${
-          layout === 1 ? "grid-cols-1 grid-rows-1" : layout === 2 ? "grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1" : "grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2"
+          layout === 1
+            ? "grid-cols-1 grid-rows-1"
+            : layout === 2
+              ? "grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1"
+              : "grid-cols-2 grid-rows-2"
         }`}
       >
         {visibleSlots.slice(0, layout).map((slot, index) => {
