@@ -118,13 +118,17 @@ flowchart LR
 
 ## Chart workspace boundaries
 
-The chart implementation is intentionally split by responsibility:
+The chart and bottom-panel code is split by responsibility:
 
-- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Avoid adding large unrelated helpers or UI subtrees here.
+- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Keep it thin; avoid adding unrelated calculations or large UI subtrees.
 - `ChartWorkspace.tsx`: 1/2/4-panel layout and per-tile symbol/timeframe market-data subscriptions.
 - `ChartPanelOverlays.tsx`: presentational OHLCV legend, bid/ask row, drawing toolbar/settings and object-tree overlay.
 - `chart-data.ts`: candle timestamp normalization, sorting, de-duplication and candle/volume series preparation.
+- `chart-history.ts`: scroll-triggered historical candle fetching and gap handling.
 - `chart-sync.ts`: visible calendar-time range synchronization for charts in the same workspace.
+- `MarketInfoPanels.tsx`: calendar and news tab presentation.
+- `ScriptWorkspacePanels.tsx`: local script draft editor and Strategy Tester placeholder.
+- `mock-market-data.ts`: sample economic-calendar and news fixtures; these are not live feeds.
 - `useIndicators.ts`, `useChallengeLevels.ts`, `useNewsOverlay.ts`, `useSlTpDrag.ts`: isolated chart behavior hooks.
 
 ### Change placement rules
