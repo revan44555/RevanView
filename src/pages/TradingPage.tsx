@@ -12,7 +12,6 @@ import { BottomPanel } from "./trading/BottomPanel.tsx";
 import { ChartPanel } from "./trading/ChartPanel.tsx";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
-import { DOMPanel } from "./trading/DOMPanel.tsx";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
@@ -93,10 +92,10 @@ export function TradingPage() {
   // ── Layout state ──
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [bottomTab, setBottomTab] = useState<
-    "positions" | "orders" | "history" | "journal" | "calendar" | "news"
+    "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy"
   >("positions");
   const [rightPanel, setRightPanel] = useState<
-    "order" | "dom" | "watchlist" | "news" | "tv-analysis"
+    "order" | "watchlist" | "news" | "tv-analysis"
   >("order");
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
@@ -301,7 +300,6 @@ export function TradingPage() {
                 onOrderSuccess={onOrderSuccess}
               />
             )}
-            {rightPanel === "dom" && <DOMPanel symbol={selectedSymbol} tick={tick} />}
             {rightPanel === "watchlist" && (
               <WatchlistPanel
                 symbols={symbols}
