@@ -274,6 +274,8 @@ export interface ChartPanelProps {
    * staleness watchdog must not treat the old last-bar as a data gap.
    */
   isReplaying?: boolean;
+  /** Shared time-scale group for multi-chart layouts. */
+  syncGroupId?: string;
 }
 
 // ── Chart plugin overlays ─────────────────────────────────────────────────────
@@ -1116,6 +1118,7 @@ export function ChartPanel({
   onClearDrawings,
   onClearIndicators,
   isReplaying = false,
+  syncGroupId,
 }: ChartPanelProps) {
   const queryClient = useQueryClient();
   const lastGapRefetchAtRef = useRef<number>(0);
