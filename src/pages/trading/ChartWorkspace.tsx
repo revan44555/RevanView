@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { safeStorage } from "../../lib/safe-storage.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { useCandles } from "../../services/queries.ts";
 import type { Symbol } from "../../services/schemas.ts";
@@ -36,6 +37,33 @@ interface ChartSlot {
 
 const LAYOUTS = [1, 2, 4] as const;
 
+const WORKSPACE_KEY = "rv_workspace_layout";
+
+interface PersistedWorkspace {
+  layout: (typeof LAYOUTS)[number];
+  slots: ChartSlot[];
+  customized: boolean;
+}
+
+function loadWorkspace(): PersistedWorkspace | null {
+  try {
+    const raw = safeStorage.getItem(WORKSPACE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedWorkspace;
+    return parsed && Array.isArray(parsed.slots) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function seedSlots(selectedSymbol: string, symbols: Symbol[], timeframe: Timeframe): ChartSlot[] {
+  const alternatives = symbols.filter((symbol) => symbol.name !== selectedSymbol);
+  return Array.from({ length: 4 }, (_, index) => ({
+    symbol: index === 0 ? selectedSymbol : alternatives[index - 1]?.name ?? selectedSymbol,
+    timeframe,
+  }));
+}
+
 export function ChartWorkspace({
   symbols,
   selectedSymbol,
@@ -47,20 +75,35 @@ export function ChartWorkspace({
   pipDigits,
   baseProps,
 }: ChartWorkspaceProps) {
-  const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(1);
-  const [slots, setSlots] = useState<ChartSlot[]>(() => {
-    const alternatives = symbols.filter((symbol) => symbol.name !== selectedSymbol);
-    return Array.from({ length: 4 }, (_, index) => ({
-      symbol: index === 0 ? selectedSymbol : alternatives[index - 1]?.name ?? selectedSymbol,
-      timeframe,
-    }));
-  });
+  const [persisted] = useState(loadWorkspace);
+  const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(persisted?.layout ?? 1);
+  const [slots, setSlots] = useState<ChartSlot[]>(
+    () => persisted?.slots ?? seedSlots(selectedSymbol, symbols, timeframe),
+  );
+  const customizedRef = useRef(persisted?.customized ?? false);
+
+  // Instruments can arrive after mount; re-seed secondary tiles until the user
+  // picks their own symbols, so late-loading watchlists never leave duplicates.
+  useEffect(() => {
+    if (customizedRef.current || symbols.length === 0) return;
+    const next = seedSlots(selectedSymbol, symbols, timeframe);
+    setSlots((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, [symbols, selectedSymbol, timeframe]);
+
+  // Layout and slot choices survive reloads.
+  useEffect(() => {
+    safeStorage.setItem(
+      WORKSPACE_KEY,
+      JSON.stringify({ layout, slots, customized: customizedRef.current }),
+    );
+  }, [layout, slots]);
 
   const visibleSlots = slots.map((slot, index) =>
     index === 0 ? { symbol: selectedSymbol, timeframe } : slot,
   );
 
   const updateSlot = (index: number, patch: Partial<ChartSlot>) => {
+    customizedRef.current = true;
     setSlots((current) =>
       current.map((slot, slotIndex) =>
         slotIndex === index ? { ...slot, ...patch } : slot,
