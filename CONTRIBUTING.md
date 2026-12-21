@@ -6,7 +6,7 @@ welcome, and small first contributions are genuinely useful.
 
 ## Getting set up
 
-Requires **Node 20+**.
+Requires **Node.js 22.12.0 or newer**.
 
 ```bash
 git clone https://github.com/dylanpersonguy/OpenCharts.git
