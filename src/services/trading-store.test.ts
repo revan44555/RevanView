@@ -93,6 +93,24 @@ describe("trading store account request guards", () => {
     expect(useTradingStore.getState().accounts).toEqual([]);
   });
 
+  it("clears the previous wallet's account data before the next wallet loads", () => {
+    useTradingStore.setState({
+      activeAccountId: "old-account",
+      accounts: [{ id: "old-account" }] as Account[],
+      positions: [{ id: "old-position" }] as Position[],
+      orders: [{ id: "old-order" }] as Order[],
+    });
+
+    useTradingStore.getState().clearAccountState();
+
+    expect(useTradingStore.getState()).toMatchObject({
+      activeAccountId: null,
+      accounts: [],
+      positions: [],
+      orders: [],
+    });
+  });
+
   it("clears account-specific data immediately when the active account changes", () => {
     useTradingStore.setState({
       positions: [{ id: "old-position" }] as Position[],
