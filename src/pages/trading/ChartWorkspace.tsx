@@ -48,6 +48,7 @@ export function ChartWorkspace({
   baseProps,
 }: ChartWorkspaceProps) {
   const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(1);
+  const [seededSecondarySymbols, setSeededSecondarySymbols] = useState(false);
   const [slots, setSlots] = useState<ChartSlot[]>([
     { symbol: selectedSymbol, timeframe },
     { symbol: selectedSymbol, timeframe },
@@ -62,6 +63,20 @@ export function ChartWorkspace({
       return next;
     });
   }, [selectedSymbol, timeframe]);
+
+  useEffect(() => {
+    if (seededSecondarySymbols || symbols.length < 2) return;
+    const alternatives = symbols.filter((symbol) => symbol.name !== selectedSymbol);
+    if (alternatives.length === 0) return;
+    setSlots((current) =>
+      current.map((slot, index) =>
+        index === 0 || index - 1 >= alternatives.length
+          ? slot
+          : { ...slot, symbol: alternatives[index - 1]!.name },
+      ),
+    );
+    setSeededSecondarySymbols(true);
+  }, [seededSecondarySymbols, selectedSymbol, symbols]);
 
   const visibleSlots = slots.map((slot, index) =>
     index === 0 ? { symbol: selectedSymbol, timeframe } : slot,
