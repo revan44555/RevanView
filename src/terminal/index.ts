@@ -8,4 +8,4 @@
 export { Terminal } from "./Terminal.tsx";
 export { TerminalProvider } from "./context.tsx";
 export { useTerminal, type TerminalContextValue } from "./use-terminal.ts";
-export { Chart, DepthLadder, OrderTicket, Orders, Positions, Watchlist } from "./panels.tsx";
+export { Chart, OrderTicket, Orders, Positions, Watchlist } from "./panels.tsx";
