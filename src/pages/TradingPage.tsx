@@ -9,7 +9,7 @@ import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
 import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
 import { BottomPanel } from "./trading/BottomPanel.tsx";
-import { ChartPanel } from "./trading/ChartPanel.tsx";
+import { ChartWorkspace } from "./trading/ChartWorkspace.tsx";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
@@ -210,39 +210,42 @@ export function TradingPage() {
         <div className="flex flex-col flex-1 min-w-0">
           {/* Chart Area */}
           <div className="flex-1 min-h-[200px] relative">
-            <ChartPanel
-              candles={replayCandles ?? candles ?? []}
+            <ChartWorkspace
+              symbols={symbols}
               selectedSymbol={selectedSymbol}
               timeframe={replayCandles ? "1m" : timeframe}
-              isDark={isDark}
-              activeIndicators={activeIndicators}
-              drawingTool={drawingTool}
-              drawings={drawings}
-              onAddDrawing={addDrawing}
-              onUpdateDrawing={updateDrawing}
-              onRemoveDrawing={removeDrawing}
-              onDrawingComplete={() => setDrawingTool("none")}
-              onDrawingToolSelect={setDrawingTool}
-              onUndoDrawing={undoDrawing}
-              onRedoDrawing={redoDrawing}
-              magnetMode={chartPrefs.magnetMode}
-              stayInDrawingMode={chartPrefs.stayInDrawingMode}
-              positions={chartPositions}
-              orders={chartOrders}
+              candles={replayCandles ?? candles ?? []}
               tick={replayCandles ? undefined : tick}
               liveCandle={replayCandles ? undefined : liveCandle}
               pipDigits={pipDigits}
               symbolInfo={symbolInfo}
-              onModifyPosition={handleChartModifyPosition}
-              replayTradeEvents={replayTradeEvents}
-              isReplaying={isReplaying}
-              activePlugins={activePlugins}
-              onTogglePlugin={handleTogglePlugin}
-              accountEquity={account?.equity ?? account?.balance ?? 0}
-              accountId={activeAccountId}
-              onQuickOrder={handleQuickOrder}
-              onClearDrawings={clearDrawings}
-              onClearIndicators={handleClearIndicators}
+              baseProps={{
+                isDark,
+                activeIndicators,
+                drawingTool,
+                drawings,
+                onAddDrawing: addDrawing,
+                onUpdateDrawing: updateDrawing,
+                onRemoveDrawing: removeDrawing,
+                onDrawingComplete: () => setDrawingTool("none"),
+                onDrawingToolSelect: setDrawingTool,
+                onUndoDrawing: undoDrawing,
+                onRedoDrawing: redoDrawing,
+                magnetMode: chartPrefs.magnetMode,
+                stayInDrawingMode: chartPrefs.stayInDrawingMode,
+                positions: chartPositions,
+                orders: chartOrders,
+                onModifyPosition: handleChartModifyPosition,
+                replayTradeEvents,
+                isReplaying,
+                activePlugins,
+                onTogglePlugin: handleTogglePlugin,
+                accountEquity: account?.equity ?? account?.balance ?? 0,
+                accountId: activeAccountId,
+                onQuickOrder: handleQuickOrder,
+                onClearDrawings: clearDrawings,
+                onClearIndicators: handleClearIndicators,
+              }}
             />
           </div>
 
