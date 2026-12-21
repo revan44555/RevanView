@@ -57,6 +57,8 @@ export interface BottomPanelProps {
   onDeleteJournal: (id: string) => void;
   height?: number;
   isFeedConnected?: boolean;
+  /** Expands the panel to fill the mobile workspace sheet. */
+  mobileExpanded?: boolean;
 }
 
 export function BottomPanel({
@@ -76,6 +78,7 @@ export function BottomPanel({
   onDeleteJournal,
   height = 220,
   isFeedConnected = true,
+  mobileExpanded = false,
 }: BottomPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
   const cancelOrder = useCancelOrder();
@@ -210,7 +213,7 @@ export function BottomPanel({
 
   return (
     <div
-      className="border-t border-border flex flex-col shrink-0 bg-card max-h-[150px] md:max-h-none"
+      className={`border-t border-border flex flex-col shrink-0 bg-card ${mobileExpanded ? "max-h-[82dvh] !h-[82dvh]" : "max-h-[150px] md:max-h-none"}`}
       style={{ height }}
     >
       {/* Tab bar */}

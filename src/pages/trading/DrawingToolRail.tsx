@@ -104,7 +104,7 @@ function RailButton({
       title={title}
       onClick={onClick}
       className={cn(
-        "p-1.5 rounded hover:bg-secondary",
+        "h-10 w-10 md:h-auto md:w-auto p-2.5 md:p-1.5 rounded hover:bg-secondary",
         active ? "bg-primary/20 text-primary" : "text-muted-foreground",
       )}
     >
@@ -139,7 +139,7 @@ function RailGroup({
               type="button"
               onClick={() => onSelect(t.tool)}
               className={cn(
-                "w-full flex items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-secondary text-left",
+                "w-full min-h-11 md:min-h-0 flex items-center gap-2.5 px-3 py-2 md:py-1.5 text-sm hover:bg-secondary text-left",
                 activeTool === t.tool && "bg-secondary text-primary",
               )}
             >
@@ -203,7 +203,7 @@ export function DrawingToolRail({
     <div
       ref={ref}
       style={drag.style}
-      className="absolute left-1 top-1 z-20 flex flex-col items-center gap-0.5 rounded-md bg-card/90 border border-border p-0.5 backdrop-blur-sm"
+      className="absolute left-1 top-1 z-20 flex flex-col items-center gap-1 md:gap-0.5 rounded-md bg-card/90 border border-border p-1 md:p-0.5 backdrop-blur-sm"
     >
       <div
         onPointerDown={drag.onPointerDown}

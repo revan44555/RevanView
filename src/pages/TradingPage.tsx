@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import { MobileAccountBar, MobileTradingPanel } from "../components/MobileTradingPanel.tsx";
+import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
-import type { IndicatorType } from "../lib/indicators.ts";
+import { INDICATOR_REGISTRY, type IndicatorType } from "../lib/indicators.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
 import type { PlaceOrderInput } from "../services/schemas.ts";
 import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
@@ -98,7 +99,6 @@ export function TradingPage() {
     "order" | "watchlist" | "news" | "tv-analysis"
   >("order");
   const [showRightPanel, setShowRightPanel] = useState(true);
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   // ── Vertical resize: chart vs bottom panel ──
   const [bottomPanelHeight, setBottomPanelHeight] = useState(() => {
@@ -263,25 +263,27 @@ export function TradingPage() {
             <div className="w-8 h-0.5 rounded-full bg-border group-hover:bg-primary/50 transition-colors" />
           </div>
 
-          {/* Bottom Panel (Positions / Orders / Journal / Calendar / News) */}
-          <BottomPanel
-            tab={bottomTab}
-            onTabChange={setBottomTab}
-            positions={positions}
-            orders={orders}
-            accountId={activeAccountId}
-            onModifyPosition={setModifyingPosition}
-            onModifyOrder={setModifyingOrder}
-            onSelectPositionSymbol={setSelectedSymbol}
-            onSelectOrderSymbol={setSelectedSymbol}
-            height={bottomPanelHeight}
-            isFeedConnected={isFeedConnected}
-            journalEntries={journalEntries}
-            journalLoading={journalLoading}
-            onCreateJournal={createJournal}
-            onUpdateJournal={updateJournal}
-            onDeleteJournal={deleteJournal}
-          />
+          {/* Desktop portfolio panel. Mobile opens the same panel from the workspace dock. */}
+          <div className="hidden md:flex md:flex-col">
+            <BottomPanel
+              tab={bottomTab}
+              onTabChange={setBottomTab}
+              positions={positions}
+              orders={orders}
+              accountId={activeAccountId}
+              onModifyPosition={setModifyingPosition}
+              onModifyOrder={setModifyingOrder}
+              onSelectPositionSymbol={setSelectedSymbol}
+              onSelectOrderSymbol={setSelectedSymbol}
+              height={bottomPanelHeight}
+              isFeedConnected={isFeedConnected}
+              journalEntries={journalEntries}
+              journalLoading={journalLoading}
+              onCreateJournal={createJournal}
+              onUpdateJournal={updateJournal}
+              onDeleteJournal={deleteJournal}
+            />
+          </div>
         </div>
 
         {/* Right Panel */}
@@ -334,57 +336,72 @@ export function TradingPage() {
         )}
       </div>
 
-      {/* ── Mobile Trading Panel (small screens only) ──── */}
-      <div className="md:hidden">
-        {!mobilePanelOpen && (
-          <button
-            onClick={() => setMobilePanelOpen(true)}
-            className="fixed bottom-20 right-4 z-40 bg-primary text-primary-foreground rounded-full w-14 h-14 flex items-center justify-center shadow-lg active:scale-95 transition-transform"
-          >
-            <span className="text-2xl font-bold">$</span>
-          </button>
-        )}
-        {mobilePanelOpen && (
-          <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto bg-card border-t border-border rounded-t-2xl shadow-2xl safe-area-bottom">
-            <div className="flex justify-center py-1">
-              <button
-                onClick={() => setMobilePanelOpen(false)}
-                className="w-10 h-1.5 rounded-full bg-muted-foreground/30"
-              />
-            </div>
-            <MobileTradingPanel
-              symbol={selectedSymbol}
-              bid={tick?.bid}
-              ask={tick?.ask}
-              positions={positions || []}
-              onPlaceOrder={(order) => {
-                if (oneClick) {
-                  void submitOrderDirect({
+      <MobileWorkspaceDock
+        activeIndicators={activeIndicators}
+        onToggleIndicator={toggleIndicator}
+        watchlist={
+          <WatchlistPanel
+            symbols={symbols}
+            ticks={ticks}
+            selectedSymbol={selectedSymbol}
+            onSelect={setSelectedSymbol}
+            oneClick={oneClick}
+            accountId={activeAccountId}
+            isFeedConnected={isFeedConnected}
+          />
+        }
+        portfolio={
+          <BottomPanel
+            tab={bottomTab}
+            onTabChange={setBottomTab}
+            positions={positions}
+            orders={orders}
+            accountId={activeAccountId}
+            onModifyPosition={setModifyingPosition}
+            onModifyOrder={setModifyingOrder}
+            onSelectPositionSymbol={setSelectedSymbol}
+            onSelectOrderSymbol={setSelectedSymbol}
+            height={bottomPanelHeight}
+            isFeedConnected={isFeedConnected}
+            journalEntries={journalEntries}
+            journalLoading={journalLoading}
+            onCreateJournal={createJournal}
+            onUpdateJournal={updateJournal}
+            onDeleteJournal={deleteJournal}
+            mobileExpanded
+          />
+        }
+        trade={
+          <MobileTradingPanel
+            symbol={selectedSymbol}
+            bid={tick?.bid}
+            ask={tick?.ask}
+            positions={positions || []}
+            onPlaceOrder={(order) => {
+              if (oneClick) {
+                void submitOrderDirect({
+                  ...order,
+                  accountId: activeAccountId!,
+                } as PlaceOrderInput)
+                  .then(onOrderSuccess)
+                  .catch(() => {
+                    // Already reported by submitOrderDirect.
+                  });
+                return;
+              }
+              setConfirmOrder({
+                ...(order as PlaceOrderInput),
+                accountId: activeAccountId!,
+                _submit: () =>
+                  submitOrderDirect({
                     ...order,
                     accountId: activeAccountId!,
-                  } as PlaceOrderInput)
-                    .then(onOrderSuccess)
-                    .catch(() => {
-                      // Already reported by submitOrderDirect.
-                    });
-                  setMobilePanelOpen(false);
-                  return;
-                }
-                setConfirmOrder({
-                  ...(order as PlaceOrderInput),
-                  accountId: activeAccountId!,
-                  _submit: () =>
-                    submitOrderDirect({
-                      ...order,
-                      accountId: activeAccountId!,
-                    } as PlaceOrderInput),
-                });
-                setMobilePanelOpen(false);
-              }}
-            />
-          </div>
-        )}
-      </div>
+                  } as PlaceOrderInput),
+              });
+            }}
+          />
+        }
+      />
 
     </div>
   );
