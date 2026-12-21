@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTradingStore } from "../../services/store.tsx";
 import { useCandles } from "../../services/queries.ts";
 import type { Symbol } from "../../services/schemas.ts";
@@ -48,27 +48,13 @@ export function ChartWorkspace({
   baseProps,
 }: ChartWorkspaceProps) {
   const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(1);
-  const [seededSecondarySymbols, setSeededSecondarySymbols] = useState(false);
-  const [slots, setSlots] = useState<ChartSlot[]>([
-    { symbol: selectedSymbol, timeframe },
-    { symbol: selectedSymbol, timeframe },
-    { symbol: selectedSymbol, timeframe },
-    { symbol: selectedSymbol, timeframe },
-  ]);
-
-  useEffect(() => {
-    if (seededSecondarySymbols || symbols.length < 2) return;
+  const [slots, setSlots] = useState<ChartSlot[]>(() => {
     const alternatives = symbols.filter((symbol) => symbol.name !== selectedSymbol);
-    if (alternatives.length === 0) return;
-    setSlots((current) =>
-      current.map((slot, index) =>
-        index === 0 || index - 1 >= alternatives.length
-          ? slot
-          : { ...slot, symbol: alternatives[index - 1]!.name },
-      ),
-    );
-    setSeededSecondarySymbols(true);
-  }, [seededSecondarySymbols, selectedSymbol, symbols]);
+    return Array.from({ length: 4 }, (_, index) => ({
+      symbol: index === 0 ? selectedSymbol : alternatives[index - 1]?.name ?? selectedSymbol,
+      timeframe,
+    }));
+  });
 
   const visibleSlots = slots.map((slot, index) =>
     index === 0 ? { symbol: selectedSymbol, timeframe } : slot,
