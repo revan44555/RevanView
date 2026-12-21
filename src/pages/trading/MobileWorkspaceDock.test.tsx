@@ -80,7 +80,7 @@ describe("MobileWorkspaceDock", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "News" }));
-    expect(screen.getByRole("dialog", { name: "Quick trade" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Quick trade" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Market news" })).toHaveTextContent("Market headlines");
   });
 });

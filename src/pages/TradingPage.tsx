@@ -17,6 +17,7 @@ import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
+import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
 
 /**
  * The default terminal layout.
@@ -406,9 +407,7 @@ export function TradingPage() {
             }}
           />
         )}
-        news={
-          <MarketNewsFeed symbol={selectedSymbol} />
-        }
+        news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
       />
 
     </div>
