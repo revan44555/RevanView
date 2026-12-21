@@ -126,7 +126,7 @@ export async function screenAddress(address: string): Promise<ScreenResult> {
   return { allowed };
 }
 
-/** Synchronous guard for the trading path: false only if this address was screened and refused. */
+/** Synchronous guard: configured screening must explicitly approve before trading. */
 export function isAddressBlocked(address: string | null | undefined): boolean {
   if (!address) return false;
   // When screening is configured, an unknown or in-flight result must not be
