@@ -95,6 +95,11 @@ function requestGapRefetch(
 // When the user scrolls to the left edge of loaded data, fetch the preceding
 // window from the candle API and prepend it so the chart extends seamlessly.
 
+// Multi-chart time-scale synchronization. A shared guard prevents peer updates
+// from echoing back through their own range subscriptions.
+const chartSyncGroups = new Map<string, Set<IChartApi>>();
+let syncingChartRange = false;
+
 const LOAD_MORE_THRESHOLD = 20; // trigger when fewer than N bars remain on the left
 const LOAD_MORE_WINDOW = 500; // how many interval-widths to fetch per extension
 
@@ -1658,12 +1663,54 @@ export function ChartPanel({
     );
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleRangeChange);
 
+    // Keep the visible time window aligned across tiles, including charts with
+    // different symbols or intervals. Calendar-time ranges are used rather
+    // than logical indexes so mixed timeframes remain meaningful.
+    let syncGroup: Set<IChartApi> | undefined;
+    const handleSyncedRange = () => {
+      if (!syncGroupId || syncingChartRange) return;
+      const visibleRange = chart.timeScale().getVisibleRange();
+      if (!visibleRange) return;
+      syncGroup = chartSyncGroups.get(syncGroupId);
+      if (!syncGroup) {
+        syncGroup = new Set<IChartApi>();
+        chartSyncGroups.set(syncGroupId, syncGroup);
+      }
+      syncingChartRange = true;
+      try {
+        for (const peer of syncGroup) {
+          if (peer === chart) continue;
+          try {
+            peer.timeScale().setVisibleRange(visibleRange);
+          } catch {
+            // A peer may not yet have data covering the requested time window.
+          }
+        }
+      } finally {
+        syncingChartRange = false;
+      }
+    };
+    if (syncGroupId) {
+      syncGroup = chartSyncGroups.get(syncGroupId);
+      if (!syncGroup) {
+        syncGroup = new Set<IChartApi>();
+        chartSyncGroups.set(syncGroupId, syncGroup);
+      }
+      syncGroup.add(chart);
+      chart.timeScale().subscribeVisibleTimeRangeChange(handleSyncedRange);
+    }
+
     // Signal listener-binding hooks that a live chart instance now exists.
     setChartEpoch((e) => e + 1);
 
     return () => {
       historyLoadCancelled = true;
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleRangeChange);
+      if (syncGroupId && syncGroup) {
+        chart.timeScale().unsubscribeVisibleTimeRangeChange(handleSyncedRange);
+        syncGroup.delete(chart);
+        if (syncGroup.size === 0) chartSyncGroups.delete(syncGroupId);
+      }
       ro.disconnect();
       drawingManager.destroy();
       drawingManagerRef.current = null;
