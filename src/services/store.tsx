@@ -402,7 +402,14 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   updateTick: (symbolName, bid, ask, timestamp) => {
     // Compare against both the pending RAF batch and committed state. Always
     // reject older events, even when their prices differ from the latest quote.
-    const latest = _pendingTicks.get(symbolName) ?? get().ticks[symbolName];
+    const pending = _pendingTicks.get(symbolName);
+    const committed = get().ticks[symbolName];
+    const latest =
+      pending && committed
+        ? pending.timestamp >= committed.timestamp
+          ? pending
+          : committed
+        : pending ?? committed;
     if (latest && timestamp < latest.timestamp) return;
     if (latest && timestamp === latest.timestamp && latest.bid === bid && latest.ask === ask)
       return;
@@ -434,7 +441,14 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   updateLiveTick: (symbolName, bid, ask, timestamp) => {
     // Keep live ticks monotonic across both the pending RAF batch and
     // committed state; a delayed packet must never roll the quote backwards.
-    const latest = _pendingLiveTicks.get(symbolName) ?? get().liveTicks[symbolName];
+    const pending = _pendingLiveTicks.get(symbolName);
+    const committed = get().liveTicks[symbolName];
+    const latest =
+      pending && committed
+        ? pending.timestamp >= committed.timestamp
+          ? pending
+          : committed
+        : pending ?? committed;
     if (latest && timestamp < latest.timestamp) return;
     if (latest && timestamp === latest.timestamp && latest.bid === bid && latest.ask === ask)
       return;
