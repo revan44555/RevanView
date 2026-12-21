@@ -400,21 +400,12 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   },
 
   updateTick: (symbolName, bid, ask, timestamp) => {
-    // 1. Check pending buffer (same-frame dedup with timestamp awareness)
-    const pending = _pendingTicks.get(symbolName);
-    if (pending && pending.bid === bid && pending.ask === ask && pending.timestamp >= timestamp)
+    // Compare against both the pending RAF batch and committed state. Always
+    // reject older events, even when their prices differ from the latest quote.
+    const latest = _pendingTicks.get(symbolName) ?? get().ticks[symbolName];
+    if (latest && timestamp < latest.timestamp) return;
+    if (latest && timestamp === latest.timestamp && latest.bid === bid && latest.ask === ask)
       return;
-    // 2. When buffer is empty, also check committed state (cross-RAF dedup — prevents redundant flush)
-    if (!pending) {
-      const committed = get().ticks[symbolName];
-      if (
-        committed &&
-        committed.bid === bid &&
-        committed.ask === ask &&
-        committed.timestamp >= timestamp
-      )
-        return;
-    }
     // 3. Resolve symbol-correct decimal precision (cached after first hit)
     if (!_symbolDecimals.has(symbolName)) {
       const sym = get().symbols.find((s) => s.name === symbolName);
@@ -441,19 +432,12 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   },
 
   updateLiveTick: (symbolName, bid, ask, timestamp) => {
-    const pending = _pendingLiveTicks.get(symbolName);
-    if (pending && pending.bid === bid && pending.ask === ask && pending.timestamp >= timestamp)
+    // Keep live ticks monotonic across both the pending RAF batch and
+    // committed state; a delayed packet must never roll the quote backwards.
+    const latest = _pendingLiveTicks.get(symbolName) ?? get().liveTicks[symbolName];
+    if (latest && timestamp < latest.timestamp) return;
+    if (latest && timestamp === latest.timestamp && latest.bid === bid && latest.ask === ask)
       return;
-    if (!pending) {
-      const committed = get().liveTicks[symbolName];
-      if (
-        committed &&
-        committed.bid === bid &&
-        committed.ask === ask &&
-        committed.timestamp >= timestamp
-      )
-        return;
-    }
     if (!_symbolDecimals.has(symbolName)) {
       const sym = get().symbols.find((s) => s.name === symbolName);
       if (sym) _symbolDecimals.set(symbolName, _pipDecimals(sym.tickSize));
