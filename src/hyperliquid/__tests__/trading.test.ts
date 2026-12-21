@@ -628,6 +628,29 @@ describe("modifyPosition (TP/SL)", () => {
     expect(pos.id).toBe("BTC");
   });
 
+  it("serializes concurrent TP/SL edits for the same position", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    const order = vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockImplementation(async () => okOrder([{ resting: { oid: 51 } }]));
+    const { world, make } = makeEnv({ exchange: { order } });
+    world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
+    world.openOrders[""] = protect();
+
+    const trading = make();
+    const first = trading.modifyPosition("BTC", { takeProfit: 72000 });
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    expect(order).toHaveBeenCalledTimes(1);
+
+    const second = trading.modifyPosition("BTC", { takeProfit: 73000 });
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    expect(order).toHaveBeenCalledTimes(1);
+
+    resolveFirst(okOrder([{ resting: { oid: 50 } }]));
+    await Promise.all([first, second]);
+    expect(order).toHaveBeenCalledTimes(2);
+  });
+
   it("reconciles a position TP/SL accepted before a network response was lost", async () => {
     const { world, exchange, info, make } = makeEnv({
       exchange: { order: vi.fn(async () => { throw new HttpRequestError(); }) },
