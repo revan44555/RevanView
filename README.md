@@ -8,7 +8,7 @@ Advanced charting · full drawing-tool suite · 8 indicators · session replay �
 
 [![CI](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml/badge.svg)](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen.svg)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522.12-brightgreen.svg)](https://nodejs.org)
 
 **[▶ Live demo](https://dylanpersonguy.github.io/OpenCharts/)** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -196,7 +196,7 @@ Tailwind.
 
 ### Run this repository
 
-> Requires **Node 20+**.
+> Requires **Node.js 22.12.0 or newer**.
 
 ```bash
 npm install
