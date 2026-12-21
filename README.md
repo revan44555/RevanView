@@ -359,7 +359,11 @@ src/
 │     ├─ ChartWorkspace.tsx  # 1/2/4 chart layouts and per-tile data
 │     ├─ ChartPanelOverlays.tsx # chart legend and drawing overlays
 │     ├─ chart-data.ts       # candle normalization and series data
+│     ├─ chart-history.ts    # historical candle loading
 │     ├─ chart-sync.ts       # shared time-range synchronization
+│     ├─ MarketInfoPanels.tsx # calendar and news panels
+│     ├─ ScriptWorkspacePanels.tsx # script editor and tester placeholder
+│     ├─ mock-market-data.ts # explicitly labelled sample fixtures
 │     └─ use*.ts             # focused chart behavior hooks
 ├─ lib/
 │  ├─ chart-plugins/        # lightweight-charts plugins used by the chart
