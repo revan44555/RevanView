@@ -50,9 +50,9 @@ export function ChartWorkspace({
   const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(1);
   const [slots, setSlots] = useState<ChartSlot[]>([
     { symbol: selectedSymbol, timeframe },
-    { symbol: "BTCUSDT", timeframe: "15m" },
-    { symbol: "ETHUSDT", timeframe: "1h" },
-    { symbol: "XAUUSD", timeframe: "1h" },
+    { symbol: selectedSymbol, timeframe },
+    { symbol: selectedSymbol, timeframe },
+    { symbol: selectedSymbol, timeframe },
   ]);
 
   useEffect(() => {
@@ -150,7 +150,7 @@ function ChartTile({
   onSymbolChange: (symbol: string) => void;
   onTimeframeChange: (timeframe: Timeframe) => void;
 }) {
-  const { data = [] } = useCandles(slot.symbol, slot.timeframe, 1_500);
+  const { data = [] } = useCandles(slot.symbol, slot.timeframe, 1_500, undefined, !isPrimary);
   const ticks = useTradingStore((state) => state.ticks);
   const liveCandleUpdates = useTradingStore((state) => state.liveCandleUpdates);
   const info = symbols.find((item) => item.name === slot.symbol);
