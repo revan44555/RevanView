@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { useCandles } from "../../services/queries.ts";
@@ -77,38 +77,33 @@ export function ChartWorkspace({
 }: ChartWorkspaceProps) {
   const [persisted] = useState(loadWorkspace);
   const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(persisted?.layout ?? 1);
+  const [customized, setCustomized] = useState(persisted?.customized ?? false);
   const [slots, setSlots] = useState<ChartSlot[]>(
     () => persisted?.slots ?? seedSlots(selectedSymbol, symbols, timeframe),
   );
-  const customizedRef = useRef(persisted?.customized ?? false);
 
-  // Instruments can arrive after mount; re-seed secondary tiles until the user
-  // picks their own symbols, so late-loading watchlists never leave duplicates.
-  useEffect(() => {
-    if (customizedRef.current || symbols.length === 0) return;
-    const next = seedSlots(selectedSymbol, symbols, timeframe);
-    setSlots((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-  }, [symbols, selectedSymbol, timeframe]);
+  // Until the user picks their own symbols, derive secondary tiles from the
+  // current instrument list at render time — late-loading watchlists fill in
+  // without an effect (no setState-in-effect, no ref reads during render).
+  const effectiveSlots = customized ? slots : seedSlots(selectedSymbol, symbols, timeframe);
 
   // Layout and slot choices survive reloads.
   useEffect(() => {
-    safeStorage.setItem(
-      WORKSPACE_KEY,
-      JSON.stringify({ layout, slots, customized: customizedRef.current }),
-    );
-  }, [layout, slots]);
+    safeStorage.setItem(WORKSPACE_KEY, JSON.stringify({ layout, slots, customized }));
+  }, [layout, slots, customized]);
 
-  const visibleSlots = slots.map((slot, index) =>
+  const visibleSlots = effectiveSlots.map((slot, index) =>
     index === 0 ? { symbol: selectedSymbol, timeframe } : slot,
   );
 
   const updateSlot = (index: number, patch: Partial<ChartSlot>) => {
-    customizedRef.current = true;
-    setSlots((current) =>
-      current.map((slot, slotIndex) =>
+    setSlots((current) => {
+      const base = customized ? current : seedSlots(selectedSymbol, symbols, timeframe);
+      return base.map((slot, slotIndex) =>
         slotIndex === index ? { ...slot, ...patch } : slot,
-      ),
-    );
+      );
+    });
+    setCustomized(true);
   };
 
   return (

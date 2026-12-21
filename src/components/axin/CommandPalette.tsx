@@ -8,17 +8,17 @@ import { cn } from "../../lib/utils.ts";
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { symbols, selectedSymbol, setSelectedSymbol, timeframe, setTimeframe, activeIndicators, toggleIndicator, clearIndicators, clearDrawings } = useTerminal();
   const [q, setQ] = useState("");
-  useEffect(() => { if (open) setQ(""); }, [open]);
+  const close = () => { setQ(""); onClose(); };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && open) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && open) { setQ(""); onClose(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   const filtered = useMemo(() => symbols.filter((s) => s.name.toLowerCase().includes(q.toLowerCase())), [symbols, q]);
   if (!open) return null;
-  const run = (fn: () => void) => { fn(); onClose(); };
+  const run = (fn: () => void) => { fn(); close(); };
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 pt-[12vh]" onClick={onClose}>
+    <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 pt-[12vh]" onClick={close}>
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sembol ara veya komut…"
           className="w-full border-b border-border bg-transparent px-4 py-3 text-sm outline-none" />
