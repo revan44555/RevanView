@@ -6,10 +6,6 @@ const watchlist = (close: () => void) => (
   <button type="button" onClick={close}>Select BTC</button>
 );
 
-const trade = (close: () => void) => (
-  <button type="button" onClick={close}>Submit practice order</button>
-);
-
 describe("MobileWorkspaceDock", () => {
   it("opens the watchlist sheet and closes it after a symbol is selected", () => {
     render(
@@ -18,7 +14,6 @@ describe("MobileWorkspaceDock", () => {
         onToggleIndicator={vi.fn()}
         watchlist={watchlist}
         portfolio={<div>Open positions</div>}
-        trade={trade}
       />,
     );
 
