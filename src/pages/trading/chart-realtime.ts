@@ -305,7 +305,11 @@ export function reapplyLive(live: LiveCandleData | undefined, ctx: RtCtx): void 
   const bar = liveBarFrom(live);
   if (!bar) return;
   const previous = ctx.lastCandle.current;
-  if (previous && (bar.time as number) < (previous.time as number)) return;
+  const timestampMs = toUnixMs(live.timestamp);
+  if (
+    (previous && (bar.time as number) < (previous.time as number)) ||
+    (ctx.liveCandleTs.current > 0 && timestampMs < ctx.liveCandleTs.current)
+  ) return;
   try {
     ctx.series.update(bar);
   } catch {
@@ -313,7 +317,7 @@ export function reapplyLive(live: LiveCandleData | undefined, ctx: RtCtx): void 
     return;
   }
   ctx.lastCandle.current = bar;
-  ctx.liveCandleTs.current = toUnixMs(live.timestamp);
+  ctx.liveCandleTs.current = timestampMs;
 }
 
 export function replayBufferedLive(

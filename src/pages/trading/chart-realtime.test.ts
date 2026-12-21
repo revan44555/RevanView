@@ -4,6 +4,7 @@ import { CHART_COLORS } from "./constants.ts";
 import {
   applyServerCandle,
   applyTick,
+  reapplyLive,
   type OhlcvLegend,
   type RtCtx,
 } from "./chart-realtime.ts";
@@ -93,6 +94,25 @@ describe("chart realtime updates", () => {
     expect(ctx.lastCandle.current).toBe(original);
     expect(ctx.liveCandleTs.current).toBe(1_700_000_040_000);
     expect(ctx.setLegend).not.toHaveBeenCalled();
+  });
+
+  it("ignores an older reapply event within the current candle", () => {
+    const { ctx, series } = makeContext();
+    const original = ctx.lastCandle.current;
+    ctx.liveCandleTs.current = 1_700_000_040_500;
+
+    reapplyLive({
+      open: 100,
+      high: 102,
+      low: 99,
+      close: 101,
+      volume: 15,
+      timestamp: 1_700_000_040_400,
+    }, ctx);
+
+    expect(series.update).not.toHaveBeenCalled();
+    expect(ctx.lastCandle.current).toBe(original);
+    expect(ctx.liveCandleTs.current).toBe(1_700_000_040_500);
   });
 
   it("ignores ticks older than the latest authoritative server candle", () => {
