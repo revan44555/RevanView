@@ -574,11 +574,48 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
     if (failures.length > 0) throw new TradeError(`Couldn't close every position. ${failures.join("; ")}`, unapproved ? "builder-fee-unapproved" : "exchange");
   }
 
+  const positionModificationQueues = new Map<string, Promise<void>>();
+
+  async function withPositionModificationLock<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const previous = positionModificationQueues.get(key);
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    positionModificationQueues.set(key, current);
+    if (previous) await previous;
+    try {
+      return await run();
+    } finally {
+      release();
+      if (positionModificationQueues.get(key) === current) {
+        positionModificationQueues.delete(key);
+      }
+    }
+  }
+
   async function modifyPosition(
     positionId: string,
     mod: { takeProfit?: number | null; stopLoss?: number | null },
   ): Promise<Position> {
-    const { address, exchange } = ready();
+    const { address } = ready();
+    const network = hlSession.getState().network;
+    const key = `${network}:${address}:${positionId}`;
+    return withPositionModificationLock(key, async () => {
+      const current = ready();
+      if (current.address !== address || hlSession.getState().network !== network) {
+        throw new TradeError("Wallet or network changed before the position update could run. Try again.", "not_ready");
+      }
+      return doModifyPosition(positionId, mod, current.address, current.exchange);
+    });
+  }
+
+  async function doModifyPosition(
+    positionId: string,
+    mod: { takeProfit?: number | null; stopLoss?: number | null },
+    address: Address,
+    exchange: ExchangeApi,
+  ): Promise<Position> {
     const market = await marketFor(positionId);
     const reader = getReader();
     const szi = await reader.positionSize(address, market);
