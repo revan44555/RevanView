@@ -1,0 +1,30 @@
+name: Dependency security audit
+
+on:
+  # Keep registry audit traffic out of every push-triggered CI run.
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit locked dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+
+      # npm audit reads package-lock.json; installing node_modules is unnecessary.
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
