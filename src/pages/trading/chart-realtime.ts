@@ -82,15 +82,15 @@ export function intervalSecOf(tf: Timeframe): number {
 
 function paintServerVolume(live: LiveCandleData, barTime: Time, ctx: RtCtx): void {
   if (!ctx.volume || live.volume == null) return;
-  ctx.legendVol.current = live.volume;
   try {
     ctx.volume.update({
       time: barTime,
       value: live.volume,
       color: live.close >= live.open ? ctx.colors.volumeUp : ctx.colors.volumeDown,
     });
+    ctx.legendVol.current = live.volume;
   } catch {
-    /* safe to ignore */
+    /* Keep the volume ref unchanged when the chart rejects the update. */
   }
 }
 
@@ -162,15 +162,16 @@ function paintTickVolume(
   ctx: RtCtx,
 ): void {
   if (!ctx.volume) return;
-  if (!isContinuation) ctx.legendVol.current = 0;
+  const nextVolume = isContinuation ? ctx.legendVol.current : 0;
   try {
     ctx.volume.update({
       time: bucketTime,
-      value: ctx.legendVol.current,
+      value: nextVolume,
       color: bar.close >= bar.open ? ctx.colors.volumeUp : ctx.colors.volumeDown,
     });
+    ctx.legendVol.current = nextVolume;
   } catch {
-    /* safe to ignore */
+    /* Keep the volume ref unchanged when the chart rejects the update. */
   }
 }
 

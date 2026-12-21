@@ -172,6 +172,37 @@ describe("chart realtime updates", () => {
     });
     expect(ctx.legendVol.current).toBe(0);
   });
+  it("keeps the volume ref unchanged when a new-bucket volume update is rejected", () => {
+    const { ctx, series, volume } = makeContext();
+    vi.mocked(volume.update).mockImplementation(() => {
+      throw new Error("volume chart rejected update");
+    });
+
+    applyTick({ bid: 104, ask: 106, timestamp: 1_700_000_105_000 }, ctx);
+
+    expect(series.update).toHaveBeenCalled();
+    expect(ctx.legendVol.current).toBe(12);
+    expect(ctx.setLegend).toHaveBeenCalled();
+  });
+
+  it("keeps the volume ref unchanged when a server volume update is rejected", () => {
+    const { ctx, volume } = makeContext();
+    vi.mocked(volume.update).mockImplementation(() => {
+      throw new Error("volume chart rejected update");
+    });
+
+    applyServerCandle({
+      open: 101,
+      high: 104,
+      low: 100,
+      close: 103,
+      volume: 25,
+      timestamp: 1_700_000_065_000,
+    }, ctx);
+
+    expect(ctx.legendVol.current).toBe(12);
+  });
+
   it("keeps refs, volume, and legend unchanged when a tick update is rejected", () => {
     const { ctx, series, volume } = makeContext();
     const original = ctx.lastCandle.current;
