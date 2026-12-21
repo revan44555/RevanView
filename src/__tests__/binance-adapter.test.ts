@@ -184,9 +184,7 @@ describe("createBinanceMarketData", () => {
         symbols: ["BTCUSD"],
         webSocketImpl: FakeSocket as unknown as typeof WebSocket,
       });
-      const states: string[] = [];
-      source.onConnectionChange?.((state) => states.push(state));
-
+      source.onConnectionChange?.(() => {});
       source.connect?.();
       const oldSocket = sockets[0]!;
       source.disconnect?.();
