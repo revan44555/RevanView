@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import type { IChartApi } from "lightweight-charts";
 import { registerChartSync } from "./chart-sync.ts";
 
