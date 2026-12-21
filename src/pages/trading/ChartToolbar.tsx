@@ -13,7 +13,6 @@ import {
   Crosshair,
   Equal,
   Info,
-  Layers,
   Layers3,
   type LucideIcon,
   Magnet,
@@ -76,7 +75,7 @@ export interface ChartToolbarProps {
   drawings: DrawingLine[];
   onClearDrawings: () => void;
   rightPanel: string;
-  onRightPanel: (p: "order" | "dom" | "watchlist" | "news" | "tv-analysis") => void;
+  onRightPanel: (p: "order" | "watchlist" | "news" | "tv-analysis") => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   tick?: { bid: number; ask: number; timestamp: number };
@@ -397,12 +396,6 @@ export function ChartToolbar({
           tooltip="Order Panel"
           active={showRightPanel && rightPanel === "order"}
           onClick={() => onRightPanel("order")}
-        />
-        <ToolButton
-          icon={Layers}
-          tooltip="Depth of Market"
-          active={showRightPanel && rightPanel === "dom"}
-          onClick={() => onRightPanel("dom")}
         />
         <ToolButton
           icon={BarChart3}
