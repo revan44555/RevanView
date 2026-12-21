@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Activity, ArrowLeftRight, List, Wallet, X } from "lucide-react";
+import { Activity, ArrowLeftRight, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
@@ -8,9 +8,10 @@ type MobileSheet = "watchlist" | "indicators" | "portfolio" | "trade";
 interface MobileWorkspaceDockProps {
   activeIndicators: IndicatorType[];
   onToggleIndicator: (type: IndicatorType) => void;
-  watchlist: ReactNode;
+  watchlist: (close: () => void) => ReactNode;
   portfolio: ReactNode;
-  trade: ReactNode;
+  trade: (close: () => void) => ReactNode;
+  news?: ReactNode | null;
 }
 
 const NAV_ITEMS: Array<{
@@ -22,6 +23,7 @@ const NAV_ITEMS: Array<{
   { id: "indicators", label: "Indicators", icon: Activity },
   { id: "portfolio", label: "Portfolio", icon: Wallet },
   { id: "trade", label: "Trade", icon: ArrowLeftRight },
+  { id: "news", label: "News", icon: Newspaper },
 ];
 
 const TITLES: Record<MobileSheet, string> = {
@@ -37,6 +39,7 @@ export function MobileWorkspaceDock({
   watchlist,
   portfolio,
   trade,
+  news = null,
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
@@ -74,7 +77,7 @@ export function MobileWorkspaceDock({
 
             {activeSheet === "watchlist" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {watchlist}
+                {watchlist(close)}
               </div>
             )}
 
@@ -132,7 +135,13 @@ export function MobileWorkspaceDock({
 
             {activeSheet === "trade" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {trade}
+                {trade(close)}
+              </div>
+            )}
+
+            {activeSheet === "news" && news != null && (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+                {news}
               </div>
             )}
           </section>
@@ -143,7 +152,7 @@ export function MobileWorkspaceDock({
         aria-label="Mobile trading workspace"
         className="safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid grid-cols-4 border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"
       >
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        {NAV_ITEMS.filter((item) => item.id !== "news" || news != null).map(({ id, label, icon: Icon }) => {
           const selected = activeSheet === id;
           return (
             <button

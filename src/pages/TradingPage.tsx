@@ -339,17 +339,20 @@ export function TradingPage() {
       <MobileWorkspaceDock
         activeIndicators={activeIndicators}
         onToggleIndicator={toggleIndicator}
-        watchlist={
+        watchlist={(closeMobileSheet) => (
           <WatchlistPanel
             symbols={symbols}
             ticks={ticks}
             selectedSymbol={selectedSymbol}
-            onSelect={setSelectedSymbol}
+            onSelect={(symbol) => {
+              setSelectedSymbol(symbol);
+              closeMobileSheet();
+            }}
             oneClick={oneClick}
             accountId={activeAccountId}
             isFeedConnected={isFeedConnected}
           />
-        }
+        )}
         portfolio={
           <BottomPanel
             tab={bottomTab}
@@ -371,7 +374,7 @@ export function TradingPage() {
             mobileExpanded
           />
         }
-        trade={
+        trade={(closeMobileSheet) => (
           <MobileTradingPanel
             symbol={selectedSymbol}
             bid={tick?.bid}
@@ -387,6 +390,7 @@ export function TradingPage() {
                   .catch(() => {
                     // Already reported by submitOrderDirect.
                   });
+                closeMobileSheet();
                 return;
               }
               setConfirmOrder({
@@ -398,8 +402,12 @@ export function TradingPage() {
                     accountId: activeAccountId!,
                   } as PlaceOrderInput),
               });
+              closeMobileSheet();
             }}
           />
+        )}
+        news={
+          <MarketNewsFeed symbol={selectedSymbol} />
         }
       />
 

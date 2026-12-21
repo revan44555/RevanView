@@ -2,22 +2,29 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MobileWorkspaceDock } from "./MobileWorkspaceDock.tsx";
 
+const watchlist = (close: () => void) => (
+  <button type="button" onClick={close}>Select BTC</button>
+);
+
+const trade = (close: () => void) => (
+  <button type="button" onClick={close}>Submit practice order</button>
+);
+
 describe("MobileWorkspaceDock", () => {
-  it("opens the watchlist sheet and closes it from the close control", () => {
+  it("opens the watchlist sheet and closes it after a symbol is selected", () => {
     render(
       <MobileWorkspaceDock
         activeIndicators={[]}
         onToggleIndicator={vi.fn()}
-        watchlist={<div>BTC market list</div>}
+        watchlist={watchlist}
         portfolio={<div>Open positions</div>}
-        trade={<div>Quick order form</div>}
+        trade={trade}
       />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
-    expect(screen.getByRole("dialog", { name: "Market watchlist" })).toHaveTextContent("BTC market list");
-
-    fireEvent.click(screen.getByRole("button", { name: "Close mobile workspace panel" }));
+    expect(screen.getByRole("dialog", { name: "Market watchlist" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Select BTC" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -27,9 +34,9 @@ describe("MobileWorkspaceDock", () => {
       <MobileWorkspaceDock
         activeIndicators={["RSI"]}
         onToggleIndicator={onToggleIndicator}
-        watchlist={null}
-        portfolio={null}
-        trade={null}
+        watchlist={watchlist}
+        portfolio={<div>Open positions</div>}
+        trade={trade}
       />,
     );
 
@@ -44,9 +51,9 @@ describe("MobileWorkspaceDock", () => {
       <MobileWorkspaceDock
         activeIndicators={[]}
         onToggleIndicator={vi.fn()}
-        watchlist={<div>Watchlist content</div>}
+        watchlist={watchlist}
         portfolio={<div>Portfolio content</div>}
-        trade={<div>Trade content</div>}
+        trade={trade}
       />,
     );
 
@@ -54,5 +61,26 @@ describe("MobileWorkspaceDock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Portfolio" }));
     expect(screen.queryByRole("dialog", { name: "Market watchlist" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Positions and orders" })).toHaveTextContent("Portfolio content");
+  });
+
+  it("closes the trade sheet after the order action and exposes news when supplied", () => {
+    render(
+      <MobileWorkspaceDock
+        activeIndicators={[]}
+        onToggleIndicator={vi.fn()}
+        watchlist={watchlist}
+        portfolio={<div>Portfolio content</div>}
+        trade={trade}
+        news={<div>Market headlines</div>}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Trade" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit practice order" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "News" }));
+    expect(screen.getByRole("dialog", { name: "Quick trade" })).toBeNull();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Market headlines");
   });
 });
