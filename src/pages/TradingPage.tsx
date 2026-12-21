@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MobileAccountBar } from "../components/MobileAccountBar.tsx";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { StatusStrip } from "../components/axin/StatusStrip.tsx";
 import { CommandPalette } from "../components/axin/CommandPalette.tsx";
@@ -17,6 +16,7 @@ import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
+import { ReplayHUD } from "./trading/ReplayHUD.tsx";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
 import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
@@ -71,7 +71,6 @@ export function TradingPage() {
     account,
     positions,
     orders,
-    positionPnl,
     chartPositions,
     chartOrders,
     isFeedConnected,
@@ -168,16 +167,6 @@ export function TradingPage() {
   return (
 
     <div className="flex flex-col h-full overflow-hidden">
-      {/* ── Mobile Account Bar (small screens only) ────── */}
-      <div className="md:hidden">
-        <MobileAccountBar
-          balance={account?.balance ?? 0}
-          equity={account?.equity ?? account?.balance ?? 0}
-          margin={account?.margin ?? 0}
-          pnl={positionPnl}
-        />
-      </div>
-
       {/* ── Top Toolbar ──────────────────────────────────── */}
       <StatusStrip onOpenPalette={() => setPaletteOpen(true)} />
 
@@ -368,6 +357,25 @@ export function TradingPage() {
             isFeedConnected={isFeedConnected}
           />
         )}
+        trade={(closeMobileSheet) => (
+          <OrderPanel
+            symbol={selectedSymbol}
+            symbolInfo={symbolInfo}
+            tick={tick}
+            accountId={activeAccountId}
+            oneClick={oneClick}
+            onToggleOneClick={toggleOneClick}
+            onConfirmOrder={setConfirmOrder}
+            accountBalance={account?.balance}
+            isFeedConnected={isFeedConnected}
+            soundMuted={soundMuted}
+            onToggleMute={toggleSoundMute}
+            onOrderSuccess={() => {
+              onOrderSuccess();
+              closeMobileSheet();
+            }}
+          />
+        )}
         portfolio={
           <BottomPanel
             tab={bottomTab}
@@ -390,6 +398,7 @@ export function TradingPage() {
           />
         }
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
+        replay={REPLAY_ENABLED && activeAccountId != null ? <ReplayHUD accountId={activeAccountId} /> : null}
       />
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

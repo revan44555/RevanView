@@ -160,8 +160,9 @@ export function ChartToolbar({
           onClick={() => setShowSymbolSearch((v) => !v)}
           className="flex min-h-9 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-bold tracking-tight hover:bg-secondary"
         >
-          {selectedSymbol}
-          <ChevronDown className="h-3 w-3 opacity-60" />
+          <Search className="h-4 w-4 md:hidden" aria-hidden="true" />
+          <span className="sr-only md:not-sr-only">{selectedSymbol}</span>
+          <ChevronDown className="hidden h-3 w-3 opacity-60 md:block" />
         </button>
 
         {showSymbolSearch && (
@@ -267,7 +268,7 @@ export function ChartToolbar({
 
       {/* Live Price — bid / ask badges like TradingView */}
       {tick && (
-        <div className="flex items-center gap-1 md:gap-1.5 px-1.5 md:px-2 border-l border-r border-border shrink-0">
+        <div className="hidden md:flex items-center gap-1.5 px-2 border-l border-r border-border shrink-0">
           <span className="inline-flex items-center gap-1 px-1 md:px-1.5 py-0.5 rounded bg-[#0ecb81]/15 text-[#0ecb81] font-mono font-bold text-[12px] md:text-[13px] tabular-nums tracking-tight">
             {formatNumber(
               tick.bid,
@@ -288,7 +289,7 @@ export function ChartToolbar({
       )}
 
       {/* Timeframe Selector — locked to 1m while a replay session is active */}
-      <div className="flex items-center gap-0.5 ml-1 shrink-0">
+      <div className="hidden md:flex items-center gap-0.5 ml-1 shrink-0">
         {TIMEFRAMES.map((tf) => (
           <button
             key={tf}
@@ -310,7 +311,11 @@ export function ChartToolbar({
       </div>
 
       {/* Session replay controls — disabled until the feature is QA'd */}
-      {REPLAY_ENABLED && replayAccountId != null && <ReplayHUD accountId={replayAccountId} />}
+      {REPLAY_ENABLED && replayAccountId != null && (
+        <div className="hidden md:block">
+          <ReplayHUD accountId={replayAccountId} />
+        </div>
+      )}
 
       {/* Chart layout templates (save/load/autosave) */}
       {onSetIndicators && onSetPlugins && (

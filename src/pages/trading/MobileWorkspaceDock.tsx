@@ -1,40 +1,48 @@
 import { useState, type ReactNode } from "react";
-import { Activity, ChartNoAxesCombined, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, ArrowUpDown, ChartNoAxesCombined, ChevronRight, Ellipsis, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type MobileSheet = "watchlist" | "indicators" | "portfolio" | "news";
+type MobileSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news";
 type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
 
 interface MobileWorkspaceDockProps {
   activeIndicators: IndicatorType[];
   onToggleIndicator: (type: IndicatorType) => void;
   watchlist: (close: () => void) => ReactNode;
+  /** Order ticket shown in a bottom sheet; the nav's primary "İşlem" action. */
+  trade?: (close: () => void) => ReactNode;
   portfolio: ReactNode;
   news?: ReactNode | null;
+  /** Session replay controls; on phones they live in the "Daha" sheet instead of the chart toolbar. */
+  replay?: ReactNode | null;
 }
 
 const NAV_ITEMS: MobileNavItem[] = [
-  { id: "watchlist", label: "Watchlist", icon: List },
   { id: "chart", label: "Grafik", icon: ChartNoAxesCombined },
-  { id: "portfolio", label: "Portfolio", icon: Wallet },
-  { id: "indicators", label: "Indicators", icon: Activity },
-  { id: "news", label: "News", icon: Newspaper },
+  { id: "watchlist", label: "Piyasalar", icon: List },
+  { id: "trade", label: "İşlem", icon: ArrowUpDown },
+  { id: "portfolio", label: "Pozisyonlar", icon: Wallet },
+  { id: "more", label: "Daha", icon: Ellipsis },
 ];
 
 const TITLES: Record<MobileSheet, string> = {
-  watchlist: "Market watchlist",
-  indicators: "Chart indicators",
-  portfolio: "Positions and orders",
-  news: "Market news",
+  watchlist: "Piyasalar",
+  trade: "Emir",
+  portfolio: "Pozisyonlar ve emirler",
+  more: "Daha fazla",
+  indicators: "Göstergeler",
+  news: "Haberler",
 };
 
 export function MobileWorkspaceDock({
   activeIndicators,
   onToggleIndicator,
   watchlist,
+  trade,
   portfolio,
   news = null,
+  replay = null,
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
@@ -63,7 +71,7 @@ export function MobileWorkspaceDock({
               </div>
               <button
                 type="button"
-                aria-label="Close mobile workspace panel"
+                aria-label="Paneli kapat"
                 onClick={close}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
@@ -80,13 +88,13 @@ export function MobileWorkspaceDock({
             {activeSheet === "indicators" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
                 <p className="mb-3 text-xs text-muted-foreground">
-                  Select an indicator to add it to or remove it from the active chart.
+                  Göstergeye dokunarak grafiğe ekle veya kaldır.
                 </p>
                 <div className="space-y-2">
                   {(["overlay", "below"] as const).map((pane) => (
                     <section key={pane}>
                       <h3 className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {pane === "overlay" ? "On chart" : "Separate pane"}
+                        {pane === "overlay" ? "Grafiğin üstünde" : "Ayrı panel"}
                       </h3>
                       <div className="overflow-hidden rounded-lg border border-border">
                         {INDICATOR_REGISTRY.filter((indicator) => indicator.pane === pane).map((indicator) => {
@@ -111,7 +119,7 @@ export function MobileWorkspaceDock({
                                 "rounded-full px-2 py-1 text-[10px] font-semibold",
                                 active ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground",
                               )}>
-                                {active ? "Added" : "Add"}
+                                {active ? "Ekli" : "Ekle"}
                               </span>
                             </button>
                           );
@@ -120,6 +128,40 @@ export function MobileWorkspaceDock({
                     </section>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {activeSheet === "trade" && trade && (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+                {trade(close)}
+              </div>
+            )}
+
+            {activeSheet === "more" && (
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                {([
+                  { id: "indicators", label: "Göstergeler", icon: Activity, show: true },
+                  { id: "news", label: "Haberler", icon: Newspaper, show: news != null },
+                ] as const)
+                  .filter((item) => item.show)
+                  .map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setActiveSheet(id)}
+                      className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-secondary active:bg-secondary"
+                    >
+                      <Icon className="h-5 w-5 text-muted-foreground" />
+                      <span className="flex-1 text-sm font-medium">{label}</span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </button>
+                  ))}
+                {replay != null && (
+                  <section className="mt-2 border-t border-border/60 px-1 pt-3">
+                    <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Replay</h3>
+                    <div className="overflow-x-auto no-scrollbar">{replay}</div>
+                  </section>
+                )}
               </div>
             )}
 
@@ -139,11 +181,12 @@ export function MobileWorkspaceDock({
       )}
 
       <nav
-        aria-label="Mobile trading workspace"
-        className={cn("safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl", news != null ? "grid-cols-5" : "grid-cols-4")}
+        aria-label="Mobil çalışma alanı"
+        className="safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid grid-cols-5 border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"
       >
-        {NAV_ITEMS.filter((item) => item.id !== "news" || news != null).map(({ id, label, icon: Icon }) => {
-          const selected = id !== "chart" && activeSheet === id;
+        {NAV_ITEMS.filter((item) => item.id !== "trade" || trade != null).map(({ id, label, icon: Icon }) => {
+          const selected = id !== "chart" && (activeSheet === id || (id === "more" && (activeSheet === "indicators" || activeSheet === "news")));
+          const primary = id === "trade";
           return (
             <button
               key={id}
@@ -155,11 +198,17 @@ export function MobileWorkspaceDock({
               aria-current={id === "chart" ? "page" : undefined}
               onClick={() => setActiveSheet((current) => (id === "chart" ? null : current === id ? null : id))}
               className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-medium transition-colors",
-                selected ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors",
+                selected || primary ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className={cn("h-4 w-4", id === "chart" && "h-[18px] w-[18px]")} strokeWidth={id === "chart" ? 2.25 : 2} />
+              {primary ? (
+                <span className="flex h-7 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Icon className="h-4 w-4" strokeWidth={2.25} />
+                </span>
+              ) : (
+                <Icon className="h-5 w-5" strokeWidth={id === "chart" ? 2.25 : 2} />
+              )}
               <span>{label}</span>
             </button>
           );

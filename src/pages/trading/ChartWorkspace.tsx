@@ -108,7 +108,7 @@ export function ChartWorkspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 shrink-0 items-center justify-end gap-1 border-b border-border bg-card px-2">
+      <div className={`${layout === 1 ? "hidden md:flex" : "flex"} h-8 shrink-0 items-center justify-end gap-1 border-b border-border bg-card px-2`}>
         <span className="mr-2 text-[10px] text-muted-foreground">Chart layout</span>
         {LAYOUTS.map((count) => (
           <button
