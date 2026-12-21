@@ -14,6 +14,8 @@ export function useAccountSync(): void {
   const qc = useQueryClient();
   useEffect(() => {
     let cancelled = false;
+    // Invalidate requests from the previous wallet before starting this one.
+    useTradingStore.getState().invalidateAccountRequests();
     if (!address) {
       useTradingStore.setState({ accounts: [], activeAccountId: null, positions: [], orders: [] });
       void qc.invalidateQueries();
@@ -28,6 +30,7 @@ export function useAccountSync(): void {
       });
     return () => {
       cancelled = true;
+      useTradingStore.getState().invalidateAccountRequests();
     };
   }, [address, qc]);
 }
