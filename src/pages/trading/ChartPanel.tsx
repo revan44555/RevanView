@@ -71,7 +71,6 @@ import {
   applyServerCandle,
   applyTick,
   candleToLegend,
-  intervalSecOf,
   legendFromSeries,
   reapplyLive,
   replayBufferedLive,
@@ -79,9 +78,9 @@ import {
   scheduleStaleRefetch,
   scrollOrFit,
   type ChartColors,
-  type LiveCandleData,
   type OhlcvLegend,
   type RtCtx,
+  type MutableRef as Ref,
 } from "./chart-realtime.ts";
 
 // ── Props ────────────────────────────────────────────────────
