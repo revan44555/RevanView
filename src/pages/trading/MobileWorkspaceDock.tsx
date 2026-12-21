@@ -3,7 +3,8 @@ import { Activity, ChartNoAxesCombined, List, Newspaper, Wallet, X } from "lucid
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type MobileSheet = "watchlist" | "indicators" | "portfolio" | "trade" | "news";
+type MobileSheet = "watchlist" | "indicators" | "portfolio" | "news";
+type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
 
 interface MobileWorkspaceDockProps {
   activeIndicators: IndicatorType[];
@@ -13,13 +14,9 @@ interface MobileWorkspaceDockProps {
   news?: ReactNode | null;
 }
 
-const NAV_ITEMS: Array<{
-  id: MobileSheet;
-  label: string;
-  icon: typeof List;
-}> = [
+const NAV_ITEMS: MobileNavItem[] = [
   { id: "watchlist", label: "Watchlist", icon: List },
-  { id: "trade", label: "Grafik", icon: ChartNoAxesCombined },
+  { id: "chart", label: "Grafik", icon: ChartNoAxesCombined },
   { id: "portfolio", label: "Portfolio", icon: Wallet },
   { id: "indicators", label: "Indicators", icon: Activity },
   { id: "news", label: "News", icon: Newspaper },
@@ -29,7 +26,6 @@ const TITLES: Record<MobileSheet, string> = {
   watchlist: "Market watchlist",
   indicators: "Chart indicators",
   portfolio: "Positions and orders",
-  trade: "Grafik",
   news: "Market news",
 };
 
@@ -146,20 +142,20 @@ export function MobileWorkspaceDock({
         className={cn("safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl", news != null ? "grid-cols-5" : "grid-cols-4")}
       >
         {NAV_ITEMS.filter((item) => item.id !== "news" || news != null).map(({ id, label, icon: Icon }) => {
-          const selected = activeSheet === id;
+          const selected = id !== "chart" && activeSheet === id;
           return (
             <button
               key={id}
               type="button"
               aria-label={label}
               aria-expanded={selected}
-              onClick={() => setActiveSheet((current) => (id === "trade" ? null : current === id ? null : id))}
+              onClick={() => setActiveSheet((current) => (id === "chart" ? null : current === id ? null : id))}
               className={cn(
                 "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] font-medium transition-colors",
                 selected ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className={cn("h-4 w-4", id === "trade" && "h-[18px] w-[18px]")} strokeWidth={id === "trade" ? 2.25 : 2} />
+              <Icon className={cn("h-4 w-4", id === "chart" && "h-[18px] w-[18px]")} strokeWidth={id === "chart" ? 2.25 : 2} />
               <span>{label}</span>
             </button>
           );
