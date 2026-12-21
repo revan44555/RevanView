@@ -27,7 +27,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           {filtered.map((s) => (
             <button key={s.name} onClick={() => run(() => setSelectedSymbol(s.name))}
               className={cn("flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-secondary", s.name === selectedSymbol && "text-copper")}>
-              <span className="font-medium">{s.name}</span><span className="text-xs text-muted-foreground">{s.description ?? ""}</span>
+              <span className="font-medium">{s.name}</span><span className="text-xs text-muted-foreground">{s.displayName ?? ""}</span>
             </button>
           ))}
           <div className="mt-2 px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Zaman dilimi</div>

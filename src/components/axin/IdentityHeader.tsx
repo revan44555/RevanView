@@ -10,7 +10,7 @@ export function IdentityHeader() {
     <div className="flex shrink-0 items-end justify-between gap-4 px-4 pb-2 pt-3">
       <div>
         <h1 className="text-xl font-semibold leading-none tracking-tight">{selectedSymbol}</h1>
-        <div className="mt-0.5 text-[11px] text-muted-foreground">{symbolInfo?.description ?? "Piyasa"}</div>
+        <div className="mt-0.5 text-[11px] text-muted-foreground">{symbolInfo?.displayName ?? "Piyasa"}</div>
         <div className="mt-2 inline-flex rounded-full bg-secondary p-0.5">
           {TIMEFRAMES.map((tf) => (
             <button key={tf} onClick={() => setTimeframe(tf)}
