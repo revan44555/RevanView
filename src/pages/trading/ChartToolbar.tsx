@@ -13,6 +13,7 @@ import {
   Crosshair,
   Equal,
   Info,
+  Layers,
   Layers3,
   type LucideIcon,
   Magnet,
