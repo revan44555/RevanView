@@ -639,7 +639,16 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
       ...(mod.takeProfit !== undefined ? prot.tpOids : []),
       ...(mod.stopLoss !== undefined ? prot.slOids : []),
     ];
-    if (stale.length > 0) await cancelBatch(exchange, stale.map((o) => ({ a: market.assetId, o })));
+    if (stale.length > 0) {
+      try {
+        await cancelBatch(exchange, stale.map((o) => ({ a: market.assetId, o })));
+      } catch (error) {
+        const detail = toTradeError(error).message;
+        throw new TradeError(
+          `Replacement TP/SL orders were submitted, but cancellation of previous protection orders could not be confirmed. Review open orders before retrying. ${detail}`,
+        );
+      }
+    }
 
     const positions = await reader.getPositions(address);
     const updated = positions.find((p) => p.id === market.coin);

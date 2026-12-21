@@ -673,6 +673,23 @@ describe("modifyPosition (TP/SL)", () => {
     expect(exchange.cancel).toHaveBeenCalledWith({ cancels: [{ a: 0, o: 41 }] });
   });
 
+  it("warns when replacement TP/SL orders succeed but old-order cancellation is unconfirmed", async () => {
+    const { world, exchange, make } = makeEnv({
+      exchange: {
+        order: vi.fn(async () => okOrder([{ resting: { oid: 50 } }])),
+        cancel: vi.fn(async () => { throw new HttpRequestError(); }),
+      },
+    });
+    world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
+    world.openOrders[""] = protect();
+
+    await expect(make().modifyPosition("BTC", { takeProfit: 72000 })).rejects.toThrow(
+      /replacement TP\/SL orders were submitted.*review open orders before retrying/i,
+    );
+    expect(exchange.order).toHaveBeenCalledTimes(1);
+    expect(exchange.cancel).toHaveBeenCalled();
+  });
+
   it("clearing a leg only cancels, and leaves untouched legs alone", async () => {
     const { world, exchange, make } = makeEnv();
     world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
