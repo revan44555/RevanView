@@ -116,9 +116,21 @@ export function minSizeFor(ref: number, szDecimals: number): number {
 /** 16 random bytes as `0x` + 32 hex, the Hyperliquid client order id format. */
 export function newCloid(): Cloid {
   const bytes = new Uint8Array(16);
-  const c = (globalThis as { crypto?: Crypto }).crypto;
-  if (c?.getRandomValues) c.getRandomValues(bytes);
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  const cryptoProvider = globalThis.crypto;
+  if (!cryptoProvider?.getRandomValues) {
+    throw new TradeError(
+      "Secure random generation is unavailable. Use a secure browser context before placing orders.",
+      "not_ready",
+    );
+  }
+  try {
+    cryptoProvider.getRandomValues(bytes);
+  } catch {
+    throw new TradeError(
+      "Secure random generation failed. The order was not created.",
+      "not_ready",
+    );
+  }
   return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
