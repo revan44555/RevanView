@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { MobileAccountBar } from "../components/MobileTradingPanel.tsx";
+import { MobileAccountBar } from "../components/MobileAccountBar.tsx";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
