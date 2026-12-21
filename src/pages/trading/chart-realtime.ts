@@ -259,12 +259,12 @@ export function applyBidAskLines(
   });
   upsertPriceLine(ctx.midLine, series, !prefs.showBidLine && !prefs.showAskLine, {
     price: (tick.bid + tick.ask) / 2,
-    color: "#7aa2ff99",
+    color: "#E08A3C99",
     lineWidth: 1,
     lineStyle: LineStyle.Dashed,
     axisLabelVisible: true,
     title: "",
-    axisLabelColor: "#3b5ab5",
+    axisLabelColor: "#A85B22",
     axisLabelTextColor: "#ffffff",
   });
 }

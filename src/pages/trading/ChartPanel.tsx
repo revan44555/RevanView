@@ -815,8 +815,8 @@ export function ChartPanel({
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: colors.grid, style: LineStyle.Dotted },
-        horzLines: { color: colors.grid, style: LineStyle.Dotted },
+        vertLines: { color: colors.grid, style: LineStyle.Solid },
+        horzLines: { color: colors.grid, style: LineStyle.Solid },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -856,7 +856,7 @@ export function ChartPanel({
         borderVisible: true,
       },
       watermark: {
-        visible: true,
+        visible: false,
         text: selectedSymbol,
         fontSize: 56,
         color: colors.watermark,
@@ -880,7 +880,7 @@ export function ChartPanel({
     chartRef.current = chart;
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: colors.up,
+      upColor: "rgba(0,0,0,0)", // AXIN: hollow rising candles
       downColor: colors.down,
       borderUpColor: colors.up,
       borderDownColor: colors.down,

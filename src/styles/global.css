@@ -3,60 +3,62 @@
 @tailwind utilities;
 
 @layer base {
-  /* Deep dark trading theme — inspired by E8 Markets aesthetic */
+  /* AXIN Mürekkep — warm near-black night theme */
   :root {
-    --background: 220 20% 4.5%;
-    --foreground: 210 20% 88%;
-    --card: 220 18% 7%;
-    --card-foreground: 210 20% 88%;
-    --primary: 168 80% 48%;
-    --primary-foreground: 220 20% 4.5%;
-    --secondary: 220 16% 11%;
-    --secondary-foreground: 210 20% 88%;
-    --muted: 220 14% 15%;
-    --muted-foreground: 215 12% 48%;
-    --accent: 168 80% 48%;
-    --accent-foreground: 220 20% 4.5%;
-    --destructive: 0 72% 56%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 220 14% 14%;
-    --input: 220 16% 11%;
-    --ring: 168 80% 48%;
-    --radius: 0.5rem;
-    --success: 160 84% 44%;
-    --warning: 38 92% 50%;
-    --buy: 160 84% 44%;
-    --sell: 0 72% 56%;
-    --panel-header: 220 16% 9%;
-    --glow: 168 80% 48%;
+    --background: 38 25.0% 6.3%;
+    --foreground: 41 37.3% 90.0%;
+    --card: 36 21.7% 9.0%;
+    --card-foreground: 41 37.3% 90.0%;
+    --primary: 29 72.6% 55.7%;
+    --primary-foreground: 38 25.0% 6.3%;
+    --secondary: 35 18.8% 12.5%;
+    --secondary-foreground: 41 37.3% 90.0%;
+    --muted: 35 18.8% 12.5%;
+    --muted-foreground: 40 14.6% 59.6%;
+    --accent: 29 72.6% 55.7%;
+    --accent-foreground: 38 25.0% 6.3%;
+    --destructive: 6 85.0% 66.1%;
+    --destructive-foreground: 38 25.0% 6.3%;
+    --border: 35 20.0% 16.7%;
+    --input: 35 18.8% 12.5%;
+    --ring: 29 72.6% 55.7%;
+    --radius: 0.75rem;
+    --success: 149 63.7% 55.7%;
+    --warning: 29 72.6% 55.7%;
+    --buy: 149 63.7% 55.7%;
+    --sell: 6 85.0% 66.1%;
+    --panel-header: 36 21.7% 9.0%;
+    --glow: 29 72.6% 55.7%;
+    --copper: 29 72.6% 55.7%;
   }
 
-  /* Light theme */
+  /* AXIN Kağıt — warm ivory paper theme */
   .light {
-    --background: 0 0% 98%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --primary: 168 80% 38%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222.2 84% 4.9%;
-    --muted: 210 40% 93%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 168 80% 38%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 168 80% 38%;
-    --radius: 0.5rem;
-    --success: 160 84% 35%;
-    --warning: 38 92% 45%;
-    --buy: 160 84% 35%;
-    --sell: 0 72% 51%;
-    --panel-header: 210 40% 96%;
-    --glow: 168 80% 38%;
+    --background: 42 35.1% 92.7%;
+    --foreground: 39 28.0% 9.8%;
+    --card: 42 50.0% 96.1%;
+    --card-foreground: 39 28.0% 9.8%;
+    --primary: 26 66.3% 39.6%;
+    --primary-foreground: 42 50.0% 96.1%;
+    --secondary: 42 34.5% 88.6%;
+    --secondary-foreground: 39 28.0% 9.8%;
+    --muted: 42 34.5% 88.6%;
+    --muted-foreground: 40 14.0% 37.8%;
+    --accent: 26 66.3% 39.6%;
+    --accent-foreground: 42 50.0% 96.1%;
+    --destructive: 4 60.7% 46.9%;
+    --destructive-foreground: 42 50.0% 96.1%;
+    --border: 42 29.7% 82.2%;
+    --input: 42 34.5% 88.6%;
+    --ring: 26 66.3% 39.6%;
+    --radius: 0.75rem;
+    --success: 150 61.8% 30.8%;
+    --warning: 26 66.3% 39.6%;
+    --buy: 150 61.8% 30.8%;
+    --sell: 4 60.7% 46.9%;
+    --panel-header: 42 50.0% 96.1%;
+    --glow: 26 66.3% 39.6%;
+    --copper: 26 66.3% 39.6%;
   }
 
   * {
