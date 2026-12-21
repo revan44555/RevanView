@@ -1,0 +1,133 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RevanView · AXIN</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#14110C;--surface:#1C1812;--surface2:#26211A;--line:#332C22;--lineS:#4A4133;
+--ink:#EFE9DC;--ink2:#A79D89;--ink3:#7C7360;--copper:#E08A3C;--copperSoft:#3A2C1B;
+--up:#46D68C;--upSoft:#1B2E22;--down:#F26D5F;--downSoft:#3A211D;--grid:rgba(239,233,220,.06);
+--shadow:none;--rC:10px;--rK:18px;--ease:cubic-bezier(.32,.72,0,1)}
+.kagit{--canvas:#F3EFE6;--surface:#FAF7F0;--surface2:#ECE6D8;--line:#DFD7C4;--lineS:#C9BFA8;
+--ink:#201B12;--ink2:#6E6553;--ink3:#9B917C;--copper:#A85B22;--copperSoft:#F3E2D0;
+--up:#1E7F4F;--upSoft:#E2EFE4;--down:#C0392F;--downSoft:#F6E3DF;--grid:rgba(32,27,18,.06);
+--shadow:0 1px 2px rgba(32,27,18,.05),0 12px 28px -16px rgba(32,27,18,.18)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);color:var(--ink);font:14px/1.5 "Instrument Sans",sans-serif;transition:background .24s var(--ease)}
+.num{font-family:"Spline Sans Mono",monospace;font-variant-numeric:tabular-nums}
+.disp{font-family:"Space Grotesk",sans-serif;letter-spacing:-.02em}
+.strip{display:flex;align-items:center;gap:16px;height:56px;padding:0 20px;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font:600 15px "Space Grotesk"}
+.cmd{flex:1;max-width:420px;margin:0 auto;display:flex;align-items:center;gap:8px;background:var(--surface);
+border:1px solid var(--line);border-radius:999px;padding:8px 16px;color:var(--ink3);font-size:13px}
+.cmd kbd{margin-left:auto;font:500 11px "Spline Sans Mono";border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.verdict{text-align:right}.verdict b{font:500 16px "Spline Sans Mono"}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font:500 12px "Spline Sans Mono"}
+.up{color:var(--up);background:var(--upSoft)}.dn{color:var(--down);background:var(--downSoft)}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--up);animation:br 2.4s infinite}
+@keyframes br{50%{opacity:.35}}
+.tbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;padding:6px 14px;font:500 12px "Instrument Sans";cursor:pointer}
+main{display:grid;grid-template-columns:1fr 300px;gap:20px;padding:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--rK);box-shadow:var(--shadow)}
+.chartcard{padding:20px}
+.idrow{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.idrow h1{font:600 24px "Space Grotesk";letter-spacing:-.02em}.idrow small{color:var(--ink3);display:block;font-size:12px}
+.price{font:500 34px "Spline Sans Mono";text-align:right}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;margin-top:14px}
+.seg button{border:0;background:none;color:var(--ink2);font:500 12px "Instrument Sans";padding:5px 13px;border-radius:999px;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--copper);box-shadow:inset 0 -2px 0 var(--copper)}
+.plot{position:relative;height:300px;margin-top:16px;border-radius:12px;overflow:hidden;
+background:repeating-linear-gradient(to top,var(--grid) 0 1px,transparent 1px 60px),
+repeating-linear-gradient(to right,var(--grid) 0 1px,transparent 1px 90px)}
+.candles{position:absolute;inset:12px 64px 12px 12px;display:flex;align-items:flex-end;gap:4px}
+.c{position:relative;flex:1;display:flex;justify-content:center}
+.c i{position:absolute;width:1.5px;border-radius:1px}
+.c b{position:absolute;width:70%;border-radius:2.5px}
+.c.up b{border:1.5px solid var(--up);background:transparent}.c.up i{background:var(--up);opacity:.6}
+.c.dn b{background:var(--down)}.c.dn i{background:var(--down);opacity:.6}
+.pline{position:absolute;left:0;right:0;border-top:1.5px dashed var(--copper)}
+.pline span{position:absolute;right:0;top:-11px;background:var(--copper);color:var(--canvas);font:500 11px "Spline Sans Mono";padding:2px 8px;border-radius:999px}
+.capsule{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;
+background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:6px}
+.capsule button{width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer;font-size:14px}
+.capsule button.on{background:var(--copperSoft);color:var(--copper)}
+.shelf{display:flex;flex-direction:column;gap:16px}
+.wl{padding:14px 16px;display:flex;align-items:center;gap:12px}
+.wl .s{flex:1}.wl .s b{font:600 14px "Space Grotesk"}.wl .s small{color:var(--ink3);display:block;font-size:11px}
+.wl svg{width:64px;height:24px;stroke:var(--copper);fill:none;stroke-width:1.5}
+.ticket{padding:18px}
+.ticket h3{font:600 13px "Instrument Sans";text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin-bottom:12px}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.bs button{padding:10px;border-radius:var(--rC);border:1px solid var(--line);font:600 13px "Instrument Sans";cursor:pointer;background:var(--surface2);color:var(--ink2)}
+.bs .buy.on{background:var(--upSoft);color:var(--up);border-color:var(--up)}
+.bs .sell.on{background:var(--downSoft);color:var(--down);border-color:var(--down)}
+.well{background:var(--canvas);border:1px solid var(--line);border-radius:var(--rC);padding:10px 12px;display:flex;justify-content:space-between;margin-bottom:10px}
+.well input{border:0;background:none;color:var(--ink);font:500 15px "Spline Sans Mono";width:70px;text-align:right;outline:0}
+.well span{color:var(--ink3);font-size:12px}
+.perf{border-top:2px dashed var(--lineS);margin:14px -18px;position:relative}
+.perf::before,.perf::after{content:"";position:absolute;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--canvas)}
+.perf::before{left:-8px}.perf::after{right:-8px}
+.go{width:100%;padding:13px;border:0;border-radius:var(--rC);background:var(--ink);color:var(--canvas);font:600 14px "Instrument Sans";cursor:pointer}
+.ledger{margin:0 20px 20px;padding:16px 20px}
+.lrow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line);font-size:13px}
+.lrow:first-of-type{border-top:0}
+.side{font:600 11px "Instrument Sans";padding:2px 9px;border-radius:999px}
+.arc{width:26px;height:26px;transform:rotate(-90deg)}.arc circle{fill:none;stroke-width:3}
+.ghost{margin-left:auto;border:1px solid var(--line);background:none;color:var(--ink2);border-radius:999px;padding:5px 14px;font:500 12px "Instrument Sans";cursor:pointer}
+.dock{display:none}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px 12px 96px}.shelf,.ledger{display:none}
+.price{font-size:26px}.dock{display:flex;position:fixed;left:12px;right:12px;bottom:12px;background:var(--surface);
+border:1px solid var(--line);border-radius:999px;padding:6px;justify-content:space-around;box-shadow:var(--shadow)}
+.dock button{border:0;background:none;color:var(--ink3);font:500 10px "Instrument Sans";display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:999px}
+.dock .mid{background:var(--copperSoft);color:var(--copper)}}
+</style></head><body class="kagit">
+<header class="strip">
+ <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 17C7 17 7 7 11 7s4 10 8 10" stroke="var(--copper)" stroke-width="2.2" stroke-linecap="round"/></svg>REVANVIEW</div>
+ <div class="cmd">Ara veya komut ver…<kbd>⌘K</kbd></div>
+ <div class="verdict"><small style="color:var(--ink3);font-size:11px">ÖZKAYNAK</small><br><b class="num">$100.240,18</b> <span class="chip up">▲ 0,24%</span></div>
+ <div class="pulse" title="Canlı"></div>
+ <button class="tbtn" onclick="document.body.classList.toggle('kagit')">Kağıt / Mürekkep</button>
+</header>
+<main>
+ <section class="card chartcard">
+  <div class="idrow">
+   <div><h1 class="disp">BTCUSD</h1><small>Bitcoin · ABD Doları · Binance</small>
+    <div class="seg" id="tf"><button>1d</button><button>5d</button><button class="on">15d</button><button>1s</button><button>4s</button><button>1G</button><button>1H</button></div></div>
+   <div><div class="price num">63.730,5</div><div style="text-align:right"><span class="chip up">▲ +0,82%</span></div></div>
+  </div>
+  <div class="plot"><div class="candles" id="cv"></div>
+   <div class="pline" style="top:34%"><span class="num">63.730,5</span></div>
+   <div class="capsule"><button class="on">╱</button><button>▭</button><button>◠</button><button>𝑇</button><button>⚲</button><button>⌫</button></div>
+  </div>
+ </section>
+ <aside class="shelf">
+  <div class="card wl"><div class="s"><b>ETHUSD</b><small>Ethereum</small></div><svg viewBox="0 0 64 24"><path d="M0 18C8 18 8 8 16 8s8 9 16 6 8-8 16-6 8 4 16 2"/></svg><div style="text-align:right"><div class="num" style="font-weight:500">3.412,8</div><span class="chip up">▲1,2%</span></div></div>
+  <div class="card wl"><div class="s"><b>SOLUSD</b><small>Solana</small></div><svg viewBox="0 0 64 24" style="stroke:var(--down)"><path d="M0 8C8 8 8 16 16 16s8-6 16-4 8 8 16 6 8-6 16-4"/></svg><div style="text-align:right"><div class="num" style="font-weight:500">148,22</div><span class="chip dn">▼0,6%</span></div></div>
+  <div class="card ticket"><h3>Fiş · BTCUSD</h3>
+   <div class="bs"><button class="buy on" onclick="bs(this)">AL</button><button class="sell" onclick="bs(this)">SAT</button></div>
+   <div class="well"><span>Miktar</span><input class="num" value="0,10"></div>
+   <div class="well"><span>Kaldıraç</span><b class="num">10×</b></div>
+   <div class="perf"></div>
+   <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:12px"><span>Gerekli marj</span><b class="num" style="color:var(--ink)">$637,30</b></div>
+   <button class="go">Alış Fişi Kes →</button></div>
+ </aside>
+</main>
+<section class="card ledger">
+ <div class="seg" style="margin:0 0 8px"><button class="on">Pozisyonlar · 2</button><button>Emirler · 1</button><button>Geçmiş</button><button>Seyir Defteri</button></div>
+ <div class="lrow"><b class="disp">BTCUSD</b><span class="side up">LONG</span><span class="num">0,10</span><span class="num" style="color:var(--ink2)">63.400 → 63.730</span>
+  <svg class="arc" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" stroke="var(--line)"/><circle cx="13" cy="13" r="10" stroke="var(--up)" stroke-dasharray="47 63" stroke-linecap="round"/></svg>
+  <b class="num" style="color:var(--up)">+$33,00</b><button class="ghost">Kapat</button></div>
+ <div class="lrow"><b class="disp">ETHUSD</b><span class="side dn">SHORT</span><span class="num">1,50</span><span class="num" style="color:var(--ink2)">3.430 → 3.412</span>
+  <svg class="arc" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" stroke="var(--line)"/><circle cx="13" cy="13" r="10" stroke="var(--up)" stroke-dasharray="28 63" stroke-linecap="round"/></svg>
+  <b class="num" style="color:var(--up)">+$27,00</b><button class="ghost">Kapat</button></div>
+</section>
+<nav class="dock"><button>☰<span>İzleme</span></button><button>◧<span>Fiş</span></button><button class="mid">∿<span>Grafik</span></button><button>◔<span>Defter</span></button><button>⚙<span>Ayar</span></button></nav>
+<script>
+const cv=document.getElementById('cv');let p=55;
+for(let i=0;i<46;i++){const o=p,d=o+(Math.sin(i*.7)+Math.random()-.45)*9;p=d;
+const h=Math.max(o,d)+Math.random()*5,l=Math.min(o,d)-Math.random()*5,up=d>=o;
+const c=document.createElement('div');c.className='c '+(up?'up':'dn');
+const y=v=>(80-v)*2.6;c.innerHTML=`<i style="bottom:${y(l)}px;height:${(h-l)*2.6}px"></i><b style="bottom:${y(Math.max(o,d))}px;height:${Math.max(3,Math.abs(o-d)*2.6)}px"></b>`;cv.appendChild(c);}
+document.getElementById('tf').onclick=e=>{if(e.target.tagName=='BUTTON'){tf.querySelectorAll('button').forEach(b=>b.classList.remove('on'));e.target.classList.add('on')}};
+function bs(b){b.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+document.querySelector('.go').textContent=(b.classList.contains('buy')?'Alış':'Satış')+' Fişi Kes →';}
+</script></body></html>
