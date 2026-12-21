@@ -345,6 +345,8 @@ yourself.
 ## Project structure
 
 ```
+AGENTS.md                   # instructions and constraints for AI coding agents
+docs/ARCHITECTURE.md        # module map, data flow and change-placement guide
 src/
 ├─ index.ts                 # the package's main entry (provider, terminal, panels, types)
 ├─ demo.ts                  # the "/demo" entry: createDemoAdapter()
