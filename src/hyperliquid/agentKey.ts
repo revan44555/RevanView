@@ -17,7 +17,7 @@ import type { AgentCredential } from "./session.ts";
  * Keys are never logged.
  */
 
-export const AGENT_BASE_NAME = "OpenBroker"; // <= 16 chars (HL limit, excluding the valid_until suffix)
+export const AGENT_BASE_NAME = "RevanView"; // <= 16 chars (HL limit, excluding the valid_until suffix)
 /** 30 days: a shorter agent lifetime limits the blast radius of a same-origin compromise. */
 export const DEFAULT_AGENT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** HL allows at most 180 days. */

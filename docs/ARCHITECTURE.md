@@ -144,6 +144,6 @@ The chart and bottom-panel code is split by responsibility:
 
 Before changing a feature, trace its entry point, state owner, data source and cleanup path. Prefer small changes with explicit file boundaries. After a refactor, inspect imports and callers, then run typecheck, lint, tests and production build. If a check cannot be run, record it as unverified rather than assuming it passes.
 
-### Repository identity follow-up
+### Repository identity
 
-The repository is named `RevanView`, but the npm package metadata and several README links still identify the upstream `OpenCharts` project. This may be intentional fork/package compatibility. Confirm the intended published package name and canonical URLs before changing `package.json`, `package-lock.json`, package exports or public links.
+The published package name is `revanview` and canonical URLs point to `revan44555/RevanView`. The CSS scope class remains `.opencharts` for build-pipeline compatibility; it is an internal identifier, not user-facing branding.

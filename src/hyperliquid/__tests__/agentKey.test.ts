@@ -15,7 +15,7 @@ const PK = "0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318" 
 
 describe("agent name / expiry", () => {
   it("uses the HL valid_until syntax", () => {
-    expect(buildAgentName(1234567890123)).toBe("OpenBroker valid_until 1234567890123");
+    expect(buildAgentName(1234567890123)).toBe("RevanView valid_until 1234567890123");
     expect(() => buildAgentName(1, "x".repeat(17))).toThrow();
   });
   it("defaults to 30 days, capped at 180", () => {

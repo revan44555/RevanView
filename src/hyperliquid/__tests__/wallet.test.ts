@@ -114,7 +114,7 @@ describe("enableTrading", () => {
     };
     await enableTrading(deps);
     expect(approveAgent).toHaveBeenCalledTimes(1);
-    expect(approveAgent.mock.calls[0]?.[0].agentName).toMatch(/^OpenBroker valid_until \d+$/);
+    expect(approveAgent.mock.calls[0]?.[0].agentName).toMatch(/^RevanView valid_until \d+$/);
     expect(approveBuilderFee).toHaveBeenCalledWith({ builder: BUILDER, maxFeeRate: "0.05%" });
     expect(hlSession.getState().status).toBe("ready");
     await enableTrading(deps);
