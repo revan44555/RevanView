@@ -1,18 +1,20 @@
 <div align="center">
 
-# 📈 OpenCharts
+# 📈 RevanView
 
 **An open-source trading terminal that runs entirely in your browser — no backend to run, no signup, no API keys.**
 
 Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · script editor · strategy tester · order ticket · built-in paper-trading engine, seeded with **real** market history.
 
-[![CI](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml/badge.svg)](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml)
+[![CI](https://github.com/revan44555/RevanView/actions/workflows/ci.yml/badge.svg)](https://github.com/revan44555/RevanView/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen.svg)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522.13-brightgreen.svg)](https://nodejs.org)
 
-**[▶ Live demo](https://dylanpersonguy.github.io/OpenCharts/)** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**[▶ Live demo](https://revan44555.github.io/RevanView/)** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-![OpenCharts trading terminal](docs/screenshot.png)
+> RevanView is a community fork of [OpenCharts](https://github.com/dylanpersonguy/OpenCharts) (MIT), rebuilt with the original **AXIN** design language.
+
+![RevanView trading terminal](docs/screenshot.png)
 
 </div>
 
@@ -20,16 +22,16 @@ Advanced charting · full drawing-tool suite · 8 indicators · session replay �
 
 ## Table of contents
 
-- [What is OpenCharts?](#what-is-opencharts)
+- [What is RevanView?](#what-is-opencharts)
 - [Features](#features)
 - [Quick start](#quick-start)
 - [What's real and what's simulated](#whats-real-and-whats-simulated)
 - [How it works](#how-it-works)
 - [Built on Lightweight Charts](#built-on-lightweight-charts)
 - [Project structure](#project-structure)
-- [Building on OpenCharts](#building-on-opencharts)
+- [Building on RevanView](#building-on-opencharts)
 - [Refreshing the bundled market data](#refreshing-the-bundled-market-data)
-- [Integrating OpenCharts](#integrating-opencharts)
+- [Integrating RevanView](#integrating-opencharts)
 - [Hyperliquid broker](#hyperliquid-broker)
 - [Adding instruments](#adding-instruments)
 - [Configuration](#configuration)
@@ -42,9 +44,9 @@ Advanced charting · full drawing-tool suite · 8 indicators · session replay �
 
 ---
 
-## What is OpenCharts?
+## What is RevanView?
 
-OpenCharts is a self-contained **trading terminal UI**. Open it and you land
+RevanView is a self-contained **trading terminal UI**. Open it and you land
 straight in the terminal: a candlestick chart with a TradingView-style drawing
 toolbar, indicators, a watchlist and an order ticket —
 all wired to an **in-browser paper-trading engine** funded with $100,000.
@@ -59,7 +61,7 @@ It's useful as:
 - A **standalone charting / paper-trading app** you can host on any static host.
 - A **reference terminal UI** you can point at your own market-data and trading
   backend — implement one adapter interface, no fork required
-  (see [Integrating OpenCharts](#integrating-opencharts)).
+  (see [Integrating RevanView](#integrating-opencharts)).
 - A **learning sandbox** for charting, technical drawing and order management.
 
 The codebase was extracted from a closed-source prop-trading platform, so a few
@@ -73,7 +75,7 @@ deliberately small, dependency-light and backend-agnostic so that anyone can
 clone it, understand it in an afternoon and extend it. Contributions of every
 size are welcome, from a new indicator or drawing tool to an exchange adapter,
 a theme, a bug report or a docs fix — see
-[Building on OpenCharts](#building-on-opencharts) and
+[Building on RevanView](#building-on-opencharts) and
 [Contributing](#contributing).
 
 ## Features
@@ -163,26 +165,26 @@ toolbar and removable individually or in bulk from the chart context menu.
 > ```bash
 > npm install && npm run build:lib && npm pack
 > # then, in your app:
-> npm install /path/to/OpenCharts/dylanpersonguy-opencharts-0.3.0.tgz
+> npm install /path/to/RevanView/revanview-0.3.0.tgz
 > ```
 >
 > Once it is published, this becomes:
 
 ```bash
-npm install @dylanpersonguy/opencharts
+npm install revanview
 ```
 
 ```tsx
-import { OpenChartsProvider, Terminal } from "@dylanpersonguy/opencharts";
-import { createDemoAdapter } from "@dylanpersonguy/opencharts/demo";
-import "@dylanpersonguy/opencharts/style.css";
+import { RevanViewProvider, Terminal } from "revanview";
+import { createDemoAdapter } from "revanview/demo";
+import "revanview/style.css";
 
 export function TradingScreen() {
   return (
     <div style={{ height: 640 }}>
-      <OpenChartsProvider adapter={createDemoAdapter()}>
+      <RevanViewProvider adapter={createDemoAdapter()}>
         <Terminal />
-      </OpenChartsProvider>
+      </RevanViewProvider>
     </div>
   );
 }
@@ -190,13 +192,13 @@ export function TradingScreen() {
 
 That runs the full terminal against the bundled demo data — nothing else to
 configure. Swap `createDemoAdapter()` for your own adapter to point it at a real
-backend ([Integrating OpenCharts](#integrating-opencharts)). React 18.2+ is the
+backend ([Integrating RevanView](#integrating-opencharts)). React 18.2+ is the
 only peer dependency; the stylesheet is precompiled, so your app does not need
 Tailwind.
 
 ### Run this repository
 
-> Requires **Node 20+**.
+> Requires **Node 22.13+**.
 
 ```bash
 npm install
@@ -216,7 +218,7 @@ npm run preview    # serve the production build locally
 
 ## What's real and what's simulated
 
-OpenCharts is a paper terminal, and being precise about this matters more than
+RevanView is a paper terminal, and being precise about this matters more than
 marketing copy:
 
 | Piece | Status |
@@ -240,7 +242,7 @@ marketing copy:
 ## How it works
 
 The UI is **backend-agnostic**. It talks to an internal `api` / `wsClient` pair,
-and those resolve against whichever `OpenChartsAdapter` is installed. The
+and those resolve against whichever `RevanViewAdapter` is installed. The
 bundled demo backend is simply the adapter that ships by default:
 
 ```
@@ -256,9 +258,9 @@ bundled demo backend is simply the adapter that ships by default:
                 └─────────────┬─────────────┘ └─────────────┬─────────────┘
                               │                             │
                 ┌─────────────▼─────────────────────────────▼─────────────┐
-                │   OpenChartsAdapter  (adapter/types.ts)                 │
+                │   RevanViewAdapter  (adapter/types.ts)                 │
                 │   marketData · trading? · storage?                      │
-                │   installed by <OpenChartsProvider adapter={…}>         │
+                │   installed by <RevanViewProvider adapter={…}>         │
                 └─────────────┬───────────────────────────────────────────┘
                               │ default: createDemoAdapter()
                 ┌─────────────▼───────────────────────────────────────────┐
@@ -273,7 +275,7 @@ bundled demo backend is simply the adapter that ships by default:
 
 - **`services/api.ts`** — the internal facade every component reads and writes
   through. Each method resolves against the installed adapter, mapping the
-  small public `OpenChartsAdapter` contract onto the calls the UI makes.
+  small public `RevanViewAdapter` contract onto the calls the UI makes.
 - **`services/ws.ts`** — subscribes to the adapter's market-data and trading
   streams and republishes them on the four channels the terminal consumes
   (`market-data`, `positions`, `orders`, `account`). It also owns the
@@ -296,12 +298,12 @@ changes**.
 
 ## Built on Lightweight Charts
 
-OpenCharts is **built on top of TradingView's
+RevanView is **built on top of TradingView's
 [Lightweight Charts™](https://github.com/tradingview/lightweight-charts)**
 (`lightweight-charts` `^4.2.0`, resolved to 4.2.3 in the lockfile, which in turn
 pulls in `fancy-canvas`, MIT). The chart canvas, series, panes, price scales,
 crosshair and time axis are all
-Lightweight Charts. OpenCharts is the terminal *around* it: the drawing engine
+Lightweight Charts. RevanView is the terminal *around* it: the drawing engine
 (`src/lib/chart-plugins/drawing-tools/`), the indicator layer, the series
 primitives, and the panels, order flow and paper engine that surround the chart.
 
@@ -326,7 +328,7 @@ project's license.
   Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
   ```
 
-- **OpenCharts satisfies this via the chart's built-in attribution logo.** The
+- **RevanView satisfies this via the chart's built-in attribution logo.** The
   `attributionLogo` layout option defaults to `true` and this project never
   overrides it, so the TradingView link renders on the chart pane. **Do not set
   `attributionLogo: false` unless you place the notice and link somewhere else
@@ -335,7 +337,7 @@ project's license.
 - **Keep the notice when you redistribute.** Apache 2.0 requires that you pass
   along the license and notice with any copy or derivative — that includes the
   adapted plugin code in `src/lib/chart-plugins/`.
-- **OpenCharts' own code is MIT** (see [LICENSE](LICENSE)). MIT and Apache 2.0
+- **RevanView' own code is MIT** (see [LICENSE](LICENSE)). MIT and Apache 2.0
   are compatible, so a build that combines them is fine — you just have to honor
   Apache 2.0's attribution and notice terms for the chart portion.
 
@@ -383,8 +385,8 @@ src/
 │  ├─ use-terminal.ts      #   useTerminal(), for panels you write yourself
 │  └─ Terminal.tsx         #   the full terminal in its default layout
 ├─ adapter/                # the public integration surface
-│  ├─ types.ts             #   the OpenChartsAdapter contract
-│  ├─ provider.tsx         #   <OpenChartsProvider adapter={...}>
+│  ├─ types.ts             #   the RevanViewAdapter contract
+│  ├─ provider.tsx         #   <RevanViewProvider adapter={...}>
 │  ├─ registry.ts          #   the installed adapter, read by api / wsClient
 │  ├─ demo.ts              #   the bundled backend, as a reference adapter
 │  └─ conformance.ts       #   a test suite adapter authors can run
@@ -405,7 +407,7 @@ scripts/
 └─ fetch-demo-data.mjs      # refresh the bundled real OHLC
 ```
 
-## Building on OpenCharts
+## Building on RevanView
 
 Everything below is a real extension point in the code, not a roadmap. `npm run
 typecheck` and `npm run test` are the two gates; TypeScript runs in `strict` mode
@@ -451,7 +453,7 @@ six plugins are the reference implementations.
 ### Indicators are pure and covered
 
 `lib/indicators.ts` holds plain functions over candle arrays, with
-[49 tests](src/__tests__/indicators.test.ts) pinning the maths (including the
+[Unit tests](src/__tests__/indicators.test.ts) pinning the maths (including the
 degenerate cases: flat series, zero-range windows, zero-volume bars and invalid
 periods). Add an indicator there and the guards apply automatically.
 
@@ -462,7 +464,7 @@ All seven are expected to pass before a PR, and all seven pass on `main`:
 ```bash
 npm run typecheck      # tsc --noEmit, strict, zero errors
 npm run lint           # ESLint 9 flat config, zero errors *and* zero warnings
-npm run test           # Vitest — 200 tests
+npm run test           # Vitest — 650+ tests
 npm run build          # production bundle
 npm run check:size     # first-load payload budget
 npm run build:lib      # the npm package; fails if any CSS escapes the scope
@@ -526,19 +528,19 @@ node scripts/fetch-demo-data.mjs
 ```
 
 This re-pulls up to 1000 bars per symbol per timeframe and rewrites the bundled files
-plus `data/manifest.json`. The candles are genuine market history — OpenCharts
+plus `data/manifest.json`. The candles are genuine market history — RevanView
 never ships synthetic OHLC.
 
-## Integrating OpenCharts
+## Integrating RevanView
 
-**You do not fork OpenCharts to use your own data.** Implement one interface,
+**You do not fork RevanView to use your own data.** Implement one interface,
 hand it to the provider, and the whole terminal — chart, order ticket, positions,
 replay — runs against your backend.
 
 ```tsx
-import { OpenChartsProvider, Terminal, type OpenChartsAdapter } from "@dylanpersonguy/opencharts";
+import { RevanViewProvider, Terminal, type RevanViewAdapter } from "revanview";
 
-const adapter: OpenChartsAdapter = {
+const adapter: RevanViewAdapter = {
   name: "my-broker",
   marketData: {
     getSymbols: () => myApi.instruments(),
@@ -551,9 +553,9 @@ const adapter: OpenChartsAdapter = {
   },
 };
 
-<OpenChartsProvider adapter={adapter}>
+<RevanViewProvider adapter={adapter}>
   <Terminal />
-</OpenChartsProvider>;
+</RevanViewProvider>;
 ```
 
 That is the minimum: **`marketData` is the only required part.** Add `trading`
@@ -592,7 +594,7 @@ A conformance suite ships with the project and checks the things that fail
 quietly:
 
 ```ts
-import { runAdapterConformance } from "@dylanpersonguy/opencharts/conformance";
+import { runAdapterConformance } from "revanview/conformance";
 
 runAdapterConformance("my-broker", () => createMyAdapter(), { symbol: "BTCUSD" });
 ```
@@ -607,7 +609,7 @@ in your own dashboard, mount the panels individually instead — each reads what
 it needs from `<TerminalProvider>`, so they stay in sync without prop drilling:
 
 ```tsx
-<OpenChartsProvider adapter={myAdapter}>
+<RevanViewProvider adapter={myAdapter}>
   <TerminalProvider>
     <main><Chart /></main>
     <aside>
@@ -616,7 +618,7 @@ it needs from `<TerminalProvider>`, so they stay in sync without prop drilling:
     </aside>
     <footer><Positions /></footer>
   </TerminalProvider>
-</OpenChartsProvider>
+</RevanViewProvider>
 ```
 
 | Panel | What it is |
@@ -635,7 +637,7 @@ composition gets them. Layout is entirely yours. A full example is in
 
 ### What the provider handles for you
 
-`<OpenChartsProvider>` is the whole runtime. It installs the adapter, opens the
+`<RevanViewProvider>` is the whole runtime. It installs the adapter, opens the
 market-data stream, loads instruments (and accounts, when the adapter trades),
 and supplies everything the panels depend on — a query cache, tooltips,
 notifications and an error boundary. If the adapter fails to load, it shows the
@@ -643,8 +645,8 @@ error with a retry button instead of a blank screen.
 
 | Prop | Default | |
 | --- | --- | --- |
-| `adapter` | — | Your `OpenChartsAdapter` (required) |
-| `fallback` | "Loading OpenCharts…" | Shown while instruments and accounts load |
+| `adapter` | — | Your `RevanViewAdapter` (required) |
+| `fallback` | "Loading RevanView…" | Shown while instruments and accounts load |
 | `queryClient` | its own | Pass yours to share a TanStack Query cache; by default the terminal's stays separate from the host's |
 | `showNotifications` | `true` | Render the built-in notifications |
 | `className` / `style` | — | Applied to the scoping element |
@@ -667,7 +669,7 @@ Order fills, rejections and their reasons, and validation warnings come
 through one stream:
 
 ```tsx
-import { onNotification } from "@dylanpersonguy/opencharts";
+import { onNotification } from "revanview";
 
 const stop = onNotification((n) => myToaster.show(n.title, n.message, n.type));
 ```
@@ -693,7 +695,7 @@ different adapter installed.
 
 ## Hyperliquid broker
 
-OpenCharts can run as a non-custodial front end for [Hyperliquid](https://hyperliquid.xyz) perpetuals,
+RevanView can run as a non-custodial front end for [Hyperliquid](https://hyperliquid.xyz) perpetuals,
 including HIP-3 markets (stocks, forex, commodities, indices). It is the same terminal and the same
 adapter contract: `createHyperliquidAdapter()` supplies market data, trading and account-scoped storage.
 
@@ -762,7 +764,7 @@ Raising the fee later forces every user to approve again; the terminal explains 
 ### Use the adapter in your own app
 
 ```tsx
-import { OpenChartsProvider, Terminal } from "@dylanpersonguy/opencharts";
+import { RevanViewProvider, Terminal } from "revanview";
 import { createHyperliquidAdapter } from "./hyperliquid/adapter";
 import { ComplianceGate } from "./hyperliquid/compliance";
 import { HyperliquidShell } from "./hyperliquid/ui/HyperliquidShell";
@@ -770,11 +772,11 @@ import { HyperliquidShell } from "./hyperliquid/ui/HyperliquidShell";
 const adapter = createHyperliquidAdapter(); // create once, outside render
 
 <ComplianceGate>
-  <OpenChartsProvider adapter={adapter}>
+  <RevanViewProvider adapter={adapter}>
     <HyperliquidShell>
       <Terminal />
     </HyperliquidShell>
-  </OpenChartsProvider>
+  </RevanViewProvider>
 </ComplianceGate>;
 ```
 
@@ -813,7 +815,7 @@ Everything works with no configuration. Optional environment variables:
 | `VITE_ADAPTER` | `binance` or `okx` runs against live Binance or OKX prices, `hyperliquid` runs the [Hyperliquid broker](#hyperliquid-broker), `demo` forces the bundled demo |
 | `VITE_API_URL` | Base URL used by the legacy HTTP client in `src/services/api/` |
 
-**OpenCharts ships no analytics or telemetry.** Nothing leaves the browser
+**RevanView ships no analytics or telemetry.** Nothing leaves the browser
 except the requests your adapter makes, and the TradingView embeds below.
 
 Note that the Calendar tab and the technical-analysis gauge load TradingView's
@@ -882,7 +884,7 @@ and Vitest.
 
 ## Contributing
 
-OpenCharts is a community project and it is open to anyone who wants to make it
+RevanView is a community project and it is open to anyone who wants to make it
 better — there is no core team you need permission from. Issues, pull requests,
 questions and design opinions are all welcome, and small first contributions are
 genuinely useful.
@@ -890,10 +892,10 @@ genuinely useful.
 Good places to start:
 
 - **Indicators and drawing tools** — the two most self-contained additions; see
-  [Building on OpenCharts](#building-on-opencharts).
+  [Building on RevanView](#building-on-opencharts).
 - **Persistence for the paper account**, so a session survives a reload.
 - **Data adapters** for other exchanges or brokers, written against the
-  `OpenChartsAdapter` contract — [`examples/binance-adapter/`](examples/binance-adapter/)
+  `RevanViewAdapter` contract — [`examples/binance-adapter/`](examples/binance-adapter/)
   is the template, and the conformance suite tells you when it is right.
 - **Themes and layout customization** — the chart palette lives in
   `pages/trading/constants.ts` and the design tokens in `tailwind.config.js`.
@@ -908,18 +910,18 @@ of the codebase and what makes a reviewable PR. Please also read the
 
 The one architectural rule: UI code talks to `api` and `wsClient`, never to an
 adapter or the demo layer directly, and backends plug in only through the
-`OpenChartsAdapter` contract. That is what keeps the terminal backend-agnostic.
+`RevanViewAdapter` contract. That is what keeps the terminal backend-agnostic.
 
 ## Acknowledgements
 
-OpenCharts stands on TradingView's open-source
+RevanView stands on TradingView's open-source
 [Lightweight Charts™](https://github.com/tradingview/lightweight-charts), which
 renders every chart here, and on the plugin examples shipped in that repository.
 Thank you to TradingView for releasing it under a permissive license.
 
 ## License
 
-OpenCharts is released under the **MIT License** — see [LICENSE](LICENSE).
+RevanView is released under the **MIT License** — see [LICENSE](LICENSE).
 
 It bundles TradingView's Lightweight Charts™, which is licensed under the
 **Apache License 2.0** and requires that you keep its attribution notice and a
