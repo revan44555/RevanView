@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenChartsAdapter } from "../adapter/types.ts";
-import { __clearAdapter, setAdapter } from "../adapter/registry.ts";
+import { setAdapter } from "../adapter/registry.ts";
 import { wsClient } from "./ws.ts";
 
 function makeAdapter() {
@@ -15,15 +15,17 @@ function makeAdapter() {
   } as unknown as OpenChartsAdapter;
 }
 
+const restoreAdapters: Array<() => void> = [];
+
 afterEach(() => {
   wsClient.disconnect();
-  __clearAdapter();
+  for (const restore of restoreAdapters.splice(0).reverse()) restore();
 });
 
 describe("shared adapter WebSocket lifecycle", () => {
   it("keeps the transport connected until every retained consumer releases it", async () => {
     const current = makeAdapter();
-    setAdapter(current);
+    restoreAdapters.push(setAdapter(current));
 
     const releaseFirst = wsClient.retain();
     const releaseSecond = wsClient.retain();
@@ -45,12 +47,12 @@ describe("shared adapter WebSocket lifecycle", () => {
   it("disconnects the previous adapter when the active adapter is replaced", async () => {
     const first = makeAdapter();
     const second = makeAdapter();
-    setAdapter(first);
+    restoreAdapters.push(setAdapter(first));
     const release = wsClient.retain();
     await Promise.resolve();
     await Promise.resolve();
 
-    setAdapter(second);
+    restoreAdapters.push(setAdapter(second));
     await Promise.resolve();
     await Promise.resolve();
 
