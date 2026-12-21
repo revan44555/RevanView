@@ -63,6 +63,10 @@ export function ChartWorkspace({
     });
   }, [selectedSymbol, timeframe]);
 
+  const visibleSlots = slots.map((slot, index) =>
+    index === 0 ? { symbol: selectedSymbol, timeframe } : slot,
+  );
+
   const updateSlot = (index: number, patch: Partial<ChartSlot>) => {
     setSlots((current) =>
       current.map((slot, slotIndex) =>
@@ -98,7 +102,7 @@ export function ChartWorkspace({
           layout === 1 ? "grid-cols-1 grid-rows-1" : layout === 2 ? "grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1" : "grid-cols-1 grid-rows-4 md:grid-cols-2 md:grid-rows-2"
         }`}
       >
-        {slots.slice(0, layout).map((slot, index) => {
+        {visibleSlots.slice(0, layout).map((slot, index) => {
           const isPrimary = index === 0;
           return (
             <ChartTile
