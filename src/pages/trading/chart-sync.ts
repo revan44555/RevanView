@@ -1,28 +1,34 @@
 import type { IChartApi } from "lightweight-charts";
 
-const chartSyncGroups = new Map<string, Set<IChartApi>>();
-let syncingChartRange = false;
+interface ChartSyncGroup {
+  charts: Set<IChartApi>;
+  syncing: boolean;
+}
+
+const chartSyncGroups = new Map<string, ChartSyncGroup>();
 
 /**
  * Synchronize visible calendar-time ranges for charts in the same workspace.
+ * Each workspace has its own re-entrancy guard, so updates in one workspace
+ * cannot suppress legitimate synchronization in another.
  * Returns an idempotent cleanup function for React effect teardown.
  */
 export function registerChartSync(chart: IChartApi, groupId: string): () => void {
   let group = chartSyncGroups.get(groupId);
   if (!group) {
-    group = new Set<IChartApi>();
+    group = { charts: new Set<IChartApi>(), syncing: false };
     chartSyncGroups.set(groupId, group);
   }
-  group.add(chart);
+  group.charts.add(chart);
 
   const handleRangeChange = () => {
-    if (syncingChartRange) return;
+    if (group!.syncing) return;
     const visibleRange = chart.timeScale().getVisibleRange();
     if (!visibleRange) return;
 
-    syncingChartRange = true;
+    group!.syncing = true;
     try {
-      for (const peer of group!) {
+      for (const peer of group!.charts) {
         if (peer === chart) continue;
         try {
           peer.timeScale().setVisibleRange(visibleRange);
@@ -31,7 +37,7 @@ export function registerChartSync(chart: IChartApi, groupId: string): () => void
         }
       }
     } finally {
-      syncingChartRange = false;
+      group!.syncing = false;
     }
   };
 
@@ -42,7 +48,7 @@ export function registerChartSync(chart: IChartApi, groupId: string): () => void
     if (!registered) return;
     registered = false;
     chart.timeScale().unsubscribeVisibleTimeRangeChange(handleRangeChange);
-    group!.delete(chart);
-    if (group!.size === 0) chartSyncGroups.delete(groupId);
+    group!.charts.delete(chart);
+    if (group!.charts.size === 0) chartSyncGroups.delete(groupId);
   };
 }
