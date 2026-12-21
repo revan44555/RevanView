@@ -128,6 +128,10 @@ toolbar and removable individually or in bulk from the chart context menu.
   during the replayed window appear as markers.
 - Entirely client-driven — the clock runs in the browser off the bundled data.
 
+### 🧩 Script workspace
+- **Pine-style editor** in the bottom panel with a locally saved draft.
+- Script execution is not enabled yet; the **Strategy Tester** tab is an interface placeholder until a backtest runtime is implemented.
+
 ### 📓 Trade journal
 - Log entries per trade with notes, tags, an emotion and a rating, filterable by
   symbol and scoped to the account. Entries persist in `localStorage`.
