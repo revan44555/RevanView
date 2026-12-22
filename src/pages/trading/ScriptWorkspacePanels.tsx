@@ -63,6 +63,9 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [positionSize, setPositionSize] = useState(10);
   const [feeBps, setFeeBps] = useState(5);
   const [slippageBps, setSlippageBps] = useState(2);
+  const [entryOrderType, setEntryOrderType] = useState<"MARKET" | "LIMIT">("MARKET");
+  const [limitOffsetBps, setLimitOffsetBps] = useState(0);
+  const [maxVolumeParticipationPct, setMaxVolumeParticipationPct] = useState(10);
   const [stopLossPct, setStopLossPct] = useState(2);
   const [takeProfitPct, setTakeProfitPct] = useState(4);
   const [allowShort, setAllowShort] = useState(false);
@@ -77,7 +80,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
   const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
-  const configKey = [candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
+  const configKey = [candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, entryOrderType, limitOffsetBps, maxVolumeParticipationPct, stopLossPct, takeProfitPct, allowShort].join(":");
   const walkForwardConfigKey = [dataKey, configKey, trainBars, testBars].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
   const currentWalkForwardResult = walkForwardKey === walkForwardConfigKey ? walkForwardResult : null;
@@ -92,6 +95,9 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         positionSize: positionSize / 100,
         feeRate: feeBps / 10_000,
         slippageBps,
+        entryOrderType,
+        limitOffsetBps,
+        maxVolumeParticipationPct,
         stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
         takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
         allowShort,
@@ -161,7 +167,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="font-semibold">{candleEngulfingStrategy.name} backtest</div>
-          <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · next-bar-open fills</div>
+          <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · {entryOrderType.toLowerCase()} entry</div>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
@@ -201,6 +207,27 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
           OOS test bars
           <input type="number" min={1} max={100000} value={testBars}
             onChange={(event) => setTestBars(Math.floor(Math.max(1, Number(event.target.value) || 1)))}
+            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
+        </label>
+        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+          Entry order
+          <select value={entryOrderType} onChange={(event) => setEntryOrderType(event.target.value as "MARKET" | "LIMIT")}
+            className="h-7 w-full rounded border border-border bg-background px-2 text-xs text-foreground">
+            <option value="MARKET">Market</option>
+            <option value="LIMIT">Limit · one-bar IOC</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+          Limit offset (bps)
+          <input type="number" min={0} max={9999} value={limitOffsetBps}
+            onChange={(event) => setLimitOffsetBps(Math.max(0, Math.min(9999, Number(event.target.value) || 0)))}
+            disabled={entryOrderType !== "LIMIT"}
+            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground disabled:opacity-40" />
+        </label>
+        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+          Max volume participation %
+          <input type="number" min={1} max={100} value={maxVolumeParticipationPct}
+            onChange={(event) => setMaxVolumeParticipationPct(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
             className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
         </label>
         <label className="flex items-end gap-2 text-[10px] text-muted-foreground">
