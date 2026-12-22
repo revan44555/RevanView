@@ -369,6 +369,11 @@ describe("runWalkForward", () => {
       .toThrow(/testBars/);
     expect(() => runWalkForward(candles([1, 2, 3]), config, { trainBars: 3, testBars: 1 }, strategy))
       .toThrow(/Not enough candles/);
+    expect(() => runWalkForward(candles([1, 2, 3, 4, 5]), config, {
+      trainBars: 2,
+      testBars: 2,
+      stepBars: 1,
+    }, strategy)).toThrow(/prevent overlapping/);
   });
 
   it("does not change source candle data", () => {
