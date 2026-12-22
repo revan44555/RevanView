@@ -1,6 +1,12 @@
 import type { Candle } from "../schemas.ts";
 
+export type BacktestStrategy = "SMA_CROSSOVER" | "EMA_CROSSOVER" | "RSI_MEAN_REVERSION";
+
 export type BacktestConfig = {
+  strategy?: BacktestStrategy;
+  rsiPeriod?: number;
+  rsiOversold?: number;
+  rsiOverbought?: number;
   initialCapital: number;
   fastPeriod: number;
   slowPeriod: number;
@@ -80,9 +86,21 @@ function validate(candles: Candle[], config: BacktestConfig): void {
   if (!Array.isArray(candles) || candles.length < config.slowPeriod + 2) {
     throw new Error("Not enough candles for the selected slow moving-average period.");
   }
-  if (!Number.isInteger(config.fastPeriod) || !Number.isInteger(config.slowPeriod) ||
-      config.fastPeriod < 2 || config.slowPeriod <= config.fastPeriod) {
+  const strategy = config.strategy ?? "SMA_CROSSOVER";
+  if (strategy !== "RSI_MEAN_REVERSION" &&
+      (!Number.isInteger(config.fastPeriod) || !Number.isInteger(config.slowPeriod) ||
+       config.fastPeriod < 2 || config.slowPeriod <= config.fastPeriod)) {
     throw new Error("Periods must be integers and slowPeriod must be greater than fastPeriod.");
+  }
+  if (strategy === "RSI_MEAN_REVERSION") {
+    const period = config.rsiPeriod ?? 14;
+    const oversold = config.rsiOversold ?? 30;
+    const overbought = config.rsiOverbought ?? 70;
+    if (!Number.isInteger(period) || period < 2 || period >= candles.length ||
+        !Number.isFinite(oversold) || !Number.isFinite(overbought) ||
+        oversold <= 0 || overbought >= 100 || oversold >= overbought) {
+      throw new Error("RSI requires a valid period and thresholds: 0 < oversold < overbought < 100.");
+    }
   }
   if (!Number.isFinite(config.initialCapital) || config.initialCapital <= 0) {
     throw new Error("Initial capital must be positive.");
@@ -120,6 +138,41 @@ function sma(values: number[], end: number, period: number): number {
   return total / period;
 }
 
+function emaSeries(values: number[], period: number): number[] {
+  const result = new Array<number>(values.length);
+  const alpha = 2 / (period + 1);
+  let previous = values[0]!;
+  for (let i = 0; i < values.length; i += 1) {
+    previous = i === 0 ? values[i]! : values[i]! * alpha + previous * (1 - alpha);
+    result[i] = previous;
+  }
+  return result;
+}
+
+function rsiSeries(values: number[], period: number): (number | null)[] {
+  const result: (number | null)[] = new Array(values.length).fill(null);
+  if (values.length <= period) return result;
+  let averageGain = 0;
+  let averageLoss = 0;
+  for (let i = 1; i <= period; i += 1) {
+    const change = values[i]! - values[i - 1]!;
+    averageGain += Math.max(change, 0);
+    averageLoss += Math.max(-change, 0);
+  }
+  averageGain /= period;
+  averageLoss /= period;
+  const current = () => averageLoss === 0 ? 100 :
+    averageGain === 0 ? 0 : 100 - 100 / (1 + averageGain / averageLoss);
+  result[period] = current();
+  for (let i = period + 1; i < values.length; i += 1) {
+    const change = values[i]! - values[i - 1]!;
+    averageGain = (averageGain * (period - 1) + Math.max(change, 0)) / period;
+    averageLoss = (averageLoss * (period - 1) + Math.max(-change, 0)) / period;
+    result[i] = current();
+  }
+  return result;
+}
+
 function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
   const rate = bps / 10_000;
   return price * (side === "BUY" ? 1 + rate : 1 - rate);
@@ -131,9 +184,16 @@ function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
  * preventing look-ahead bias. Stops/targets use OHLC ranges and assume the
  * adverse stop executes first when both levels are touched in one candle.
  */
-export function runSmaBacktest(candles: Candle[], config: BacktestConfig): BacktestResult {
+export function runBacktest(candles: Candle[], config: BacktestConfig): BacktestResult {
   validate(candles, config);
   const closes = candles.map((c) => c.close);
+  const strategy = config.strategy ?? "SMA_CROSSOVER";
+  const fastValues = strategy === "EMA_CROSSOVER" ? emaSeries(closes, config.fastPeriod) : null;
+  const slowValues = strategy === "EMA_CROSSOVER" ? emaSeries(closes, config.slowPeriod) : null;
+  const rsiValues = strategy === "RSI_MEAN_REVERSION" ? rsiSeries(closes, config.rsiPeriod ?? 14) : null;
+  const firstSignalIndex = strategy === "RSI_MEAN_REVERSION"
+    ? (config.rsiPeriod ?? 14) + 1
+    : config.slowPeriod + 1;
   const trades: BacktestTrade[] = [];
   const equityCurve: BacktestResult["equityCurve"] = [];
   let equity = config.initialCapital;
@@ -171,16 +231,34 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
     position = null;
   };
 
-  for (let i = config.slowPeriod + 1; i < candles.length; i += 1) {
+  for (let i = firstSignalIndex; i < candles.length; i += 1) {
     const candle = candles[i]!;
     // Use only completed bars through i - 1; execute the resulting signal
     // at this candle's open so no current-bar close leaks into the fill.
-    const previousFast = sma(closes, i - 2, config.fastPeriod);
-    const previousSlow = sma(closes, i - 2, config.slowPeriod);
-    const currentFast = sma(closes, i - 1, config.fastPeriod);
-    const currentSlow = sma(closes, i - 1, config.slowPeriod);
-    const crossUp = previousFast <= previousSlow && currentFast > currentSlow;
-    const crossDown = previousFast >= previousSlow && currentFast < currentSlow;
+    let crossUp = false;
+    let crossDown = false;
+    if (strategy === "RSI_MEAN_REVERSION") {
+      const previousRsi = rsiValues?.[i - 2];
+      const currentRsi = rsiValues?.[i - 1];
+      const oversold = config.rsiOversold ?? 30;
+      const overbought = config.rsiOverbought ?? 70;
+      if (previousRsi !== null && previousRsi !== undefined &&
+          currentRsi !== null && currentRsi !== undefined) {
+        crossUp = previousRsi <= oversold && currentRsi > oversold;
+        crossDown = previousRsi >= overbought && currentRsi < overbought;
+      }
+    } else {
+      const previousFast = strategy === "EMA_CROSSOVER"
+        ? fastValues![i - 2]! : sma(closes, i - 2, config.fastPeriod);
+      const previousSlow = strategy === "EMA_CROSSOVER"
+        ? slowValues![i - 2]! : sma(closes, i - 2, config.slowPeriod);
+      const currentFast = strategy === "EMA_CROSSOVER"
+        ? fastValues![i - 1]! : sma(closes, i - 1, config.fastPeriod);
+      const currentSlow = strategy === "EMA_CROSSOVER"
+        ? slowValues![i - 1]! : sma(closes, i - 1, config.slowPeriod);
+      crossUp = previousFast <= previousSlow && currentFast > currentSlow;
+      crossDown = previousFast >= previousSlow && currentFast < currentSlow;
+    }
 
     // A confirmed opposite crossover is known before this candle opens:
     // close at the open, then reverse immediately when shorting is enabled.
@@ -272,3 +350,6 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
     maxDrawdown,
   };
 }
+
+/** Backward-compatible name for callers using the original SMA engine API. */
+export const runSmaBacktest = runBacktest;
