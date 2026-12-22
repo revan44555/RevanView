@@ -69,6 +69,10 @@ export function runWalkForward(
   if (candles.length <= trainBars) {
     throw new Error("Not enough candles for the requested training and out-of-sample windows.");
   }
+  const expectedFolds = Math.ceil((candles.length - trainBars) / stepBars);
+  if (expectedFolds > 1_000) {
+    throw new Error("Walk-forward evaluation is limited to 1,000 folds; increase testBars or stepBars.");
+  }
 
   const folds: WalkForwardFold[] = [];
   for (let testStart = trainBars; testStart < candles.length; testStart += stepBars) {
