@@ -145,8 +145,8 @@ describe("runBacktest candle price-action strategy", () => {
     expect(result.finalEquity).toBe(config.initialCapital);
   });
 
-  it("rejects malformed strategy definitions and insufficient warmup history", () => {
-    const malformed = { ...candleEngulfingStrategy, warmupBars: 0 } as BacktestStrategy;
+  it("rejects malformed strategy definitions and insufficient lookback history", () => {
+    const malformed = { ...candleEngulfingStrategy, lookbackBars: 0 } as BacktestStrategy;
     expect(() => runBacktest(engulfingBars(), config, malformed)).toThrow(/valid independent backtest strategy/);
     expect(() => runBacktest(candles([10, 11]), config, candleEngulfingStrategy)).toThrow(/Not enough candles/);
   });
