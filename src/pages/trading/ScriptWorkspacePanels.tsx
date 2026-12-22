@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { fingerprintCandles, runBacktest, type BacktestResult } from "../../services/backtest/index.ts";
+import { candleEngulfingStrategy, fingerprintCandles, runBacktest, type BacktestResult } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -66,7 +66,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
         takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
         allowShort,
-      });
+      }, candleEngulfingStrategy);
       setResult(nextResult);
       setResultKey(dataKey);
       setResultConfigKey(configKey);
@@ -90,7 +90,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="font-semibold">Candle engulfing backtest</div>
+          <div className="font-semibold">{candleEngulfingStrategy.name} backtest</div>
           <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · next-bar-open fills</div>
         </div>
         <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
