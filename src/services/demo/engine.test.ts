@@ -55,7 +55,7 @@ describe("paper-trading risk controls", () => {
 
     const exitFill = getFills()[0]!;
     expect(exitFill.price).toBe(101);
-    expect(exitFill.commission).toBeCloseTo(exitFill.price * exitFill.quantity * 0.0002, 8);
+    expect(exitFill.commission).toBe(Math.round(exitFill.price * exitFill.quantity * 0.0002 * 100) / 100);
     expect(exitFill.commission).toBeLessThan(exitFill.price * exitFill.quantity * 0.0005);
     expect(getPositions()).toHaveLength(0);
   });
