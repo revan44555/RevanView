@@ -133,6 +133,18 @@ describe("runBacktest candle price-action strategy", () => {
     expect(result.trades[0]!.entryTime).toBe(2);
   });
 
+  it("rejects slippage that could reduce a sell fill to zero", () => {
+    expect(() => runBacktest(engulfingBars(), { ...config, slippageBps: 10_000 }, candleEngulfingStrategy))
+      .toThrow(/slippageBps/);
+  });
+
+  it("does not trade when no engulfing price-action pattern occurs", () => {
+    const bars = candles([10, 11, 12, 13, 14]);
+    const result = runBacktest(bars, config, candleEngulfingStrategy);
+    expect(result.totalTrades).toBe(0);
+    expect(result.finalEquity).toBe(config.initialCapital);
+  });
+
   it("rejects malformed strategy definitions and insufficient warmup history", () => {
     const malformed = { ...candleEngulfingStrategy, warmupBars: 0 } as BacktestStrategy;
     expect(() => runBacktest(engulfingBars(), config, malformed)).toThrow(/valid independent backtest strategy/);
@@ -151,7 +163,7 @@ describe("Backtest architecture boundary", () => {
   it("does not import chart-indicator modules into the engine or strategy implementation", () => {
     const engineSource = readFileSync(new URL("./engine.ts", import.meta.url), "utf8");
     const strategySource = readFileSync(new URL("./strategies/candleEngulfing.ts", import.meta.url), "utf8");
-    const importPattern = /\\bfrom\\s+["'][^"']*(?:indicator|useIndicators)[^"']*["']/i;
+    const importPattern = /\bfrom\s+["'][^"']*(?:indicator|useIndicators)[^"']*["']/i;
     expect(engineSource).not.toMatch(importPattern);
     expect(strategySource).not.toMatch(importPattern);
   });
