@@ -45,14 +45,14 @@ export function runMonteCarlo(
   if (!Number.isInteger(simulations) || simulations < 100 || simulations > 10_000) {
     throw new Error("simulations must be an integer between 100 and 10000.");
   }
+  if (backtest.trades.length === 0) {
+    throw new Error("Monte Carlo requires at least one closed backtest trade.");
+  }
   if (!Number.isInteger(sampleSize) || sampleSize < 1 || sampleSize > 100_000) {
     throw new Error("sampleSize must be an integer between 1 and 100000.");
   }
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff) {
     throw new Error("seed must be an unsigned 32-bit integer.");
-  }
-  if (backtest.trades.length === 0) {
-    throw new Error("Monte Carlo requires at least one closed backtest trade.");
   }
   if (!Number.isFinite(backtest.initialCapital) || backtest.initialCapital <= 0 ||
       !Number.isFinite(backtest.config.positionSize) || backtest.config.positionSize <= 0 ||
