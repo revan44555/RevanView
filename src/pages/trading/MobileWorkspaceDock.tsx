@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Activity, ArrowUpDown, ChartNoAxesCombined, ChevronRight, Ellipsis, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, ArrowUpDown, ChartNoAxesCombined, ChevronRight, Ellipsis, FlaskConical, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type MobileSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news";
+type MobileSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "backtest";
 type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
 
 interface MobileWorkspaceDockProps {
@@ -15,11 +15,11 @@ interface MobileWorkspaceDockProps {
   portfolio: ReactNode;
   news?: ReactNode | null;
   /** Session replay controls; on phones they live in the "Daha" sheet instead of the chart toolbar. */
-  replay?: ReactNode | null;
+  replay?: ReactNode | null;\n  /** Full-screen strategy tester, separate from the compact portfolio sheet. */\n  backtest?: ReactNode | null;
 }
 
 const NAV_ITEMS: MobileNavItem[] = [
-  { id: "chart", label: "Grafik", icon: ChartNoAxesCombined },
+  { id: "chart", label: "Grafik", icon: ChartNoAxesCombined },\n  { id: "backtest", label: "Backtest", icon: FlaskConical },
   { id: "watchlist", label: "Piyasalar", icon: List },
   { id: "trade", label: "İşlem", icon: ArrowUpDown },
   { id: "portfolio", label: "Pozisyonlar", icon: Wallet },
@@ -32,7 +32,7 @@ const TITLES: Record<MobileSheet, string> = {
   portfolio: "Pozisyonlar ve emirler",
   more: "Daha fazla",
   indicators: "Göstergeler",
-  news: "Haberler",
+  news: "Haberler",\n  backtest: "Strategy Tester",
 };
 
 export function MobileWorkspaceDock({
@@ -61,7 +61,7 @@ export function MobileWorkspaceDock({
             role="dialog"
             aria-modal="true"
             aria-label={TITLES[activeSheet]}
-            className="flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"
+            className={"flex " + (activeSheet === "backtest" ? "max-h-[94dvh]" : "max-h-[82dvh]") + " w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"}
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
@@ -165,7 +165,7 @@ export function MobileWorkspaceDock({
               </div>
             )}
 
-            {activeSheet === "portfolio" && (
+            {activeSheet === "backtest" && backtest != null && (\n              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">\n                {backtest}\n              </div>\n            )}\n\n            {activeSheet === "portfolio" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {portfolio}
               </div>
@@ -182,9 +182,9 @@ export function MobileWorkspaceDock({
 
       <nav
         aria-label="Mobil çalışma alanı"
-        className="safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid grid-cols-5 border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"
+        className={"safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid " + (backtest != null ? "grid-cols-6" : "grid-cols-5") + " border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"}
       >
-        {NAV_ITEMS.filter((item) => item.id !== "trade" || trade != null).map(({ id, label, icon: Icon }) => {
+        {NAV_ITEMS.filter((item) => (item.id !== "trade" || trade != null) && (item.id !== "backtest" || backtest != null)).map(({ id, label, icon: Icon }) => {
           const selected = id !== "chart" && (activeSheet === id || (id === "more" && (activeSheet === "indicators" || activeSheet === "news")));
           const primary = id === "trade";
           return (
