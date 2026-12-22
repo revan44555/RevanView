@@ -102,19 +102,19 @@ function restoreDemoState(): void {
     if (!parsedAccount.success) return;
     const restoredPositions = saved.positions.flatMap((item) => {
       const parsed = PositionSchema.safeParse(item);
-      return parsed.success ? [parsed.data] : [];
+      return parsed.success && parsed.data.accountId === parsedAccount.data.id ? [parsed.data] : [];
     });
     const restoredOrders = saved.orders.flatMap((item) => {
       const parsed = OrderSchema.safeParse(item);
-      return parsed.success ? [parsed.data] : [];
+      return parsed.success && parsed.data.accountId === parsedAccount.data.id ? [parsed.data] : [];
     });
     const restoredClosed = saved.closed.flatMap((item) => {
       const parsed = ClosedPositionSchema.safeParse(item);
-      return parsed.success ? [parsed.data] : [];
+      return parsed.success && parsed.data.accountId === parsedAccount.data.id ? [parsed.data] : [];
     });
     const restoredFills = saved.fills.flatMap((item) => {
       const parsed = FillSchema.safeParse(item);
-      return parsed.success ? [parsed.data] : [];
+      return parsed.success && parsed.data.accountId === parsedAccount.data.id ? [parsed.data] : [];
     });
     Object.assign(account, parsedAccount.data);
     positions.push(...restoredPositions);
@@ -608,6 +608,9 @@ function requireMargin(order: Order, price: number, maker = order.type === "LIMI
 }
 
 export function placeOrder(input: PlaceOrderArgs): Order {
+  if (input.accountId !== account.id) {
+    throw new EngineError("ACCOUNT_NOT_FOUND", "Account not found");
+  }
   const symbol = requireSymbol(input.symbol);
   const qty = requireQuantity(input.quantity);
 
