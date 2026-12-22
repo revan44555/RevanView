@@ -176,7 +176,7 @@ describe("runBacktest candle price-action strategy", () => {
       takeProfitPct: 0.1,
     }, strategy);
     expect(result.trades[0]!.exitReason).toBe("TAKE_PROFIT");
-    expect(result.trades[0]!.exitPrice).toBe(110);
+    expect(result.trades[0]!.exitPrice).toBeCloseTo(110, 8);
     expect(result.maxDrawdown).toBeCloseTo(0.025, 8);
     expect(result.finalEquity).toBeCloseTo(10_500, 8);
   });
