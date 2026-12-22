@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fingerprintCandles, runBacktest } from "./engine.ts";
 import type { Candle } from "../schemas.ts";
+import { readFileSync } from "node:fs";
+import { candleEngulfingStrategy } from "./strategies/candleEngulfing.ts";
+import type { BacktestStrategy } from "./strategies/types.ts";
 
 function candles(closes: number[]): Candle[] {
   return closes.map((close, index) => ({
@@ -43,7 +46,7 @@ describe("runBacktest candle price-action strategy", () => {
 
   it("confirms a bullish engulfing pattern at close and fills at the next open", () => {
     const bars = engulfingBars();
-    const result = runBacktest(bars, config);
+    const result = runBacktest(bars, config, candleEngulfingStrategy);
     expect(result.totalTrades).toBe(1);
     expect(result.trades[0]!.side).toBe("LONG");
     expect(result.trades[0]!.entryTime).toBe(5);
@@ -57,7 +60,7 @@ describe("runBacktest candle price-action strategy", () => {
     bars[3] = { ...bars[3]!, open: 7.5, close: 9.5, high: 9.7, low: 7.3 };
     bars[4] = { ...bars[4]!, open: 8, close: 10, high: 10.2, low: 7.8 };
     bars[5] = { ...bars[5]!, open: 10.5, close: 7.5, high: 10.7, low: 7.3 };
-    const result = runBacktest(bars, { ...config, allowShort: true });
+    const result = runBacktest(bars, { ...config, allowShort: true }, candleEngulfingStrategy);
     expect(result.trades.length).toBeGreaterThan(1);
     expect(result.trades[0]!.side).toBe("LONG");
     expect(result.trades[0]!.exitReason).toBe("SIGNAL");
@@ -65,7 +68,7 @@ describe("runBacktest candle price-action strategy", () => {
   });
 
   it("includes entry and exit commissions in net P&L", () => {
-    const result = runBacktest(engulfingBars(), config);
+    const result = runBacktest(engulfingBars(), config, candleEngulfingStrategy);
     for (const trade of result.trades) {
       expect(trade.fees).toBeGreaterThan(0);
       expect(trade.netPnl).toBeCloseTo(trade.grossPnl - trade.fees, 8);
@@ -78,7 +81,7 @@ describe("runBacktest candle price-action strategy", () => {
     bars[5]!.high = 9.8;
     bars[5]!.low = 8.8;
     bars[5]!.close = 9.4;
-    const result = runBacktest(bars, { ...config, stopLossPct: 0.05, feeRate: 0 });
+    const result = runBacktest(bars, { ...config, stopLossPct: 0.05, feeRate: 0 }, candleEngulfingStrategy);
     expect(result.trades[0]!.exitReason).toBe("STOP_LOSS");
     expect(result.trades[0]!.exitPrice).toBe(9.2);
   });
@@ -86,10 +89,54 @@ describe("runBacktest candle price-action strategy", () => {
   it("rejects inconsistent OHLC ranges and unsorted timestamps", () => {
     const malformed = engulfingBars();
     malformed[3]!.high = 7;
-    expect(() => runBacktest(malformed, config)).toThrow(/valid OHLC/);
+    expect(() => runBacktest(malformed, config, candleEngulfingStrategy)).toThrow(/valid OHLC/);
     const unsorted = engulfingBars();
     unsorted[2]!.time = unsorted[1]!.time;
-    expect(() => runBacktest(unsorted, config)).toThrow(/strictly increasing/);
+    expect(() => runBacktest(unsorted, config, candleEngulfingStrategy)).toThrow(/strictly increasing/);
+  });
+
+
+  it("uses stop-first execution when stop and target are both touched in one candle", () => {
+    const bars = engulfingBars();
+    bars[4] = { ...bars[4]!, open: 10, high: 10.6, low: 9.4, close: 10.1 };
+    const result = runBacktest(
+      bars,
+      { ...config, stopLossPct: 0.05, takeProfitPct: 0.05, feeRate: 0 },
+      candleEngulfingStrategy,
+    );
+    expect(result.trades[0]!.exitReason).toBe("STOP_LOSS");
+    expect(result.trades[0]!.exitPrice).toBe(9.5);
+  });
+
+  it("does not create a short trade when shorting is disabled", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 12, 13]);
+    bars[2] = { ...bars[2]!, open: 9, close: 8, high: 9.2, low: 7.8 };
+    bars[3] = { ...bars[3]!, open: 7.5, close: 9.5, high: 9.7, low: 7.3 };
+    bars[4] = { ...bars[4]!, open: 8, close: 10, high: 10.2, low: 7.8 };
+    bars[5] = { ...bars[5]!, open: 10.5, close: 7.5, high: 10.7, low: 7.3 };
+    const result = runBacktest(bars, config, candleEngulfingStrategy);
+    expect(result.trades.every((trade) => trade.side === "LONG")).toBe(true);
+  });
+
+  it("supports an injected raw-candle strategy without any indicator dependency", () => {
+    const strategy: BacktestStrategy = {
+      id: "test-green-candle",
+      name: "Green candle test",
+      warmupBars: 1,
+      getSignal: (history, completedIndex) =>
+        history[completedIndex]!.close > history[completedIndex]!.open ? "LONG" : null,
+    };
+    const bars = candles([10, 11, 12]);
+    bars[0] = { ...bars[0]!, open: 9, close: 10, high: 10.2, low: 8.8 };
+    const result = runBacktest(bars, config, strategy);
+    expect(result.strategy).toEqual({ id: "test-green-candle", name: "Green candle test" });
+    expect(result.trades[0]!.entryTime).toBe(2);
+  });
+
+  it("rejects malformed strategy definitions and insufficient warmup history", () => {
+    const malformed = { ...candleEngulfingStrategy, warmupBars: 0 } as BacktestStrategy;
+    expect(() => runBacktest(engulfingBars(), config, malformed)).toThrow(/valid independent backtest strategy/);
+    expect(() => runBacktest(candles([10, 11]), config, candleEngulfingStrategy)).toThrow(/Not enough candles/);
   });
 
   it("reports finite drawdown and closes open positions at end of data", () => {
@@ -97,5 +144,15 @@ describe("runBacktest candle price-action strategy", () => {
     expect(result.trades.at(-1)?.exitReason).toBe("END_OF_DATA");
     expect(Number.isFinite(result.maxDrawdown)).toBe(true);
     expect(result.finalEquity).toBeGreaterThan(0);
+  });
+});
+
+describe("Backtest architecture boundary", () => {
+  it("does not import chart-indicator modules into the engine or strategy implementation", () => {
+    const engineSource = readFileSync(new URL("./engine.ts", import.meta.url), "utf8");
+    const strategySource = readFileSync(new URL("./strategies/candleEngulfing.ts", import.meta.url), "utf8");
+    const importPattern = /\\bfrom\\s+["'][^"']*(?:indicator|useIndicators)[^"']*["']/i;
+    expect(engineSource).not.toMatch(importPattern);
+    expect(strategySource).not.toMatch(importPattern);
   });
 });
