@@ -123,7 +123,7 @@ export function ChartLegendHeader({
       </div>
       {/* Secondary info row: Bid / Ask / Spread */}
       {tick && (
-        <div className="hidden md:block">
+        <div className="axin-bidask hidden md:block">
           <BidAskRow tick={tick} pipDigits={pipDigits} />
         </div>
       )}

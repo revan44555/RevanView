@@ -325,10 +325,6 @@
 
 /* ─── AXIN shell (P2) ─────────────────────────────────────── */
 .axin-canvas { padding: 14px; gap: 14px; }
-/* Phones: tighter frame, and keep the chart (and its time axis) above the fixed bottom nav. */
-@media (max-width: 767px) {
-  .axin-canvas { padding: 8px 8px calc(4.25rem + env(safe-area-inset-bottom, 0px)); gap: 8px; }
-}
 .axin-chartcard {
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
@@ -342,13 +338,14 @@
 .axin-pulse { animation: axin-breath 2.4s ease-in-out infinite; }
 @keyframes axin-breath { 50% { opacity: .35; } }
 
+/* Phones: tighter frame, and keep the chart (and its time axis) above the fixed bottom nav. */
+@media (max-width: 767px) {
+  .axin-canvas { padding: env(safe-area-inset-top, 0px) 0 calc(3.25rem + env(safe-area-inset-bottom, 0px)); gap: 0; }
+  .axin-chartcard { border: 0; border-radius: 0; box-shadow: none; }
+  .axin-chartwrap { padding: 0; }
+}
 /* Phones held sideways: give the height back to the chart. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .axin-identity { display: flex; align-items: center; gap: 8px; padding-block: 2px; }
-  .axin-identity > div:first-child { flex: 0 0 auto; gap: 8px; }
-  .axin-identity .axin-sub { display: none; }
-  .axin-identity > div:last-child { margin-top: 0; flex: 1; }
-  .axin-identity [role="group"] button { min-height: 30px; }
   .axin-canvas { padding: 4px 4px calc(2.75rem + env(safe-area-inset-bottom, 0px)); }
   .axin-chartcard { min-height: 0; }
   .axin-chartwrap { padding: 0 4px 4px; }
@@ -356,4 +353,12 @@
   .axin-ledger, .axin-layoutbar { display: none !important; }
   .axin-toolbar { max-height: 42px; overflow-x: auto; overflow-y: hidden; }
   .axin-toolbar > * { flex-wrap: nowrap; }
+  /* Sideways, the chart gets the whole screen; turn upright to trade. */
+  .axin-shelf, .axin-bidask, .axin-newsbtn { display: none !important; }
+}
+
+/* Wide phones sideways have no bottom navigation, so nothing needs to be reserved for it. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 768px) {
+  .axin-canvas { padding-bottom: 4px; }
+  .axin-canvas .cursor-row-resize { display: none; }
 }

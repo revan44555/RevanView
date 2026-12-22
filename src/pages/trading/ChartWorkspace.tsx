@@ -5,6 +5,7 @@ import { useCandles } from "../../services/queries.ts";
 import type { Symbol } from "../../services/schemas.ts";
 import { getPipDigits } from "./utils.ts";
 import { TIMEFRAMES, type Timeframe } from "./constants.ts";
+import { WORKSPACE_KEY, type ChartLayout } from "./workspace-layout.ts";
 import { ChartPanel, type ChartPanelProps } from "./ChartPanel.tsx";
 
 type ChartPanelBaseProps = Omit<
@@ -28,6 +29,9 @@ interface ChartWorkspaceProps {
   symbolInfo?: Symbol;
   pipDigits: number;
   baseProps: ChartPanelBaseProps;
+  /** Controlled layout: the page owns the switch (in its toolbar) on wide screens. */
+  layout?: ChartLayout;
+  onLayoutChange?: (layout: ChartLayout) => void;
 }
 
 interface ChartSlot {
@@ -37,7 +41,6 @@ interface ChartSlot {
 
 const LAYOUTS = [1, 2, 4] as const;
 
-const WORKSPACE_KEY = "rv_workspace_layout";
 
 interface PersistedWorkspace {
   layout: (typeof LAYOUTS)[number];
@@ -74,9 +77,13 @@ export function ChartWorkspace({
   symbolInfo,
   pipDigits,
   baseProps,
+  layout: controlledLayout,
+  onLayoutChange,
 }: ChartWorkspaceProps) {
   const [persisted] = useState(loadWorkspace);
-  const [layout, setLayout] = useState<(typeof LAYOUTS)[number]>(persisted?.layout ?? 1);
+  const [ownLayout, setOwnLayout] = useState<ChartLayout>(persisted?.layout ?? 1);
+  const layout = controlledLayout ?? ownLayout;
+  const setLayout = onLayoutChange ?? setOwnLayout;
   const [customized, setCustomized] = useState(persisted?.customized ?? false);
   const [slots, setSlots] = useState<ChartSlot[]>(
     () => persisted?.slots ?? seedSlots(selectedSymbol, symbols, timeframe),
@@ -108,7 +115,7 @@ export function ChartWorkspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={`${layout === 1 ? "hidden md:flex" : "flex"} axin-layoutbar h-8 shrink-0 items-center justify-end gap-1 border-b border-border bg-card px-2`}>
+      <div className={`${layout === 1 ? (onLayoutChange ? "hidden" : "hidden md:flex") : onLayoutChange ? "flex md:hidden" : "flex"} axin-layoutbar h-8 shrink-0 items-center justify-end gap-1 border-b border-border bg-card px-2`}>
         <span className="mr-2 text-[10px] text-muted-foreground">Grafik düzeni</span>
         {LAYOUTS.map((count) => (
           <button

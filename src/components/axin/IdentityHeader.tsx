@@ -1,40 +1,34 @@
-import { Search } from "lucide-react";
-import { ThemeToggle } from "./ThemeToggle.tsx";
+import { Activity, ChevronDown } from "lucide-react";
 import { useTerminal } from "../../terminal/use-terminal.ts";
-import { TIMEFRAMES } from "../../pages/trading/constants.ts";
-import { formatNumber, cn } from "../../lib/utils.ts";
+import { TIMEFRAMES, type Timeframe } from "../../pages/trading/constants.ts";
+import { cn } from "../../lib/utils.ts";
 
-/** AXIN IdentityHeader: big symbol + live price + timeframe capsule. */
+/**
+ * Phone chart bar: symbol, interval, indicators. The price is already on the
+ * chart, so it is not repeated here; wider screens use `ChartToolbar`.
+ */
 export function IdentityHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
-  const { selectedSymbol, symbolInfo, tick, timeframe, setTimeframe, pipDigits, isFeedConnected } = useTerminal();
-  const mid = tick ? (tick.bid + tick.ask) / 2 : undefined;
+  const { selectedSymbol, timeframe, setTimeframe, isFeedConnected, isReplaying } = useTerminal();
+  const button = "flex h-10 items-center gap-1 rounded-lg px-2.5 hover:bg-secondary active:bg-secondary";
   return (
-    <div className="axin-identity shrink-0 px-3 py-2 md:px-4">
-      <div className="flex items-end justify-between gap-3 md:gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <h1 className="text-lg font-semibold leading-none tracking-tight md:text-xl">{selectedSymbol}</h1>
-            <button type="button" onClick={onOpenPalette} aria-label="Ara veya komut ver"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground">
-              <Search className="h-4 w-4" />
-            </button>
-            <span className={cn("h-2 w-2 rounded-full", isFeedConnected ? "axin-pulse bg-buy" : "bg-sell")} title={isFeedConnected ? "Canlı" : "Bağlantı yok"} />
-          </div>
-          <div className="axin-sub mt-0.5 truncate text-[11px] text-muted-foreground">{symbolInfo?.displayName ?? "Piyasa"}</div>
-        </div>
-        <div className="ml-auto text-right">
-          <div className="font-mono text-xl font-medium leading-none tabular-nums md:text-2xl">{mid != null ? formatNumber(mid, pipDigits) : "—"}</div>
-          <div className="axin-sub mt-1 text-[11px] text-muted-foreground">{tick ? `Bid ${formatNumber(tick.bid, pipDigits)} · Ask ${formatNumber(tick.ask, pipDigits)}` : "Veri bekleniyor"}</div>
-        </div>
-        <ThemeToggle className="hidden h-8 w-8 shrink-0 justify-center self-center rounded-full border border-border md:flex" />
-      </div>
-      {/* Mobile: one full-width row of timeframes, 44px-ish targets */}
-      <div role="group" aria-label="Zaman dilimi" className="no-scrollbar mt-2 flex overflow-x-auto rounded-xl bg-secondary p-0.5 md:hidden">
-        {TIMEFRAMES.map((tf) => (
-          <button key={tf} type="button" onClick={() => setTimeframe(tf)} aria-pressed={tf === timeframe}
-            className={cn("min-h-10 min-w-9 flex-1 rounded-[10px] px-1 text-xs font-medium transition-colors", tf === timeframe ? "bg-card text-copper shadow-sm" : "text-muted-foreground")}>{tf}</button>
-        ))}
-      </div>
+    <div className="flex shrink-0 items-center gap-1 border-b border-border px-1 md:hidden">
+      <button type="button" onClick={onOpenPalette} aria-label="Ara veya komut ver" className={cn(button, "text-sm font-bold")}>
+        {selectedSymbol}
+        <ChevronDown className="h-3 w-3 opacity-60" />
+      </button>
+      <select
+        aria-label="Zaman dilimi"
+        value={timeframe}
+        disabled={isReplaying}
+        onChange={(e) => setTimeframe(e.target.value as Timeframe)}
+        className="h-10 rounded-lg bg-transparent px-2 text-sm font-semibold text-copper"
+      >
+        {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
+      </select>
+      <button type="button" onClick={onOpenPalette} aria-label="Göstergeler" className={cn(button, "text-muted-foreground")}>
+        <Activity className="h-4 w-4" />
+      </button>
+      <span className={cn("ml-auto mr-2 h-2 w-2 rounded-full", isFeedConnected ? "axin-pulse bg-buy" : "bg-sell")} title={isFeedConnected ? "Canlı" : "Bağlantı yok"} />
     </div>
   );
 }

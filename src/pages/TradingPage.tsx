@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LayoutGrid } from "lucide-react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { AccountSummary } from "../components/axin/AccountSummary.tsx";
 import { ThemeToggle } from "../components/axin/ThemeToggle.tsx";
@@ -15,6 +16,7 @@ import { useTerminal } from "../terminal/use-terminal.ts";
 import { BottomPanel } from "./trading/BottomPanel.tsx";
 import { StrategyTesterPanel } from "./trading/ScriptWorkspacePanels.tsx";
 import { ChartWorkspace } from "./trading/ChartWorkspace.tsx";
+import { loadLayout, type ChartLayout } from "./trading/workspace-layout.ts";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
@@ -95,6 +97,7 @@ export function TradingPage() {
   } = useTerminal();
 
   useSavedTheme();
+  const [chartLayout, setChartLayout] = useState<ChartLayout>(loadLayout);
 
   // ── Layout state ──
   const [portfolioTab, setPortfolioTab] = useState<"positions" | "orders" | "history">("positions");
@@ -186,7 +189,7 @@ export function TradingPage() {
       <MarketClosedBanner symbolInfo={symbolInfo} />
 
       {/* ── Main Layout ──────────────────────────────────── */}
-      <div className="axin-canvas flex flex-col md:flex-row flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="axin-canvas flex flex-col md:flex-row flex-1 overflow-hidden">
         {/* Chart + Bottom Panel */}
         <div className="flex flex-col flex-1 min-w-0">
           {/* Chart Area */}
@@ -224,9 +227,27 @@ export function TradingPage() {
         onToggleStayInDrawingMode={() =>
           updateChartPreferences({ stayInDrawingMode: !chartPrefs.stayInDrawingMode })
         }
+        trailing={
+          <>
+            <button
+              type="button"
+              onClick={() => setChartLayout((n) => (n === 1 ? 2 : n === 2 ? 4 : 1))}
+              aria-label="Grafik düzeni"
+              title="Grafik düzeni: 1 / 2 / 4"
+              className="flex items-center gap-1 rounded px-1.5 py-1 text-muted-foreground hover:bg-secondary"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              {chartLayout}
+            </button>
+            <ThemeToggle className="justify-center rounded px-1.5 py-1" />
+            <span className={"mx-1 h-2 w-2 rounded-full " + (isFeedConnected ? "axin-pulse bg-buy" : "bg-sell")} title={isFeedConnected ? "Canlı" : "Bağlantı yok"} />
+          </>
+        }
       /></div>
             <div className="axin-chartwrap flex-1 min-h-0 relative">
             <ChartWorkspace
+              layout={chartLayout}
+              onLayoutChange={setChartLayout}
               symbols={symbols}
               selectedSymbol={selectedSymbol}
               timeframe={replayCandles ? "1m" : timeframe}

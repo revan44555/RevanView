@@ -1,5 +1,5 @@
-import { ArrowUpDown, BarChart3, ChevronDown, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpDown, BarChart3, ChevronDown, History, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 import {
@@ -67,6 +67,8 @@ export interface ChartToolbarProps {
   onCycleMagnet?: () => void;
   stayInDrawingMode?: boolean;
   onToggleStayInDrawingMode?: () => void;
+  /** Extra controls at the right end (layout, theme, feed state). */
+  trailing?: ReactNode;
 }
 
 export function ChartToolbar({
@@ -97,9 +99,11 @@ export function ChartToolbar({
   onCycleMagnet,
   stayInDrawingMode = false,
   onToggleStayInDrawingMode,
+  trailing,
 }: ChartToolbarProps) {
   const [showSymbolSearch, setShowSymbolSearch] = useState(false);
   const [symbolFilter, setSymbolFilter] = useState("");
+  const [showReplay, setShowReplay] = useState(false);
 
   const filteredSymbols = symbols.filter(
     (s) =>
@@ -246,8 +250,23 @@ export function ChartToolbar({
 
       {/* Session replay controls — disabled until the feature is QA'd */}
       {REPLAY_ENABLED && replayAccountId != null && (
-        <div className="hidden md:block">
-          <ReplayHUD accountId={replayAccountId} />
+        <div className="relative hidden shrink-0 md:block">
+          <button
+            type="button"
+            onClick={() => setShowReplay((v) => !v)}
+            aria-label="Replay"
+            aria-expanded={showReplay || isReplaying}
+            title="Replay"
+            className={cn("rounded px-1.5 py-1 hover:bg-secondary", showReplay || isReplaying ? "text-primary" : "text-muted-foreground")}
+          >
+            <History className="h-3.5 w-3.5" />
+          </button>
+          {/* A popover keeps the toolbar on one line; it stays open while a session runs. */}
+          {(showReplay || isReplaying) && (
+            <div className="absolute left-0 top-full z-40 mt-1 rounded-md bg-card shadow-xl">
+              <ReplayHUD accountId={replayAccountId} />
+            </div>
+          )}
         </div>
       )}
 
@@ -366,6 +385,7 @@ export function ChartToolbar({
         >
           <Maximize2 className="h-3 w-3" />
         </button>
+        {trailing}
       </div>
     </div>
   );

@@ -51,7 +51,7 @@ const TITLES: Record<MobileSheet, string> = {
 const EXTRA_ICONS = { journal: BookOpen, calendar: Globe, script: Code2 };
 
 /** Full-screen page above the bottom navigation; dialogs (z-50) still open on top of it. */
-const PAGE = "fixed inset-x-0 top-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-[45] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] landscape:max-h-[calc(100dvh-2.75rem)]";
+const PAGE = "fixed inset-x-0 top-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-[45] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] landscape:max-h-[calc(100dvh-2.75rem)]";
 
 export function MobileWorkspaceDock({
   activeIndicators,
@@ -252,7 +252,7 @@ export function MobileWorkspaceDock({
               aria-current={id === "chart" ? "page" : undefined}
               onClick={() => setActiveSheet((current) => (id === "chart" ? null : current === id ? null : id))}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors",
+                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-medium transition-colors",
                 selected || primary ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >

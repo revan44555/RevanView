@@ -293,7 +293,7 @@ export function ChartTemplatesMenu(props: ChartTemplatesMenuProps) {
         )}
       >
         <CloudUpload className="h-3.5 w-3.5" />
-        <span className="hidden max-w-[110px] truncate lg:inline">{activeName || "Templates"}</span>
+        <span className="hidden max-w-[110px] truncate 2xl:inline">{activeName || "Templates"}</span>
         <ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} />
       </button>
 

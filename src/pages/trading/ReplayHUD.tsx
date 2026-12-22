@@ -55,7 +55,7 @@ export function ReplayHUD({ accountId }: { accountId: string }) {
 
   return (
     <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-orange-500/10 border border-orange-500/30 shrink-0">
-      <span className="text-orange-500 text-[10px] font-bold tracking-wider uppercase hidden sm:inline">
+      <span className="text-orange-500 text-[10px] font-bold tracking-wider uppercase hidden 2xl:inline">
         Replay
       </span>
 
