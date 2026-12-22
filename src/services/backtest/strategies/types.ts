@@ -12,5 +12,5 @@ export interface BacktestStrategy {
   readonly name: string;
   /** Number of completed historical bars supplied for each signal evaluation. */
   readonly lookbackBars: number;
-  getSignal(completedHistory: readonly Candle[]): BacktestSignal;
+  getSignal(completedHistory: readonly Readonly<Candle>[]): BacktestSignal;
 }
