@@ -130,18 +130,16 @@ toolbar and removable individually or in bulk from the chart context menu.
 - Entirely client-driven — the clock runs in the browser off the bundled data.
 
 ### 🧩 Script workspace
-- **Pine-style editor** in the bottom panel with a locally saved draft.
-- Script execution is not enabled yet; the **Strategy Tester** tab is an interface placeholder until a backtest runtime is implemented.
+- **Pine-style editor** in the bottom panel with a locally saved draft. The editor does not execute Pine Script yet.
+- **Strategy Tester** runs an independent candle-price-action backtest against the active chart history, with configurable position sizing, commission, slippage, stop-loss, take-profit and optional short entries. Chart indicators are a separate chart-only feature and are never used by Backtest. Results include net profit, win rate, profit factor, max drawdown and a trade ledger.
 
 ### 📓 Trade journal
 - Log entries per trade with notes, tags, an emotion and a rating, filterable by
   symbol and scoped to the account. Entries persist in `localStorage`.
 
 ### 💵 Built-in paper trading
-- $100,000 starting balance, 100× leverage, no commission or swap.
-- **Market, limit and stop orders** with a real lifecycle: market fills at the
-  current price, limit and stop orders rest as `PENDING` and trigger when a tick
-  crosses them (limits get price improvement, stops take the slippage).
+- $100,000 starting balance, 100× demo leverage, maker/taker commission and simulated execution costs.
+- **Market, limit and stop orders** with a real lifecycle: market and stop fills include adverse spread/slippage, limit orders can receive price improvement, and resting orders reserve margin plus fee allowance until fill or cancel.
 - Orders are validated before they reach the book — size, price, stop placement
   and free margin — and rejections explain themselves.
 - Positions are **marked to market on every tick** with running P&L.
@@ -234,7 +232,7 @@ marketing copy:
 | Trade journal | **Working** — entries persist to `localStorage`, scoped per account |
 | Session replay | **Working** — plays the bundled 1m history for the charted symbol with play/pause/speed/seek |
 | Trade calculator | Present in the code but never mounted |
-| Account state (balance, positions, orders) | In-memory — **resets on reload** |
+| Account state (balance, positions, orders, fills, closed trades) | **Browser-local persistence** — scoped to the current browser profile; not server-synced |
 | Drawings, chart prefs, templates, sound mute | Persisted in `localStorage` |
 
 ## How it works
@@ -512,8 +510,7 @@ margin maths and rounding are covered in
   the replay picker on a day with no data.
 - **React runs in `StrictMode`**, so chart effects mount twice in development —
   every series, primitive and subscription needs a working cleanup path.
-- **The demo engine is in-memory.** Anything you want to survive a reload has to
-  be written to `localStorage` (or a backend you wire up yourself).
+- **The demo engine persists locally in the current browser profile.** This is not server-synced, multi-device storage or a production trading ledger.
 
 ## Refreshing the bundled market data
 
@@ -853,8 +850,11 @@ and Vitest.
 
 ## Known limitations
 
-- **Account state is ephemeral** — positions, orders and balance reset on reload.
-  Drawings, chart preferences and templates persist via `localStorage`.
+- **Paper-account persistence is browser-local** — balance, positions, orders,
+  fills and closed trades are restored from versioned `localStorage` state in
+  the same browser profile. This is not server-synced, multi-device storage or
+  a production trading ledger. The bundled demo engine still models one
+  account; it is not a multi-account wallet.
 - **Timeline is normalized** — bundled history is shifted so the latest bar is
   "now", and the tick replay loops when it reaches the end of the 1m series.
   OHLC values are real; the timestamps are remapped to feel live.
@@ -889,7 +889,6 @@ Good places to start:
 
 - **Indicators and drawing tools** — the two most self-contained additions; see
   [Building on OpenCharts](#building-on-opencharts).
-- **Persistence for the paper account**, so a session survives a reload.
 - **Data adapters** for other exchanges or brokers, written against the
   `OpenChartsAdapter` contract — [`examples/binance-adapter/`](examples/binance-adapter/)
   is the template, and the conformance suite tells you when it is right.

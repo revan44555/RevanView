@@ -183,7 +183,10 @@ describe("getQuote", () => {
 });
 
 describe("live streaming", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   async function started(interest: string[] = []) {
     const s = makeSource();
@@ -249,6 +252,36 @@ describe("live streaming", () => {
         timestamp: 1_700_000_100,
       },
     ]);
+  });
+
+  it("restores chart and quote streams after a WebSocket reconnect without duplicate events", async () => {
+    vi.useFakeTimers();
+    const { md, ws, events } = await started(["BTC"]);
+    await md.getCandles({ symbol: "BTC", timeframe: "5m", limit: 10 });
+    expect(subs(ws)).toContainEqual({ type: "candle", coin: "BTC", interval: "5m" });
+
+    ws.drop();
+    expect(md.getConnectionState!()).toBe("reconnecting");
+    vi.advanceTimersByTime(1_000);
+
+    const reconnected = FakeWebSocket.last();
+    expect(reconnected).not.toBe(ws);
+    reconnected.open();
+    expect(subs(reconnected)).toContainEqual({ type: "bbo", coin: "BTC" });
+    expect(subs(reconnected)).toContainEqual({ type: "candle", coin: "BTC", interval: "5m" });
+
+    reconnected.push({
+      channel: "bbo",
+      data: { coin: "BTC", time: 1_700_000_000_123, bbo: [{ px: "100" }, { px: "101" }] },
+    });
+    reconnected.push({
+      channel: "candle",
+      data: { t: 1_700_000_100_000, T: 1_700_000_399_999, s: "BTC", i: "5m", o: "1", c: "3", h: "4", l: "0.5", v: "7", n: 2 },
+    });
+
+    expect(events.filter((event) => event.type === "tick")).toHaveLength(1);
+    expect(events.filter((event) => event.type === "candle")).toHaveLength(1);
+    md.disconnect!();
   });
 
   it("emits bbo ticks with ms timestamps and ignores one-sided books", async () => {

@@ -11,6 +11,7 @@ import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
 import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
 import { BottomPanel } from "./trading/BottomPanel.tsx";
+import { StrategyTesterPanel } from "./trading/ScriptWorkspacePanels.tsx";
 import { ChartWorkspace } from "./trading/ChartWorkspace.tsx";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
@@ -115,6 +116,16 @@ export function TradingPage() {
     const saved = safeStorage.getItem("bottomPanelHeight");
     return saved ? parseInt(saved, 10) : 180;
   });
+  const handleBottomTabChange = useCallback((nextTab: typeof bottomTab) => {
+    setBottomTab(nextTab);
+    if (nextTab === "strategy") {
+      setBottomPanelHeight((height) => {
+        const expanded = Math.max(height, 420);
+        safeStorage.setItem("bottomPanelHeight", String(expanded));
+        return expanded;
+      });
+    }
+  }, []);
   const resizingRef = useRef(false);
   const resizeStartY = useRef(0);
   const resizeStartH = useRef(0);
@@ -271,9 +282,12 @@ export function TradingPage() {
           <div className="axin-ledger hidden md:flex md:flex-col">
             <BottomPanel
               tab={bottomTab}
-              onTabChange={setBottomTab}
+              onTabChange={handleBottomTabChange}
               positions={positions}
               orders={orders}
+              candles={candles ?? []}
+              symbol={selectedSymbol}
+              timeframe={timeframe}
               accountId={activeAccountId}
               onModifyPosition={setModifyingPosition}
               onModifyOrder={setModifyingOrder}
@@ -395,9 +409,12 @@ export function TradingPage() {
         portfolio={
           <BottomPanel
             tab={bottomTab}
-            onTabChange={setBottomTab}
+            onTabChange={handleBottomTabChange}
             positions={positions}
             orders={orders}
+            candles={candles ?? []}
+            symbol={selectedSymbol}
+            timeframe={timeframe}
             accountId={activeAccountId}
             onModifyPosition={setModifyingPosition}
             onModifyOrder={setModifyingOrder}
@@ -415,6 +432,7 @@ export function TradingPage() {
         }
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
         replay={REPLAY_ENABLED && activeAccountId != null ? <ReplayHUD accountId={activeAccountId} /> : null}
+        backtest={<StrategyTesterPanel candles={candles ?? []} symbol={selectedSymbol} timeframe={timeframe} />}
       />
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

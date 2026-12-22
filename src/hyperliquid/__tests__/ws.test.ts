@@ -99,6 +99,36 @@ describe("HlSocket", () => {
     err.mockRestore();
   });
 
+  it("retries when the WebSocket constructor throws before a connection exists", () => {
+    let attempts = 0;
+    const FlakySocket = class {
+      constructor(url: string) {
+        attempts += 1;
+        if (attempts === 1) throw new Error("socket constructor unavailable");
+        return new FakeWebSocket(url);
+      }
+    } as unknown as typeof WebSocket;
+    const s = make({ webSocketImpl: FlakySocket, backoffBaseMs: 1000 });
+    const states: ConnectionState[] = [];
+    s.onState((state) => states.push(state));
+    s.connect();
+
+    expect(attempts).toBe(1);
+    expect(s.getState()).toBe("reconnecting");
+    expect(FakeWebSocket.instances).toHaveLength(0);
+
+    vi.advanceTimersByTime(999);
+    expect(attempts).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(attempts).toBe(2);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    FakeWebSocket.last().open();
+    expect(s.getState()).toBe("connected");
+    expect(states).toContain("reconnecting");
+    expect(states.at(-1)).toBe("connected");
+    s.disconnect();
+  });
+
   it("reconnects with exponential backoff and resubscribes", () => {
     const s = make({ backoffBaseMs: 1000, backoffMaxMs: 4000 });
     s.connect();

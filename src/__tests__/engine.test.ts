@@ -110,12 +110,12 @@ describe("market orders", () => {
   it("fills at the market price and opens a position", () => {
     const order = openLong(2, 50_000);
     expect(order.status).toBe("FILLED");
-    expect(order.avgFillPrice).toBe(50_000);
+    expect(order.avgFillPrice).toBeCloseTo(50_012.5, 6);
 
     const [pos] = engine.getPositions();
     expect(pos?.side).toBe("LONG");
     expect(pos?.quantity).toBe(2);
-    expect(pos?.entryPrice).toBe(50_000);
+    expect(pos?.entryPrice).toBeCloseTo(50_012.5, 6);
   });
 
   it("ignores a user-supplied price — a market order cannot pick its own fill", () => {
@@ -128,14 +128,14 @@ describe("market orders", () => {
       quantity: 1,
       price: 1, // would have opened at $1 before the fix
     });
-    expect(order.avgFillPrice).toBe(50_000);
+    expect(order.avgFillPrice).toBeCloseTo(50_012.5, 6);
   });
 
   it("reserves margin and reduces free margin", () => {
     openLong(1, 50_000); // $50k notional → $500 margin at 100x
     const account = engine.getAccount();
-    expect(account.margin).toBeCloseTo(500, 2);
-    expect(account.freeMargin).toBeCloseTo(99_500, 2);
+    expect(account.margin).toBeCloseTo(500.13, 2);
+    expect(account.freeMargin).toBeCloseTo(99_462.36, 2);
   });
 });
 
@@ -174,6 +174,7 @@ describe("resting orders", () => {
     });
     expect(order.status).toBe("FILLED");
     expect(engine.getPositions()[0]?.entryPrice).toBe(50_000);
+    expect(engine.getFills()[0]?.commission).toBe(25);
   });
 
   it("rejects a buy stop placed below the market", () => {
@@ -201,7 +202,7 @@ describe("resting orders", () => {
       stopPrice: 51_000,
     });
     engine.mark(SYMBOL, 51_500); // gapped through the stop
-    expect(engine.getPositions()[0]?.entryPrice).toBe(51_500);
+    expect(engine.getPositions()[0]?.entryPrice).toBeCloseTo(51_512.875, 6);
   });
 
   it("does not fill a pending order for a different symbol", () => {
@@ -281,7 +282,7 @@ describe("stop-loss / take-profit", () => {
 
     expect(engine.getPositions()).toHaveLength(0);
     // A limit gets its price, not the gapped tick: +1000, not +2000.
-    expect(engine.getAccount().balance).toBeCloseTo(101_000, 2);
+    expect(engine.getAccount().balance).toBeCloseTo(100_952.29, 2);
   });
 
   it("closes at the tick price when a stop-loss gaps through", () => {
@@ -298,7 +299,7 @@ describe("stop-loss / take-profit", () => {
 
     expect(engine.getPositions()).toHaveLength(0);
     // Stops become market orders — the loss is the real one, −1500.
-    expect(engine.getAccount().balance).toBeCloseTo(98_500, 2);
+    expect(engine.getAccount().balance).toBeCloseTo(98_438.24, 2);
   });
 
   it("rejects moving a stop-loss to the wrong side of the market", () => {
@@ -323,9 +324,9 @@ describe("closing positions", () => {
     engine.closePosition(pos.id);
 
     const account = engine.getAccount();
-    expect(account.balance).toBeCloseTo(101_000, 2);
+    expect(account.balance).toBeCloseTo(100_936.99, 2);
     expect(account.margin).toBe(0);
-    expect(account.freeMargin).toBeCloseTo(101_000, 2);
+    expect(account.freeMargin).toBeCloseTo(100_936.99, 2);
   });
 
   it("releases margin proportionally on a partial close", () => {
@@ -336,7 +337,7 @@ describe("closing positions", () => {
     const [remaining] = engine.getPositions();
     expect(remaining?.quantity).toBe(3);
     // 3 of 4 units left → three quarters of the margin, not all of it.
-    expect(engine.getAccount().margin).toBeCloseTo(1500, 2);
+    expect(engine.getAccount().margin).toBeCloseTo(1500.38, 2);
   });
 
   it("clamps an oversized close to the position size", () => {
@@ -391,7 +392,7 @@ describe("closing positions", () => {
     });
     engine.mark(SYMBOL, 49_000);
     engine.closePosition(engine.getPositions()[0]!.id);
-    expect(engine.getAccount().balance).toBeCloseTo(101_000, 2);
+    expect(engine.getAccount().balance).toBeCloseTo(100_938.01, 2);
   });
 });
 
@@ -417,14 +418,14 @@ describe("account arithmetic", () => {
     openLong(1, 50_000);
     engine.mark(SYMBOL, 50_500);
     const account = engine.getAccount();
-    expect(account.balance).toBe(100_000);
-    expect(account.equity).toBeCloseTo(100_500, 2);
+    expect(account.balance).toBe(99_974.99);
+    expect(account.equity).toBeCloseTo(100_462.49, 2);
   });
 
   it("ignores a non-finite mark price", () => {
     openLong(1, 50_000);
     engine.mark(SYMBOL, Number.NaN);
-    expect(engine.getAccount().equity).toBeCloseTo(100_000, 2);
+    expect(engine.getAccount().equity).toBeCloseTo(99_962.49, 2);
   });
 
   it("summarises closed trades", () => {
@@ -435,7 +436,10 @@ describe("account arithmetic", () => {
     const summary = engine.getClosedPositionsSummary();
     expect(summary.trades).toBe(1);
     expect(summary.wins).toBe(1);
-    expect(summary.realizedPnl).toBeCloseTo(1000, 2);
+    expect(summary.realizedPnl).toBeCloseTo(936.99, 2);
+    const closed = engine.getClosedPositions()[0]!;
+    expect(closed.realizedPnl).toBeCloseTo(987.5, 2);
+    expect(closed.commission).toBeCloseTo(50.51, 2);
   });
 });
 
