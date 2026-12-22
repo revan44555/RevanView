@@ -63,8 +63,8 @@ export function runWalkForward(
   if (!Number.isInteger(testBars) || testBars < 1) {
     throw new Error("testBars must be a positive integer.");
   }
-  if (!Number.isInteger(stepBars) || stepBars < 1) {
-    throw new Error("stepBars must be a positive integer.");
+  if (!Number.isInteger(stepBars) || stepBars < testBars) {
+    throw new Error("stepBars must be an integer greater than or equal to testBars to prevent overlapping out-of-sample periods.");
   }
   if (candles.length <= trainBars) {
     throw new Error("Not enough candles for the requested training and out-of-sample windows.");
