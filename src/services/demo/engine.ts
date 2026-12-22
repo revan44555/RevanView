@@ -608,11 +608,6 @@ function requireMargin(order: Order, price: number, maker = order.type === "LIMI
 }
 
 export function placeOrder(input: PlaceOrderArgs): Order {
-  // The demo adapter historically addresses this singleton as "demo";
-  // also accept its persisted generated ID for direct engine consumers.
-  if (input.accountId !== "demo" && input.accountId !== account.id) {
-    throw new EngineError("ACCOUNT_NOT_FOUND", "Account not found");
-  }
   const symbol = requireSymbol(input.symbol);
   const qty = requireQuantity(input.quantity);
 
