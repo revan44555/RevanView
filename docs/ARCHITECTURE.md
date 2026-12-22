@@ -10,6 +10,7 @@ statically, so the default demo bundle does not carry it.
 | Area | Files | Responsibility |
 |---|---|---|
 | Contract | `src/adapter/{types,registry,provider}.ts(x)` | The adapter interface, the module-level registry, and `<OpenChartsProvider>` (query cache, stream bridge, boot) |
+| Backtesting | `src/services/backtest/*` | Deterministic candle-price-action engine, worker entry point, strategy contracts, walk-forward validation and Monte Carlo analysis |
 | Terminal | `src/terminal/*`, `src/pages/trading/*` | Shared state (`TerminalProvider`), the default layout, and the panels |
 | App root | `src/Root.tsx`, `src/adapterChoice.ts` | Picks demo, Binance or Hyperliquid from env; loads the last two lazily |
 | Config and session | `hyperliquid/{config,session,types}.ts` | Network, builder code and fee clamp; the zustand session (address, agent key, status); shared types |
@@ -120,14 +121,14 @@ flowchart LR
 
 The chart and bottom-panel code is split by responsibility:
 
-- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Keep it thin; avoid adding unrelated calculations or large UI subtrees.
+- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Data normalization, historical loading, realtime updates, range sync, indicator behavior, SL/TP dragging and overlays already have focused sibling modules. The panel remains a large integration point; extract only cohesive responsibilities with clear inputs/outputs and regression tests rather than splitting by arbitrary line count.
 - `ChartWorkspace.tsx`: 1/2/4-panel layout and per-tile symbol/timeframe market-data subscriptions.
 - `ChartPanelOverlays.tsx`: presentational OHLCV legend, bid/ask row, drawing toolbar/settings and object-tree overlay.
 - `chart-data.ts`: candle timestamp normalization, sorting, de-duplication and candle/volume series preparation.
 - `chart-history.ts`: scroll-triggered historical candle fetching and gap handling.
 - `chart-sync.ts`: visible calendar-time range synchronization for charts in the same workspace.
 - `MarketInfoPanels.tsx`: calendar and news tab presentation.
-- `ScriptWorkspacePanels.tsx`: local script draft editor and Strategy Tester placeholder.
+- `ScriptWorkspacePanels.tsx`: local script draft editor (editing only; no script runtime) and Strategy Tester UI. The tester runs candle-price-action backtests through `src/services/backtest/backtest.worker.ts`; the engine, walk-forward and Monte Carlo logic live under `src/services/backtest/`. The panel still combines historical-range loading, worker lifecycle, controls and result presentation, so it is a candidate for a staged UI/hooks extraction.
 - `mock-market-data.ts`: sample economic-calendar and news fixtures; these are not live feeds.
 - `useIndicators.ts`, `useChallengeLevels.ts`, `useNewsOverlay.ts`, `useSlTpDrag.ts`: isolated chart behavior hooks.
 
@@ -138,7 +139,7 @@ The chart and bottom-panel code is split by responsibility:
 - Put presentational groups in their own component file when they have independent props and responsibilities.
 - Keep API and exchange access behind the adapter and `src/services/api.ts`.
 - Do not reintroduce order-flow/DOM, Footprint, CVD or Delta Tooltip features unless explicitly requested.
-- Keep script execution and backtesting claims aligned with their actual runtime status; editor and tester placeholders are not execution engines.
+- The script editor is a local draft surface and does not execute Pine-style scripts. The Strategy Tester is functional: it runs its own candle-price-action simulation and does not execute chart indicators or user-authored scripts. Keep those two capabilities distinct in code and product claims.
 
 ### AI-assisted development
 
