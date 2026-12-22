@@ -52,7 +52,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
   const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
-  const configKey = [positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
+  const configKey = [candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
 
   const run = () => {
