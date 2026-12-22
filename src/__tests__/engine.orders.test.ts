@@ -16,7 +16,8 @@ describe("demo engine order safety", () => {
   });
 
   it("does not let orders triggering on one tick overdraw the margin together", () => {
-    for (let i = 0; i < 5; i++) limit(price - 100, 1500);
+    limit(price - 100, 150);
+    expect(() => limit(price - 100, 150)).toThrow(/margin/i);
     engine.mark("BTCUSD", price - 200);
     expect(engine.getAccount().freeMargin).toBeGreaterThanOrEqual(0);
   });
