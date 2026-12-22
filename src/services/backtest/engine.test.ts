@@ -499,3 +499,22 @@ describe("Backtest entry order execution", () => {
       .toThrow(/maxVolumeParticipationPct/);
   });
 });
+
+describe("volume availability defaults", () => {
+  it("does not block an entry on a zero-volume bar unless volume participation is explicitly enforced", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 12]);
+    bars[2] = { ...bars[2]!, open: 9, close: 8, high: 9.2, low: 7.8 };
+    bars[3] = { ...bars[3]!, open: 7.5, close: 9.5, high: 9.7, low: 7.3 };
+    bars[4] = { ...bars[4]!, volume: 0 };
+
+    const withoutVolumeCap = runBacktest(bars, config, candleEngulfingStrategy);
+    const withVolumeCap = runBacktest(
+      bars,
+      { ...config, maxVolumeParticipationPct: 10 },
+      candleEngulfingStrategy,
+    );
+
+    expect(withoutVolumeCap.totalTrades).toBe(1);
+    expect(withVolumeCap.totalTrades).toBe(0);
+  });
+});
