@@ -658,17 +658,16 @@ export function placeOrder(input: PlaceOrderArgs): Order {
     return { ...order };
   }
 
-  // Reserve initial margin immediately for every resting LIMIT / STOP order.
-  requireMargin(order, reference);
-  // LIMIT / STOP rest until a tick crosses their trigger price.
+  // A marketable limit takes liquidity immediately and pays taker fees.
+  // Only genuinely resting orders reserve margin at their limit/stop reference.
   const limit = limitPrice;
   if (limit != null && (side === "BUY" ? market <= limit : market >= limit)) {
-    // Marketable on arrival — fill straight away at the better of the two.
     const fillPrice = side === "BUY" ? Math.min(market, limit) : Math.max(market, limit);
     requireMargin(order, fillPrice, false);
     fillOrder(order, fillPrice);
     settle();
   } else {
+    requireMargin(order, reference);
     settle();
     persistDemoState();
   }
@@ -775,9 +774,18 @@ function fillTriggered(symbolName: string, price: number): boolean {
   const triggered = triggeredOrders(symbolName, price);
   let filledAny = false;
   for (const order of triggered) {
-    const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
-    const required = marginFor(symbolName, order.quantity, price) +
-      feeFor(symbolName, order.quantity, price, feeRate);
+    // A limit fills at its price or better; a stop becomes a market order and
+    // fills at whatever the tick is, including simulated spread/slippage.
+    const fillPrice =
+      order.type === "LIMIT" && order.price != null
+        ? order.side === "BUY"
+          ? Math.min(price, order.price)
+          : Math.max(price, order.price)
+        : marketFillPrice(order.side, price);
+    const maker = order.type === "LIMIT";
+    const feeRate = maker ? MAKER_FEE_RATE : TAKER_FEE_RATE;
+    const required = marginFor(symbolName, order.quantity, fillPrice) +
+      feeFor(symbolName, order.quantity, fillPrice, feeRate);
     if (required > account.freeMargin + reservedMarginForOrder(order)) {
       // Not enough margin at trigger time — reject rather than fill into a
       // negative-equity position, matching broker behaviour.
@@ -788,15 +796,7 @@ function fillTriggered(symbolName: string, price: number): boolean {
       filledAny = true;
       continue;
     }
-    // A limit fills at its price or better; a stop becomes a market order and
-    // fills at whatever the tick is, which may be worse (slippage).
-    const fillPrice =
-      order.type === "LIMIT" && order.price != null
-        ? order.side === "BUY"
-          ? Math.min(price, order.price)
-          : Math.max(price, order.price)
-        : marketFillPrice(order.side, price);
-    fillOrder(order, fillPrice, order.type === "LIMIT");
+    fillOrder(order, fillPrice, maker);
     settle(); // so the next order in this tick sees the margin just used
     filledAny = true;
   }
