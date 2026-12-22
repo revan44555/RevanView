@@ -41,7 +41,7 @@ describe("buildReplayMarker", () => {
       position: "belowBar",
       color: "#f6465d",
       shape: "circle",
-      text: "$-9",
+      text: "$9",
     });
   });
 
