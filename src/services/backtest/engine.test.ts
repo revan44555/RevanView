@@ -176,8 +176,8 @@ describe("runBacktest candle price-action strategy", () => {
 
 describe("Backtest architecture boundary", () => {
   it("does not import chart-indicator modules into the engine or strategy implementation", () => {
-    const engineSource = readFileSync(new URL("./engine.ts", import.meta.url), "utf8");
-    const strategySource = readFileSync(new URL("./strategies/candleEngulfing.ts", import.meta.url), "utf8");
+    const engineSource = readFileSync("src/services/backtest/engine.ts", "utf8");
+    const strategySource = readFileSync("src/services/backtest/strategies/candleEngulfing.ts", "utf8");
     const importPattern = /\bfrom\s+["'][^"']*(?:indicator|useIndicators)[^"']*["']/i;
     expect(engineSource).not.toMatch(importPattern);
     expect(strategySource).not.toMatch(importPattern);
