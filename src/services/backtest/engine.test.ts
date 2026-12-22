@@ -132,6 +132,59 @@ describe("runBacktest candle price-action strategy", () => {
     expect(result.trades[0]!.entryTime).toBe(2);
   });
 
+  it("passes strategies frozen copies without exposing mutable source candles", () => {
+    const bars = candles([10, 11, 12]);
+    const original = bars.map((bar) => ({ ...bar }));
+    const strategy: BacktestStrategy = {
+      id: "immutable-history",
+      name: "Immutable history",
+      lookbackBars: 1,
+      getSignal: (history) => {
+        expect(Object.isFrozen(history)).toBe(true);
+        expect(Object.isFrozen(history[0])).toBe(true);
+        expect(() => { (history[0] as Candle).close = 999; }).toThrow();
+        expect(() => { (history as Candle[]).push(history[0]!); }).toThrow();
+        return null;
+      },
+    };
+
+    runBacktest(bars, config, strategy);
+    expect(bars).toEqual(original);
+  });
+
+  it("handles short take-profit exits and millisecond trade durations", () => {
+    const strategy: BacktestStrategy = {
+      id: "short-on-red",
+      name: "Short on red candle",
+      lookbackBars: 1,
+      getSignal: (history) => history[0]!.close < history[0]!.open ? "SHORT" : null,
+    };
+    const bars = candles([99, 100]);
+    bars[0] = { ...bars[0]!, time: 1_700_000_000_000, open: 100, high: 101, low: 98, close: 99 };
+    bars[1] = {
+      ...bars[1]!,
+      time: 1_700_000_060_000,
+      open: 100,
+      high: 101,
+      low: 89,
+      close: 92,
+    };
+
+    const result = runBacktest(bars, {
+      ...config,
+      feeRate: 0,
+      takeProfitPct: 0.1,
+      allowShort: true,
+    }, strategy);
+
+    expect(result.trades).toHaveLength(1);
+    expect(result.trades[0]!.side).toBe("SHORT");
+    expect(result.trades[0]!.exitReason).toBe("TAKE_PROFIT");
+    expect(result.trades[0]!.entryPrice).toBe(100);
+    expect(result.trades[0]!.exitPrice).toBe(90);
+    expect(result.averageTradeDuration).toBe(60);
+  });
+
   it("rejects slippage that could reduce a sell fill to zero", () => {
     expect(() => runBacktest(engulfingBars(), { ...config, slippageBps: 10_000 }, candleEngulfingStrategy))
       .toThrow(/slippageBps/);
