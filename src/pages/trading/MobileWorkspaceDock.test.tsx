@@ -55,7 +55,7 @@ describe("MobileWorkspaceDock", () => {
   it("switches between sheets without leaving multiple dialogs open", () => {
     renderDock();
     fireEvent.click(screen.getByRole("button", { name: "Piyasalar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pozisyonlar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pozisyon" }));
     expect(screen.queryByRole("dialog", { name: "Piyasalar" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Pozisyonlar ve emirler" })).toHaveTextContent("Portfolio content");
   });
@@ -89,7 +89,7 @@ describe("MobileWorkspaceDock", () => {
     renderDock();
     const navigation = screen.getByRole("navigation", { name: "Mobil çalışma alanı" });
     const labels = Array.from(navigation.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"));
-    expect(labels).toEqual(["Grafik", "Piyasalar", "İşlem", "Pozisyonlar", "Daha"]);
+    expect(labels).toEqual(["Grafik", "Piyasalar", "İşlem", "Pozisyon", "Daha"]);
     expect(screen.getByRole("button", { name: "Grafik" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Piyasalar" })).toHaveAttribute("aria-haspopup", "dialog");
   });
