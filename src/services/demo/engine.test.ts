@@ -14,6 +14,18 @@ describe("paper-trading risk controls", () => {
     mark("BTCUSD", 100);
   });
 
+  it("rejects orders submitted for a different account", () => {
+    expect(() => placeOrder({
+      accountId: "another-account",
+      symbol: "BTCUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 1,
+    })).toThrow(/account not found/i);
+    expect(getPositions()).toHaveLength(0);
+    expect(getAccount().balance).toBe(100_000);
+  });
+
   it("reserves free margin for pending orders and releases it on cancel", () => {
     const order = placeOrder({
       accountId: getAccount().id,
