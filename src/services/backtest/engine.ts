@@ -184,7 +184,7 @@ function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
 }
 
 /**
- * Deterministic SMA-crossover backtest.
+ * Deterministic strategy backtest (SMA/EMA crossover or RSI mean reversion).
  * Signals are calculated on candle close and orders fill at the NEXT candle open,
  * preventing look-ahead bias. Stops/targets use OHLC ranges and assume the
  * adverse stop executes first when both levels are touched in one candle.
