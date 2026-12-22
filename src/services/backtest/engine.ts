@@ -75,7 +75,9 @@ function validate(candles: Candle[], config: BacktestConfig): void {
   for (const candle of candles) {
     if (![candle.time, candle.open, candle.high, candle.low, candle.close].every(Number.isFinite) ||
         candle.open <= 0 || candle.high <= 0 || candle.low <= 0 || candle.close <= 0 ||
-        candle.high < candle.low || candle.time <= previousTime) {
+        candle.high < Math.max(candle.open, candle.close) ||
+        candle.low > Math.min(candle.open, candle.close) ||
+        !Number.isFinite(candle.volume) || candle.volume < 0 || candle.time <= previousTime) {
       throw new Error("Candles must have valid OHLC prices and strictly increasing timestamps.");
     }
     previousTime = candle.time;
@@ -189,6 +191,8 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
   }
 
   if (position) closePosition(candles[candles.length - 1]!, candles[candles.length - 1]!.close, "END_OF_DATA");
+  peak = Math.max(peak, equity);
+  if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - equity) / peak);
   if (equityCurve.length > 0) equityCurve[equityCurve.length - 1]!.equity = equity;
   const finalEquity = equity;
   const wins = trades.filter((trade) => trade.netPnl > 0);
