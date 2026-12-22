@@ -51,6 +51,31 @@ type Position = {
   entryFee: number;
 };
 
+/** Stable fingerprint of every candle field used by the simulation. */
+export function fingerprintCandles(candles: Candle[]): string {
+  let hashA = 0x811c9dc5;
+  let hashB = 0x9e3779b9;
+  const feed = (value: number) => {
+    const text = Number.isFinite(value) ? value.toString() : "invalid";
+    for (let i = 0; i < text.length; i += 1) {
+      const code = text.charCodeAt(i);
+      hashA = Math.imul(hashA ^ code, 0x01000193);
+      hashB = Math.imul(hashB ^ code, 0x85ebca6b);
+    }
+    hashA = Math.imul(hashA ^ 0xff, 0x01000193);
+    hashB = Math.imul(hashB ^ 0xff, 0xc2b2ae35);
+  };
+  for (const candle of candles) {
+    feed(candle.time);
+    feed(candle.open);
+    feed(candle.high);
+    feed(candle.low);
+    feed(candle.close);
+    feed(candle.volume);
+  }
+  return `${candles.length}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`;
+}
+
 function validate(candles: Candle[], config: BacktestConfig): void {
   if (!Array.isArray(candles) || candles.length < config.slowPeriod + 2) {
     throw new Error("Not enough candles for the selected slow moving-average period.");
