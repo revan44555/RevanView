@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { runSmaBacktest, type BacktestResult } from "../../services/backtest/index.ts";
+import { fingerprintCandles, runSmaBacktest, type BacktestResult } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -34,32 +34,6 @@ type StrategyTesterPanelProps = {
 const currency = (value: number) =>
   new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 
-function candleFingerprint(candles: Candle[]): string {
-  // Two independent 32-bit rolling hashes cover every OHLCV field without
-  // building a large serialized string for long chart histories.
-  let hashA = 0x811c9dc5;
-  let hashB = 0x9e3779b9;
-  const feed = (value: number) => {
-    const text = Number.isFinite(value) ? value.toString() : "invalid";
-    for (let i = 0; i < text.length; i += 1) {
-      const code = text.charCodeAt(i);
-      hashA = Math.imul(hashA ^ code, 0x01000193);
-      hashB = Math.imul(hashB ^ code, 0x85ebca6b);
-    }
-    hashA = Math.imul(hashA ^ 0xff, 0x01000193);
-    hashB = Math.imul(hashB ^ 0xff, 0xc2b2ae35);
-  };
-  for (const candle of candles) {
-    feed(candle.time);
-    feed(candle.open);
-    feed(candle.high);
-    feed(candle.low);
-    feed(candle.close);
-    feed(candle.volume);
-  }
-  return `${candles.length}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`;
-}
-
 function formatCandleTime(value: number): string {
   // Lightweight Charts timestamps are seconds; some providers supply ms.
   const milliseconds = Math.abs(value) >= 1_000_000_000_000 ? value : value * 1000;
@@ -79,7 +53,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
-  const dataKey = `${symbol}:${timeframe}:${candleFingerprint(candles)}`;
+  const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
   const configKey = [fastPeriod, slowPeriod, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
 
