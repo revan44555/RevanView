@@ -13,6 +13,8 @@ export type BacktestConfig = {
   stopLossPct?: number;
   takeProfitPct?: number;
   allowShort?: boolean;
+  /** First candle index eligible for execution; earlier candles are warm-up only. */
+  startIndex?: number;
 };
 
 export type BacktestTrade = {
@@ -149,7 +151,12 @@ export function runBacktest(
   strategy: BacktestStrategy = candleEngulfingStrategy,
 ): BacktestResult {
   validate(candles, config, strategy);
-  const firstExecutionIndex = strategy.lookbackBars;
+  const firstExecutionIndex = config.startIndex ?? strategy.lookbackBars;
+  if (!Number.isInteger(firstExecutionIndex) ||
+      firstExecutionIndex < strategy.lookbackBars ||
+      firstExecutionIndex >= candles.length) {
+    throw new Error("startIndex must be an integer between lookbackBars and the final candle index.");
+  }
   const trades: BacktestTrade[] = [];
   const equityCurve: BacktestResult["equityCurve"] = [];
   let equity = config.initialCapital;
