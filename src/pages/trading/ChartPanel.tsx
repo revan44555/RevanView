@@ -31,6 +31,7 @@ import {
 } from "../../lib/chart-plugins/drawing-tools/line-alerts.ts";
 import { DrawingToolsManager } from "../../lib/chart-plugins/drawing-tools/manager.ts";
 import type { IndicatorType } from "../../lib/indicators.ts";
+import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
@@ -150,6 +151,8 @@ export interface ChartPanelProps {
   isReplaying?: boolean;
   /** Shared time-scale group for multi-chart layouts. */
   syncGroupId?: string;
+  /** Set while bar replay waits for a starting bar. */
+  onPickBar?: (time: number) => void;
 }
 
 // ── Chart interaction handlers ───────────────────────────────────────────────
@@ -206,6 +209,7 @@ export function ChartPanel({
   onClearIndicators,
   isReplaying = false,
   syncGroupId,
+  onPickBar,
 }: ChartPanelProps) {
   const queryClient = useQueryClient();
   const lastGapRefetchAtRef = useRef<number>(0);
@@ -511,6 +515,19 @@ export function ChartPanel({
     [onAddDrawing, pipDigits, timeframe, selectedSymbol],
   );
 
+  useChartCommand("settings", () => setShowChartSettings(true));
+  useChartCommand("object-tree", () => setShowObjectTree(true));
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !onPickBar) return;
+    const click = (param: { time?: Time }) => {
+      if (typeof param.time === "number") onPickBar(param.time);
+    };
+    chart.subscribeClick(click);
+    return () => chart.unsubscribeClick(click);
+  }, [onPickBar, chartEpoch]);
+
   useIndicators(chartRef, candleSeriesRef, chartData, activeIndicators, isDark);
 
   // ── Replay trade event markers ─────────────────────────────
@@ -660,6 +677,9 @@ export function ChartPanel({
     const volumeSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
       priceScaleId: "volume",
+      // Without these the hidden volume scale leaves a stray "0" tag on the axis.
+      lastValueVisible: false,
+      priceLineVisible: false,
     });
     chart.priceScale("volume").applyOptions({
       scaleMargins: { top: 0.85, bottom: 0 },

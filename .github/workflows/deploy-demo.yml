@@ -40,6 +40,8 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Live Binance prices with paper trading (no real orders).
+          VITE_ADAPTER: binance
 
       - uses: actions/configure-pages@v5
         with:

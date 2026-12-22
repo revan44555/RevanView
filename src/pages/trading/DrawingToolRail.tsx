@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDragOffset } from "../../hooks/useDragOffset.ts";
+import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
 import type { DrawingTool } from "./constants.ts";
 
@@ -177,6 +178,11 @@ export function DrawingToolRail({
     return () => document.removeEventListener("mousedown", handler);
   }, [openGroup]);
 
+  useChartCommand("draw-toggle", () => {
+    setOpenGroup(null);
+    setHidden((v) => !v);
+  });
+
   const select = (t: DrawingTool) => {
     onDrawingTool(drawingTool === t ? "none" : t);
     setOpenGroup(null);
@@ -195,7 +201,7 @@ export function DrawingToolRail({
         title="Show drawing tools"
         onClick={() => setHidden(false)}
         style={drag.style}
-        className="absolute left-1 top-1 z-20 rounded-md border border-border bg-card/90 p-1.5 text-muted-foreground backdrop-blur-sm hover:text-primary"
+        className="absolute left-1 top-1 z-20 hidden md:block rounded-md border border-border bg-card/90 p-1.5 text-muted-foreground backdrop-blur-sm hover:text-primary"
       >
         <PenTool className="h-4 w-4" />
       </button>

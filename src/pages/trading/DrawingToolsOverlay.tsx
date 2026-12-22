@@ -161,7 +161,7 @@ export function DrawingFloatingToolbar({
 }: DrawingToolbarProps) {
   const patch = (p: Partial<DrawingLine>) => onUpdate({ ...drawing, ...p });
   return (
-    <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-2 py-1 rounded-lg bg-card border border-border shadow-xl">
+    <div className="absolute bottom-10 left-2 right-2 md:bottom-auto md:top-2 md:left-1/2 md:right-auto md:-translate-x-1/2 z-30 axin-drawbar flex flex-wrap md:flex-nowrap items-center justify-center gap-1 px-2 py-1 rounded-lg bg-card border border-border shadow-xl [&>*]:shrink-0">
       <ColorSwatches current={drawing.color} onPick={(color) => patch({ color })} />
       <Divider />
       <WidthButtons current={drawing.width ?? 2} onPick={(width) => patch({ width })} />

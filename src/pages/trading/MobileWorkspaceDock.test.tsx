@@ -28,6 +28,12 @@ function renderDock(props: Partial<Parameters<typeof MobileWorkspaceDock>[0]> = 
       onToggleIndicator={vi.fn()}
       watchlist={watchlist}
       trade={trade}
+      chartBar={(open) => (
+        <>
+          <button type="button" onClick={open.trade}>İşlem</button>
+          <button type="button" onClick={open.analysis}>Analiz merkezi</button>
+        </>
+      )}
       portfolio={<div>Portfolio content</div>}
       {...props}
     />,
@@ -37,13 +43,13 @@ function renderDock(props: Partial<Parameters<typeof MobileWorkspaceDock>[0]> = 
 describe("MobileWorkspaceDock", () => {
   it("opens the watchlist sheet and closes it after a symbol is selected", () => {
     renderDock();
-    fireEvent.click(screen.getByRole("button", { name: "Piyasalar" }));
-    expect(screen.getByRole("dialog", { name: "Piyasalar" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
+    expect(screen.getByRole("dialog", { name: "Watchlist" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Select BTC" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("opens the order ticket from the primary İşlem action and closes it on success", () => {
+  it("opens the order ticket from the chart toolbar and closes it on success", () => {
     renderDock();
     fireEvent.click(screen.getByRole("button", { name: "İşlem" }));
     expect(screen.getByRole("dialog", { name: "Emir" })).toBeInTheDocument();
@@ -51,31 +57,35 @@ describe("MobileWorkspaceDock", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("reaches indicators through Daha and toggles them", () => {
+  it("reaches indicators through the analysis centre and runs its tools", () => {
     const onToggleIndicator = vi.fn();
-    renderDock({ activeIndicators: ["RSI"], onToggleIndicator });
+    const run = vi.fn();
+    renderDock({ activeIndicators: ["RSI"], onToggleIndicator, tools: [{ label: "Çubuk Tekrarı", icon: () => null, run } as never] });
 
-    fireEvent.click(screen.getByRole("button", { name: "Daha" }));
-    expect(screen.getByRole("dialog", { name: "Daha fazla" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Analiz merkezi" }));
     fireEvent.click(screen.getByRole("button", { name: "Göstergeler" }));
-    expect(screen.getByRole("dialog", { name: "Göstergeler" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Relative Strength Index/ })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: /Simple Moving Average/ }));
     expect(onToggleIndicator).toHaveBeenCalledWith("SMA");
+
+    fireEvent.click(screen.getByRole("button", { name: "Geri" }));
+    fireEvent.click(screen.getByRole("button", { name: "Çubuk Tekrarı" }));
+    expect(run).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("switches between sheets without leaving multiple dialogs open", () => {
     renderDock();
-    fireEvent.click(screen.getByRole("button", { name: "Piyasalar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Pozisyon" }));
-    expect(screen.queryByRole("dialog", { name: "Piyasalar" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Watchlist" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Pozisyonlar ve emirler" })).toHaveTextContent("Portfolio content");
   });
 
   it("returns to the main chart from Grafik and exposes news through Daha when supplied", () => {
     renderDock({ news: <div>Market headlines</div> });
-    fireEvent.click(screen.getByRole("button", { name: "Piyasalar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Grafik" }));
+    fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chart" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Daha" }));
@@ -105,20 +115,11 @@ describe("MobileWorkspaceDock", () => {
     expect(screen.getByRole("dialog", { name: "Strategy Tester" })).toHaveTextContent("Runs: 1");
   });
 
-  it("orders the bottom navigation Grafik, Piyasalar, İşlem, Pozisyonlar, Daha", () => {
+  it("orders the bottom navigation Watchlist, Chart, Pozisyon, Daha", () => {
     renderDock();
     const navigation = screen.getByRole("navigation", { name: "Mobil çalışma alanı" });
     const labels = Array.from(navigation.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"));
-    expect(labels).toEqual(["Grafik", "Piyasalar", "İşlem", "Pozisyon", "Daha"]);
-    expect(screen.getByRole("button", { name: "Grafik" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Piyasalar" })).toHaveAttribute("aria-haspopup", "dialog");
-  });
-});
-
-describe("MobileWorkspaceDock replay", () => {
-  it("shows replay controls inside Daha when supplied", () => {
-    renderDock({ replay: <div>Replay controls</div> });
-    fireEvent.click(screen.getByRole("button", { name: "Daha" }));
-    expect(screen.getByRole("dialog", { name: "Daha fazla" })).toHaveTextContent("Replay controls");
+    expect(labels).toEqual(["Watchlist", "Chart", "Pozisyon", "Daha"]);
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute("aria-current", "page");
   });
 });

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LayoutGrid } from "lucide-react";
+import { Eraser, LayoutGrid, Layers, Rewind, Settings2 } from "lucide-react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { AccountSummary } from "../components/axin/AccountSummary.tsx";
 import { ThemeToggle } from "../components/axin/ThemeToggle.tsx";
 import { useSavedTheme } from "../components/axin/use-saved-theme.ts";
 import { CommandPalette } from "../components/axin/CommandPalette.tsx";
-import { IdentityHeader } from "../components/axin/IdentityHeader.tsx";
+import { ChartActionBar } from "../components/axin/ChartActionBar.tsx";
+import { sendChartCommand } from "../lib/chart-events.ts";
+import { useBarReplay } from "./trading/use-bar-replay.ts";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
 import type { IndicatorType } from "../lib/indicators.ts";
@@ -21,7 +23,6 @@ import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
-import { ReplayHUD } from "./trading/ReplayHUD.tsx";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
 import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
@@ -97,6 +98,8 @@ export function TradingPage() {
   } = useTerminal();
 
   useSavedTheme();
+  const barReplay = useBarReplay(candles ?? [], `${selectedSymbol}:${timeframe}`);
+  const replaying = barReplay.candles != null;
   const [chartLayout, setChartLayout] = useState<ChartLayout>(loadLayout);
 
   // ── Layout state ──
@@ -194,7 +197,6 @@ export function TradingPage() {
         <div className="flex flex-col flex-1 min-w-0">
           {/* Chart Area */}
           <div className="axin-chartcard flex flex-col flex-1 min-h-[200px] relative">
-            <IdentityHeader onOpenPalette={() => setPaletteOpen(true)} />
             <div className="axin-toolbar hidden shrink-0 md:block">      <ChartToolbar
         selectedSymbol={selectedSymbol}
         symbols={symbols}
@@ -251,9 +253,9 @@ export function TradingPage() {
               symbols={symbols}
               selectedSymbol={selectedSymbol}
               timeframe={replayCandles ? "1m" : timeframe}
-              candles={replayCandles ?? candles ?? []}
-              tick={replayCandles ? undefined : tick}
-              liveCandle={replayCandles ? undefined : liveCandle}
+              candles={barReplay.candles ?? replayCandles ?? candles ?? []}
+              tick={replayCandles || replaying ? undefined : tick}
+              liveCandle={replayCandles || replaying ? undefined : liveCandle}
               pipDigits={pipDigits}
               symbolInfo={symbolInfo}
               baseProps={{
@@ -274,7 +276,8 @@ export function TradingPage() {
                 orders: chartOrders,
                 onModifyPosition: handleChartModifyPosition,
                 replayTradeEvents,
-                isReplaying,
+                isReplaying: isReplaying || replaying,
+                onPickBar: barReplay.mode === "pick" ? barReplay.pick : undefined,
                 activePlugins,
                 onTogglePlugin: handleTogglePlugin,
                 accountEquity: account?.equity ?? account?.balance ?? 0,
@@ -416,6 +419,15 @@ export function TradingPage() {
             isFeedConnected={isFeedConnected}
           />
         )}
+        chartBar={(open) => (
+          <ChartActionBar replay={barReplay} onSymbol={() => setPaletteOpen(true)} onTrade={open.trade} onAnalysis={open.analysis} />
+        )}
+        tools={[
+          { label: "Çubuk Tekrarı", icon: Rewind, run: barReplay.start },
+          { label: "Grafik ayarları", icon: Settings2, run: () => sendChartCommand("settings") },
+          { label: "Nesne ağacı", icon: Layers, run: () => sendChartCommand("object-tree") },
+          { label: "Çizimleri sil", icon: Eraser, run: clearDrawings },
+        ]}
         trade={(closeMobileSheet) => (
           <OrderPanel
             symbol={selectedSymbol}
@@ -491,7 +503,6 @@ export function TradingPage() {
         }))}
         settings={<ThemeToggle label="Tema değiştir" className="min-h-14 w-full rounded-lg px-3 text-left" />}
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
-        replay={REPLAY_ENABLED && activeAccountId != null ? <ReplayHUD accountId={activeAccountId} /> : null}
         backtest={<StrategyTesterPanel candles={candles ?? []} symbol={selectedSymbol} timeframe={timeframe} />}
       />
 

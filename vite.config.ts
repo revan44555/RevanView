@@ -20,7 +20,11 @@ function securityHeaders(): Plugin {
     configResolved(config) {
       const env = loadEnv(config.mode, config.root, ["VITE_"]);
       const opts = {
-        extraConnect: extraConnectFromEnv(env),
+        extraConnect: [
+          ...extraConnectFromEnv(env),
+          // Live market data for the Binance paper-trading build.
+          ...(env.VITE_ADAPTER === "binance" ? ["https://api.binance.com", "wss://stream.binance.com:9443"] : []),
+        ],
         allowTradingView: env.VITE_CSP_ALLOW_TRADINGVIEW === "1",
       };
       csp = buildCsp(opts);

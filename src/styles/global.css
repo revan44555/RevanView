@@ -241,6 +241,11 @@
     min-height: 44px;
     min-width: 44px;
   }
+  /* The selected-drawing toolbar has many buttons; at 44px they filled the chart. */
+  .axin-drawbar button {
+    min-height: 30px;
+    min-width: 30px;
+  }
   input,
   select,
   textarea {
@@ -340,7 +345,8 @@
 
 /* Phones: tighter frame, and keep the chart (and its time axis) above the fixed bottom nav. */
 @media (max-width: 767px) {
-  .axin-canvas { padding: env(safe-area-inset-top, 0px) 0 calc(3.25rem + env(safe-area-inset-bottom, 0px)); gap: 0; }
+  /* Room for the chart toolbar and the navigation, painted like the chart so no darker band shows. */
+  .axin-canvas { padding: env(safe-area-inset-top, 0px) 0 calc(6.25rem + env(safe-area-inset-bottom, 0px)); gap: 0; background: hsl(var(--card)); }
   .axin-chartcard { border: 0; border-radius: 0; box-shadow: none; }
   .axin-chartwrap { padding: 0; }
 }

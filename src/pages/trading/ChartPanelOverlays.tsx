@@ -107,7 +107,7 @@ export function ChartLegendHeader({
   showCountdown: boolean;
 }) {
   return (
-    <div className="absolute left-16 right-20 top-2 z-10 max-w-[calc(100%-9.25rem)] pointer-events-none select-none md:left-14">
+    <div className="absolute left-2 right-20 top-2 z-10 max-w-[calc(100%-5.5rem)] pointer-events-none select-none md:left-14">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono leading-none mb-1 md:text-[11px]">
         <span className="hidden text-foreground font-bold text-xs tracking-tight md:inline md:text-[13px]">
           {selectedSymbol}
@@ -208,7 +208,7 @@ export function ObjectTreeOverlay({
         title="Object tree (drawings)"
         onClick={onToggle}
         className={cn(
-          "absolute bottom-2 left-2 z-10 p-1.5 rounded-md border border-border bg-card/90 shadow",
+          "hidden md:block absolute bottom-2 left-2 z-10 p-1.5 rounded-md border border-border bg-card/90 shadow",
           open ? "text-primary" : "text-muted-foreground hover:text-foreground",
         )}
       >
