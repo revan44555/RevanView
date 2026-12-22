@@ -41,7 +41,22 @@ export type BacktestResult = {
   winningTrades: number;
   losingTrades: number;
   winRate: number;
+  /** Net profit factor, after entry and exit fees. */
   profitFactor: number;
+  grossProfitFactor: number;
+  netProfitFactor: number;
+  grossProfit: number;
+  grossLoss: number;
+  totalFees: number;
+  averageWin: number;
+  averageLoss: number;
+  expectancy: number;
+  averageTradeDuration: number;
+  maxConsecutiveWins: number;
+  maxConsecutiveLosses: number;
+  longTrades: number;
+  shortTrades: number;
+  exposurePct: number;
   maxDrawdown: number;
   strategy: { id: string; name: string };
 };
@@ -124,9 +139,9 @@ function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
 
 /**
  * Deterministic strategy-driven backtest with isolated signal evaluation.
- * Signals are calculated on candle close and orders fill at the NEXT candle open,
- * preventing look-ahead bias. Stops/targets use OHLC ranges and assume the
- * adverse stop executes first when both levels are touched in one candle.
+ * Signals are calculated on completed bars and fill at the next bar open.
+ * OHLC cannot reveal intrabar ordering: when both exits touch, stop wins;
+ * for a target-only bar, adverse excursion is measured before target exit.
  */
 export function runBacktest(
   candles: Candle[],
@@ -141,6 +156,13 @@ export function runBacktest(
   let position: Position | null = null;
   let peak = equity;
   let maxDrawdown = 0;
+  let exposureBars = 0;
+
+  const updateDrawdown = (markedEquity: number) => {
+    if (!Number.isFinite(markedEquity)) return;
+    peak = Math.max(peak, markedEquity);
+    if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - markedEquity) / peak);
+  };
 
   const closePosition = (
     candle: Candle,
@@ -148,25 +170,26 @@ export function runBacktest(
     reason: BacktestTrade["exitReason"],
   ) => {
     if (!position) return;
-    const exitSide = position.side === "LONG" ? "SELL" : "BUY";
+    const closing = position;
+    const exitSide = closing.side === "LONG" ? "SELL" : "BUY";
     const exitPrice = slipped(rawPrice, exitSide, config.slippageBps);
-    const direction = position.side === "LONG" ? 1 : -1;
-    const grossPnl = (exitPrice - position.entryPrice) * position.quantity * direction;
-    const exitFee = exitPrice * position.quantity * config.feeRate;
-    const fees = position.entryFee + exitFee;
+    const direction = closing.side === "LONG" ? 1 : -1;
+    const grossPnl = (exitPrice - closing.entryPrice) * closing.quantity * direction;
+    const exitFee = exitPrice * closing.quantity * config.feeRate;
+    const fees = closing.entryFee + exitFee;
     const netPnl = grossPnl - fees;
     equity += grossPnl - exitFee;
     trades.push({
-      side: position.side,
-      entryTime: position.entryTime,
+      side: closing.side,
+      entryTime: closing.entryTime,
       exitTime: candle.time,
-      entryPrice: position.entryPrice,
+      entryPrice: closing.entryPrice,
       exitPrice,
-      quantity: position.quantity,
+      quantity: closing.quantity,
       grossPnl,
       fees,
       netPnl,
-      returnPct: position.entryPrice > 0 ? netPnl / (position.entryPrice * position.quantity) : 0,
+      returnPct: closing.entryPrice > 0 ? netPnl / (closing.entryPrice * closing.quantity) : 0,
       exitReason: reason,
     });
     position = null;
@@ -174,20 +197,23 @@ export function runBacktest(
 
   for (let i = firstExecutionIndex; i < candles.length; i += 1) {
     const candle = candles[i]!;
-    // Use only completed bars through i - 1; execute the resulting signal
-    // at this candle's open so no current-bar close leaks into the fill.
-    // Give the strategy only its bounded, completed-candle window. Future bars
-    // are not accessible to strategy code, preventing look-ahead by construction.
-    const completedHistory = candles.slice(i - strategy.lookbackBars, i);
+    // Give strategy code an immutable, bounded window of completed raw candles.
+    // The current candle and all future candles are deliberately inaccessible.
+    const completedHistory = Object.freeze(
+      candles.slice(i - strategy.lookbackBars, i).map((bar) => Object.freeze({ ...bar })),
+    );
     const signal = strategy.getSignal(completedHistory);
     const longSignal = signal === "LONG";
     const shortSignal = signal === "SHORT";
 
-    // A confirmed opposite strategy signal is known before this candle opens:
-    // close at the open, then reverse immediately when shorting is enabled.
     const signalExit = position &&
       ((position.side === "LONG" && shortSignal) || (position.side === "SHORT" && longSignal));
-    if (signalExit) closePosition(candle, candle.open, "SIGNAL");
+    if (signalExit) {
+      closePosition(candle, candle.open, "SIGNAL");
+      // A gap through the signal exit is realized at the open and must enter
+      // the drawdown series before any reverse position is opened.
+      updateDrawdown(equity);
+    }
 
     if (!position && (longSignal || (config.allowShort && shortSignal))) {
       const side = longSignal ? "LONG" : "SHORT";
@@ -202,25 +228,6 @@ export function runBacktest(
       }
     }
 
-    // Stops/targets are intrabar OHLC checks after any open-price signal fill.
-    if (position) {
-      const isLong = position.side === "LONG";
-      const stop = config.stopLossPct === undefined ? null :
-        position.entryPrice * (isLong ? 1 - config.stopLossPct : 1 + config.stopLossPct);
-      const target = config.takeProfitPct === undefined ? null :
-        position.entryPrice * (isLong ? 1 + config.takeProfitPct : 1 - config.takeProfitPct);
-      const stopHit = stop !== null && (isLong ? candle.low <= stop : candle.high >= stop);
-      const targetHit = target !== null && (isLong ? candle.high >= target : candle.low <= target);
-      // Stop-market orders gap at the open when price has already crossed the
-      // stop. Profit-taking limits receive the open price when it is better.
-      const stopFill = stop === null ? candle.open :
-        (isLong ? Math.min(stop, candle.open) : Math.max(stop, candle.open));
-      const targetFill = target === null ? candle.open :
-        (isLong ? Math.max(target, candle.open) : Math.min(target, candle.open));
-      if (stopHit) closePosition(candle, stopFill, "STOP_LOSS");
-      else if (targetHit) closePosition(candle, targetFill, "TAKE_PROFIT");
-    }
-
     const markAt = (rawPrice: number): number => {
       if (!position) return equity;
       const isLong = position.side === "LONG";
@@ -230,32 +237,96 @@ export function runBacktest(
       return equity + unrealized - estimatedExitFee;
     };
 
-    const markedEquity = markAt(candle.close);
+    let closedIntrabar = false;
     if (position) {
-      // OHLC does not reveal whether the high or low came first. Use the
-      // favorable extreme to update the peak, then the adverse extreme to
-      // measure a conservative worst-case intrabar drawdown.
       const isLong = position.side === "LONG";
+      const stop = config.stopLossPct === undefined ? null :
+        position.entryPrice * (isLong ? 1 - config.stopLossPct : 1 + config.stopLossPct);
+      const target = config.takeProfitPct === undefined ? null :
+        position.entryPrice * (isLong ? 1 + config.takeProfitPct : 1 - config.takeProfitPct);
+      const stopHit = stop !== null && (isLong ? candle.low <= stop : candle.high >= stop);
+      const targetHit = target !== null && (isLong ? candle.high >= target : candle.low <= target);
+
+      const stopFill = stop === null ? candle.open :
+        (isLong ? Math.min(stop, candle.open) : Math.max(stop, candle.open));
+      const targetFill = target === null ? candle.open :
+        (isLong ? Math.max(target, candle.open) : Math.min(target, candle.open));
+
+      if (stopHit) {
+        // Stop-first is the explicit conservative rule for ambiguous OHLC bars.
+        closePosition(candle, stopFill, "STOP_LOSS");
+        updateDrawdown(equity);
+        closedIntrabar = true;
+      } else if (targetHit) {
+        // If only the target is touched, OHLC still cannot tell whether price
+        // visited the adverse extreme first. Count that excursion before exit.
+        const adverseMark = markAt(isLong ? candle.low : candle.high);
+        updateDrawdown(adverseMark);
+        closePosition(candle, targetFill, "TAKE_PROFIT");
+        updateDrawdown(equity);
+        closedIntrabar = true;
+      }
+    }
+
+    const hadExposure = position !== null || closedIntrabar;
+    if (hadExposure) exposureBars += 1;
+
+    let markedEquity = equity;
+    if (position) {
+      const isLong = position.side === "LONG";
+      // For a still-open position, use the conservative high-water path:
+      // favorable extreme first, then adverse extreme. This is an OHLC
+      // estimate, not a claim about the actual tick sequence.
       const favorableMark = markAt(isLong ? candle.high : candle.low);
       const adverseMark = markAt(isLong ? candle.low : candle.high);
-      peak = Math.max(peak, favorableMark, markedEquity);
-      if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - adverseMark) / peak);
+      updateDrawdown(favorableMark);
+      updateDrawdown(adverseMark);
+      markedEquity = markAt(candle.close);
+      updateDrawdown(markedEquity);
     } else {
-      peak = Math.max(peak, markedEquity);
+      markedEquity = equity;
+      updateDrawdown(markedEquity);
     }
-    if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - markedEquity) / peak);
     equityCurve.push({ time: candle.time, equity: markedEquity });
   }
 
-  if (position) closePosition(candles[candles.length - 1]!, candles[candles.length - 1]!.close, "END_OF_DATA");
-  peak = Math.max(peak, equity);
-  if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - equity) / peak);
+  if (position) {
+    const lastCandle = candles[candles.length - 1]!;
+    closePosition(lastCandle, lastCandle.close, "END_OF_DATA");
+    updateDrawdown(equity);
+  }
+
   if (equityCurve.length > 0) equityCurve[equityCurve.length - 1]!.equity = equity;
   const finalEquity = equity;
   const wins = trades.filter((trade) => trade.netPnl > 0);
   const losses = trades.filter((trade) => trade.netPnl < 0);
-  const grossWins = wins.reduce((sum, trade) => sum + trade.netPnl, 0);
-  const grossLosses = Math.abs(losses.reduce((sum, trade) => sum + trade.netPnl, 0));
+  const grossProfit = trades.reduce((sum, trade) => sum + Math.max(0, trade.grossPnl), 0);
+  const grossLoss = trades.reduce((sum, trade) => sum + Math.max(0, -trade.grossPnl), 0);
+  const netProfitFromWinners = wins.reduce((sum, trade) => sum + trade.netPnl, 0);
+  const netLossFromLosers = Math.abs(losses.reduce((sum, trade) => sum + trade.netPnl, 0));
+  const grossProfitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? Infinity : 0;
+  const netProfitFactor = netLossFromLosers > 0
+    ? netProfitFromWinners / netLossFromLosers
+    : netProfitFromWinners > 0 ? Infinity : 0;
+  let currentWins = 0;
+  let currentLosses = 0;
+  let maxConsecutiveWins = 0;
+  let maxConsecutiveLosses = 0;
+  for (const trade of trades) {
+    if (trade.netPnl > 0) {
+      currentWins += 1;
+      currentLosses = 0;
+      maxConsecutiveWins = Math.max(maxConsecutiveWins, currentWins);
+    } else if (trade.netPnl < 0) {
+      currentLosses += 1;
+      currentWins = 0;
+      maxConsecutiveLosses = Math.max(maxConsecutiveLosses, currentLosses);
+    } else {
+      currentWins = 0;
+      currentLosses = 0;
+    }
+  }
+  const totalFees = trades.reduce((sum, trade) => sum + trade.fees, 0);
 
   return {
     config: { ...config },
@@ -270,8 +341,23 @@ export function runBacktest(
     winningTrades: wins.length,
     losingTrades: losses.length,
     winRate: trades.length ? wins.length / trades.length : 0,
-    profitFactor: grossLosses > 0 ? grossWins / grossLosses : grossWins > 0 ? Infinity : 0,
+    profitFactor: netProfitFactor,
+    grossProfitFactor,
+    netProfitFactor,
+    grossProfit,
+    grossLoss,
+    totalFees,
+    averageWin: wins.length ? netProfitFromWinners / wins.length : 0,
+    averageLoss: losses.length ? netLossFromLosers / losses.length : 0,
+    expectancy: trades.length ? trades.reduce((sum, trade) => sum + trade.netPnl, 0) / trades.length : 0,
+    averageTradeDuration: trades.length
+      ? trades.reduce((sum, trade) => sum + (trade.exitTime - trade.entryTime), 0) / trades.length
+      : 0,
+    maxConsecutiveWins,
+    maxConsecutiveLosses,
+    longTrades: trades.filter((trade) => trade.side === "LONG").length,
+    shortTrades: trades.filter((trade) => trade.side === "SHORT").length,
+    exposurePct: equityCurve.length ? exposureBars / equityCurve.length : 0,
     maxDrawdown,
   };
 }
-
