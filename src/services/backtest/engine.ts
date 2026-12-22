@@ -96,8 +96,8 @@ function validate(candles: Candle[], config: BacktestConfig, strategy: BacktestS
   if (!Number.isFinite(config.feeRate) || config.feeRate < 0 || config.feeRate >= 1) {
     throw new Error("feeRate must be between 0 and 1.");
   }
-  if (!Number.isFinite(config.slippageBps) || config.slippageBps < 0 || config.slippageBps > 10_000) {
-    throw new Error("slippageBps must be between 0 and 10000.");
+  if (!Number.isFinite(config.slippageBps) || config.slippageBps < 0 || config.slippageBps >= 10_000) {
+    throw new Error("slippageBps must be between 0 and 10000 (exclusive).");
   }
   let previousTime = -Infinity;
   for (const candle of candles) {
