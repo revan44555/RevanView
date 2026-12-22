@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { FlaskConical } from "lucide-react";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import { runSmaBacktest, type BacktestResult } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
