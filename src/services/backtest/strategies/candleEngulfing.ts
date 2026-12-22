@@ -6,7 +6,7 @@ export const candleEngulfingStrategy: BacktestStrategy = {
   id: "candle-engulfing",
   name: "Candle engulfing",
   lookbackBars: 2,
-  getSignal(completedHistory: readonly Candle[]) {
+  getSignal(completedHistory: readonly Readonly<Candle>[]) {
     if (completedHistory.length !== 2) return null;
     const previous = completedHistory[0]!;
     const completed = completedHistory[1]!;
