@@ -41,7 +41,6 @@ describe("paper-trading risk controls", () => {
     expect(getAccount().balance).toBeLessThan(100_000);
   });
 
-
   it("does not restore persisted trading records owned by another account", async () => {
     const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const values = new Map<string, string>();
@@ -51,10 +50,7 @@ describe("paper-trading risk controls", () => {
       removeItem: (key: string) => values.delete(key),
       clear: () => values.clear(),
     };
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: storage,
-    });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
 
     try {
       __resetForTests();
@@ -85,11 +81,95 @@ describe("paper-trading risk controls", () => {
       expect(restoredEngine.getOrders()).toHaveLength(0);
       expect(restoredEngine.getFills()).toHaveLength(0);
     } finally {
-      if (originalStorage) {
-        Object.defineProperty(globalThis, "localStorage", originalStorage);
-      } else {
-        Reflect.deleteProperty(globalThis, "localStorage");
-      }
+      if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+
+  it("restores legacy v1 records using schema defaults for fields added later", async () => {
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      clear: () => values.clear(),
+    };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+
+    try {
+      __resetForTests();
+      mark("BTCUSD", 100);
+      placeOrder({
+        accountId: getAccount().id,
+        symbol: "BTCUSD",
+        side: "BUY",
+        type: "MARKET",
+        quantity: 1,
+      });
+
+      const raw = storage.getItem("revanview:paper-trading:v1");
+      expect(raw).not.toBeNull();
+      const persisted = JSON.parse(raw!) as {
+        account: Record<string, unknown>;
+        positions: Array<Record<string, unknown>>;
+      };
+      delete persisted.account.isHftMode;
+      delete persisted.positions[0]!.currentPrice;
+      delete persisted.positions[0]!.margin;
+      delete persisted.positions[0]!.entryCommission;
+      storage.setItem("revanview:paper-trading:v1", JSON.stringify(persisted));
+
+      vi.resetModules();
+      const restoredEngine = await import("./engine.ts");
+      expect(restoredEngine.getAccount().isHftMode).toBe(false);
+      expect(restoredEngine.getPositions()).toHaveLength(1);
+      expect(restoredEngine.getPositions()[0]!.margin).toBe(0);
+      expect(restoredEngine.getPositions()[0]!.entryCommission).toBeUndefined();
+      expect(restoredEngine.getPositions()[0]!.currentPrice).toBe(100);
+    } finally {
+      if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+
+  it("ignores an unsupported future persistence version without restoring its records", async () => {
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      clear: () => values.clear(),
+    };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+
+    try {
+      __resetForTests();
+      mark("BTCUSD", 100);
+      placeOrder({
+        accountId: getAccount().id,
+        symbol: "BTCUSD",
+        side: "BUY",
+        type: "MARKET",
+        quantity: 1,
+      });
+
+      const raw = storage.getItem("revanview:paper-trading:v1");
+      expect(raw).not.toBeNull();
+      const persisted = JSON.parse(raw!) as { version: number };
+      persisted.version = 999;
+      storage.setItem("revanview:paper-trading:v1", JSON.stringify(persisted));
+
+      vi.resetModules();
+      const restoredEngine = await import("./engine.ts");
+      expect(restoredEngine.getPositions()).toHaveLength(0);
+      expect(restoredEngine.getAccount().balance).toBe(100_000);
+      // Unknown-version data is left untouched rather than destructively rewritten.
+      expect(JSON.parse(storage.getItem("revanview:paper-trading:v1")!).version).toBe(999);
+    } finally {
+      if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+      else Reflect.deleteProperty(globalThis, "localStorage");
     }
   });
 
