@@ -270,7 +270,9 @@ export function runBacktest(
           ? slipped(rawFillPrice, entrySide, config.slippageBps)
           : rawFillPrice;
         const requestedQuantity = (equity * config.positionSize) / entryPrice;
-        const volumeCapacity = candle.volume * ((config.maxVolumeParticipationPct ?? 100) / 100);
+        const volumeCapacity = config.maxVolumeParticipationPct === undefined
+          ? Number.POSITIVE_INFINITY
+          : candle.volume * (config.maxVolumeParticipationPct / 100);
         // Unfilled remainder is cancelled at candle close (IOC); no hidden queue assumption.
         const quantity = Math.min(requestedQuantity, volumeCapacity);
         const entryFee = entryPrice * quantity * config.feeRate;
