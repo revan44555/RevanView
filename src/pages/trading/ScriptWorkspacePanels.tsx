@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { FlaskConical } from "lucide-react";
 import { safeStorage } from "../../lib/safe-storage.ts";
+import { runSmaBacktest, type BacktestResult } from "../../services/backtest/index.ts";
+import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
   const [code, setCode] = useState(() => safeStorage.getItem("revanview-script-source") || "// Pine-style editor\n// Script execution is not enabled yet.\n\nindicator(\"My indicator\")\n");
@@ -24,15 +26,129 @@ export function ScriptEditorPanel() {
   );
 }
 
-export function StrategyTesterPanel() {
+type StrategyTesterPanelProps = {
+  candles: Candle[];
+  symbol: string;
+  timeframe: string;
+};
+
+const currency = (value: number) =>
+  new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+
+export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
+  const [fastPeriod, setFastPeriod] = useState(9);
+  const [slowPeriod, setSlowPeriod] = useState(21);
+  const [positionSize, setPositionSize] = useState(10);
+  const [feeBps, setFeeBps] = useState(5);
+  const [slippageBps, setSlippageBps] = useState(2);
+  const [stopLossPct, setStopLossPct] = useState(2);
+  const [takeProfitPct, setTakeProfitPct] = useState(4);
+  const [allowShort, setAllowShort] = useState(false);
+  const [result, setResult] = useState<BacktestResult | null>(null);
+  const [error, setError] = useState("");
+
+  const run = () => {
+    try {
+      setError("");
+      setResult(runSmaBacktest(candles, {
+        initialCapital: 10_000,
+        fastPeriod,
+        slowPeriod,
+        positionSize: positionSize / 100,
+        feeRate: feeBps / 10_000,
+        slippageBps,
+        stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
+        takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
+        allowShort,
+      }));
+    } catch (cause) {
+      setResult(null);
+      setError(cause instanceof Error ? cause.message : "Backtest could not be completed.");
+    }
+  };
+
+  const metrics = result ? [
+    ["Net profit", currency(result.netProfit)],
+    ["Win rate", (result.winRate * 100).toFixed(1) + "%"],
+    ["Profit factor", Number.isFinite(result.profitFactor) ? result.profitFactor.toFixed(2) : "∞"],
+    ["Max drawdown", (result.maxDrawdown * 100).toFixed(2) + "%"],
+    ["Trades", String(result.totalTrades)],
+    ["Final equity", currency(result.finalEquity)],
+  ] : [];
+
   return (
-    <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 p-4 text-center">
-      <FlaskConical className="h-5 w-5 text-muted-foreground" />
-      <div className="text-xs font-semibold">Strategy Tester</div>
-      <p className="max-w-md text-[11px] text-muted-foreground">
-        The tester interface is reserved here. Backtest results will appear after a strategy runtime, historical execution model, fees and risk settings are implemented.
-      </p>
-      <span className="rounded border border-border px-2 py-1 text-[10px] text-muted-foreground">Backtest engine not connected</span>
+    <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-semibold">SMA crossover backtest</div>
+          <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · next-bar-open fills</div>
+        </div>
+        <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
+          Run backtest
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+        {[
+          { label: "Fast SMA", value: fastPeriod, set: setFastPeriod, min: 2, max: 500 },
+          { label: "Slow SMA", value: slowPeriod, set: setSlowPeriod, min: 3, max: 1000 },
+          { label: "Position %", value: positionSize, set: setPositionSize, min: 1, max: 100 },
+          { label: "Fee (bps)", value: feeBps, set: setFeeBps, min: 0, max: 500 },
+          { label: "Slippage (bps)", value: slippageBps, set: setSlippageBps, min: 0, max: 1000 },
+          { label: "Stop loss %", value: stopLossPct, set: setStopLossPct, min: 0, max: 99 },
+          { label: "Take profit %", value: takeProfitPct, set: setTakeProfitPct, min: 0, max: 99 },
+        ].map((field) => (
+          <label key={field.label} className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+            {field.label}
+            <input type="number" min={field.min} max={field.max} value={field.value}
+              onChange={(event) => field.set(Number(event.target.value))}
+              className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
+          </label>
+        ))}
+        <label className="flex items-end gap-2 text-[10px] text-muted-foreground">
+          <input type="checkbox" checked={allowShort} onChange={(event) => setAllowShort(event.target.checked)} />
+          Allow shorts
+        </label>
+      </div>
+
+      {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
+      {!result && !error && <div className="text-[10px] text-muted-foreground">Set parameters and run the historical simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
+
+      {result && (
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            {metrics.map(([label, value]) => (
+              <div key={label} className="rounded border border-border px-2 py-1.5">
+                <div className="text-[10px] text-muted-foreground">{label}</div>
+                <div className="font-mono font-semibold">{value}</div>
+              </div>
+            ))}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[10px]">
+              <thead className="text-muted-foreground">
+                <tr className="border-b border-border text-left">
+                  <th className="py-1">Side</th><th>Entry</th><th>Exit</th><th>Entry price</th><th>Exit price</th><th>Net P&L</th><th>Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.trades.slice(-20).reverse().map((trade, index) => (
+                  <tr key={trade.entryTime + "-" + index} className="border-b border-border/50">
+                    <td className={trade.side === "LONG" ? "py-1 text-buy" : "py-1 text-sell"}>{trade.side}</td>
+                    <td>{new Date(trade.entryTime * 1000).toLocaleString()}</td>
+                    <td>{new Date(trade.exitTime * 1000).toLocaleString()}</td>
+                    <td className="font-mono">{trade.entryPrice.toFixed(4)}</td>
+                    <td className="font-mono">{trade.exitPrice.toFixed(4)}</td>
+                    <td className={trade.netPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.netPnl)}</td>
+                    <td>{trade.exitReason.replaceAll("_", " ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {result.totalTrades} trades. SMA crossover only; no Pine Script execution, optimization, or tick-level fills.</div>
+        </>
+      )}
     </div>
   );
 }
