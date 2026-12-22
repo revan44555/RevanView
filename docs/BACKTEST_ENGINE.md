@@ -81,9 +81,11 @@ The Strategy Tester exposes three entry execution controls:
   minus the offset. The order fills only if the next candle's OHLC range reaches
   the limit, at the limit or a better opening price. Limit fills do not receive
   adverse slippage, because that would violate the limit price.
-- **Maximum volume participation:** caps the entry fill quantity to the chosen
-  percentage of the execution candle's reported volume. The unfilled remainder
-  is cancelled at that candle's close; it is not carried forward or assumed to
+- **Maximum volume participation:** when configured, caps the entry fill
+  quantity to the chosen percentage of the execution candle's reported volume.
+  The Strategy Tester defaults to 10%. API callers that omit this optional
+  setting retain the legacy uncapped entry behavior. The unfilled remainder is
+  cancelled at that candle's close; it is not carried forward or assumed to
   have queue priority.
 
 The trade ledger records requested quantity, actual filled quantity, filled
