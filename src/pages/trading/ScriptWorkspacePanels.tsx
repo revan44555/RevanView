@@ -120,7 +120,6 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [activeView, setActiveView] = useState<"overview" | "trades" | "validation">("overview");
   const [busy, setBusy] = useState<"backtest" | "walk-forward" | "monte-carlo" | null>(null);
-  const [workerReady, setWorkerReady] = useState(false);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [walkForwardResult, setWalkForwardResult] = useState<WalkForwardResult | null>(null);
   const [walkForwardKey, setWalkForwardKey] = useState("");
@@ -157,7 +156,6 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
         return Promise.reject(failure);
       }
       workerRef.current = worker;
-      setWorkerReady(true);
       worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
         const response = event.data;
         const pending = pendingRef.current.get(response.id);
@@ -172,7 +170,6 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
         pendingRef.current.clear();
         workerRef.current?.terminate();
         workerRef.current = null;
-        setWorkerReady(false);
       };
     }
     const id = ++taskIdRef.current;
@@ -356,7 +353,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
         <button
           type="button"
           onClick={run}
-          disabled={!workerReady || busy !== null || candles.length < minBars}
+          disabled={busy !== null || candles.length < minBars}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
         >
           {busy === "backtest" ? "Running backtest…" : "Run backtest"}
@@ -506,7 +503,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
             <section className="rounded-xl border border-dashed border-border bg-card/50 p-5 text-center">
               <h3 className="font-semibold text-foreground">No backtest results yet</h3>
               <p className="mx-auto mt-1 max-w-lg text-xs text-muted-foreground">Choose your execution settings and run the simulation. It will use the currently loaded {candles.length.toLocaleString()} candles for {symbol} ({timeframe}).</p>
-              {candles.length >= minBars && <button type="button" onClick={run} disabled={busy !== null || !workerReady} className="mt-3 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-45">{busy === "backtest" ? "Running…" : "Run backtest"}</button>}
+              {candles.length >= minBars && <button type="button" onClick={run} disabled={busy !== null} className="mt-3 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-45">{busy === "backtest" ? "Running…" : "Run backtest"}</button>}
             </section>
           )}
           {currentResult && (
@@ -592,7 +589,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
           <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="font-semibold text-foreground">Out-of-sample validation</h3><p className="text-[11px] text-muted-foreground">Chronological folds · no parameter fitting or optimizer.</p></div>
-              <button type="button" onClick={runWalkForwardEvaluation} disabled={busy !== null || !workerReady || candles.length <= trainBars} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-40">{busy === "walk-forward" ? "Validating…" : "Run walk-forward"}</button>
+              <button type="button" onClick={runWalkForwardEvaluation} disabled={busy !== null || candles.length <= trainBars} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-40">{busy === "walk-forward" ? "Validating…" : "Run walk-forward"}</button>
             </div>
             {currentWalkForwardResult ? (
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -613,7 +610,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
           <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="font-semibold text-foreground">Monte Carlo · trade bootstrap</h3><p className="text-[11px] text-muted-foreground">1,000 reproducible trade-sequence simulations.</p></div>
-              <button type="button" onClick={runMonteCarloEvaluation} disabled={busy !== null || !workerReady || !currentResult || currentResult.totalTrades === 0} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-40">{busy === "monte-carlo" ? "Simulating…" : "Run Monte Carlo"}</button>
+              <button type="button" onClick={runMonteCarloEvaluation} disabled={busy !== null || !currentResult || currentResult.totalTrades === 0} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-40">{busy === "monte-carlo" ? "Simulating…" : "Run Monte Carlo"}</button>
             </div>
             {currentMonteCarloResult ? (
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
