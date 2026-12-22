@@ -151,6 +151,21 @@ describe("runBacktest candle price-action strategy", () => {
     expect(() => runBacktest(candles([10, 11]), config, candleEngulfingStrategy)).toThrow(/Not enough candles/);
   });
 
+  it("measures conservative intrabar drawdown from OHLC extremes", () => {
+    const bars = engulfingBars();
+    bars[4] = { ...bars[4]!, open: 10, high: 10.2, low: 9.8, close: 10.1 };
+    bars[5] = { ...bars[5]!, open: 10.1, high: 12, low: 8, close: 10.5 };
+    bars[6] = { ...bars[6]!, open: 10.5, high: 10.7, low: 10.3, close: 10.6 };
+    const result = runBacktest(bars, { ...config, feeRate: 0 }, candleEngulfingStrategy);
+    expect(result.maxDrawdown).toBeCloseTo(2_000 / 11_000, 8);
+  });
+
+  it("reconciles final equity with the sum of closed net trade P&L", () => {
+    const result = runBacktest(engulfingBars(), config, candleEngulfingStrategy);
+    const realizedNetPnl = result.trades.reduce((sum, trade) => sum + trade.netPnl, 0);
+    expect(result.finalEquity).toBeCloseTo(result.initialCapital + realizedNetPnl, 8);
+  });
+
   it("reports finite drawdown and closes open positions at end of data", () => {
     const result = runBacktest(engulfingBars(), config);
     expect(result.trades.at(-1)?.exitReason).toBe("END_OF_DATA");
