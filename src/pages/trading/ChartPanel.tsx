@@ -25,16 +25,11 @@ import {
   useState,
 } from "react";
 import { useChartPreferences } from "../../hooks/useChartPreferences.ts";
-import { BandsIndicator } from "../../lib/chart-plugins/bands-indicator/bands-indicator.ts";
 import {
   detectCrossings,
   playAlertBeep,
 } from "../../lib/chart-plugins/drawing-tools/line-alerts.ts";
 import { DrawingToolsManager } from "../../lib/chart-plugins/drawing-tools/manager.ts";
-import { CrosshairHighlightPrimitive } from "../../lib/chart-plugins/highlight-bar-crosshair/highlight-bar-crosshair.ts";
-import { SessionBreaks } from "../../lib/chart-plugins/session-breaks/session-breaks.ts";
-import { SessionHighlighting } from "../../lib/chart-plugins/session-highlighting/session-highlighting.ts";
-import { TooltipPrimitive } from "../../lib/chart-plugins/tooltip/tooltip.ts";
 import type { IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
@@ -62,12 +57,14 @@ import { useChartData } from "./chart-data.ts";
 import { registerChartSync } from "./chart-sync.ts";
 import { makeHistoryLoader, type LoadMoreState } from "./chart-history.ts";
 import { ChartLegendHeader, DrawingOverlays, ObjectTreeOverlay } from "./ChartPanelOverlays.tsx";
+import { attachPlugins, detachPlugins } from "./chart-plugin-overlays.ts";
+import { addOrderOverlay, addPositionOverlay, clearPriceLines, type OverlayOpts, type SlTpMap } from "./chart-price-overlays.ts";
+import { buildReplayMarker, type ReplayTradeEvent } from "./chart-replay-markers.ts";
 import {
   formatCountdown,
   getCandleBucketTime,
   getMinMove,
 } from "./utils.ts";
-import { forexSessionColor } from "./forex-sessions.ts";
 import {
   applyBidAskLines,
   applyServerCandle,
@@ -79,7 +76,6 @@ import {
   requestGapRefetch,
   scheduleStaleRefetch,
   scrollOrFit,
-  type ChartColors,
   type OhlcvLegend,
   type RtCtx,
   type MutableRef as Ref,
@@ -157,201 +153,6 @@ export interface ChartPanelProps {
   syncGroupId?: string;
 }
 
-// ── Chart plugin overlays ─────────────────────────────────────────────────────
-
-const forexSessionHighlighter = (date: Time): string => forexSessionColor(date as number);
-
-interface PluginBuildCtx {
-  isDark: boolean;
-  timeframe: Timeframe;
-  symbolCategory?: string;
-}
-
-const EQUITY_CATEGORY = /stock|equit|share|etf|index|indices/i;
-
-// Session breaks are intraday-only — on daily+ charts every bar is already a
-// full session. Equities/indices reset at 09:30 New York (RTH open); forex,
-// crypto and everything else reset at 00:00 UTC.
-function buildSessionBreaks(ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
-  const intervalMs = TF_INTERVAL_MS[ctx.timeframe] ?? 60_000;
-  if (intervalMs >= 86_400_000) return null;
-  return new SessionBreaks({
-    color: ctx.isDark ? "rgba(130, 150, 190, 0.5)" : "rgba(90, 110, 150, 0.45)",
-    sessionStart: EQUITY_CATEGORY.test(ctx.symbolCategory ?? "") ? "ny-0930" : "utc-midnight",
-  });
-}
-
-const PLUGIN_FACTORIES: Record<string, (ctx: PluginBuildCtx) => ISeriesPrimitive<Time> | null> = {
-  crosshair: ({ isDark }) =>
-    new CrosshairHighlightPrimitive({
-      color: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)",
-    }),
-  session: () => new SessionHighlighting(forexSessionHighlighter),
-  "session-breaks": buildSessionBreaks,
-  bands: () => new BandsIndicator(),
-  tooltip: () => new TooltipPrimitive({}),
-};
-
-function buildPlugin(id: string, ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
-  return PLUGIN_FACTORIES[id]?.(ctx) ?? null;
-}
-
-function detachPlugins(series: ISeriesApi<"Candlestick">, list: ISeriesPrimitive<Time>[]): void {
-  for (const p of list) {
-    try {
-      series.detachPrimitive(p);
-    } catch {
-      /* stale ref */
-    }
-  }
-}
-
-function attachPlugins(
-  series: ISeriesApi<"Candlestick">,
-  ids: string[],
-  ctx: PluginBuildCtx,
-  list: ISeriesPrimitive<Time>[],
-): void {
-  for (const id of ids) {
-    const p = buildPlugin(id, ctx);
-    if (p) {
-      try {
-        series.attachPrimitive(p);
-        list.push(p);
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-}
-
-// ── Position / order overlay helpers ─────────────────────────────────────────
-
-type SlTpField = "takeProfit" | "stopLoss";
-interface SlTpEntry {
-  line: IPriceLine;
-  price: number;
-  positionId: string;
-  field: SlTpField;
-  side: string;
-  entryPrice: number;
-  quantity: number;
-}
-type SlTpMap = Map<string, SlTpEntry>;
-interface OverlayOpts {
-  symbol: string;
-  colors: ChartColors;
-  contractSize: number;
-}
-
-function clearPriceLines(series: ISeriesApi<"Candlestick">, list: IPriceLine[]): void {
-  for (const pl of list) {
-    try {
-      series.removePriceLine(pl);
-    } catch {
-      /* ignore */
-    }
-  }
-}
-
-// One SL or TP line for a position, registered in the drag-to-edit map.
-function addSlTpLine(
-  series: ISeriesApi<"Candlestick">,
-  pos: Position,
-  field: SlTpField,
-  price: number,
-  pnl: number,
-  out: IPriceLine[],
-  map: SlTpMap,
-  colors: ChartColors,
-): void {
-  const isTp = field === "takeProfit";
-  const line = series.createPriceLine({
-    price,
-    color: isTp ? colors.tpLine : colors.slLine,
-    lineWidth: 2,
-    lineStyle: LineStyle.Dashed,
-    axisLabelVisible: true,
-    title: `${isTp ? "TP" : "SL"}  ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`,
-  });
-  out.push(line);
-  map.set(`${pos.id}:${isTp ? "tp" : "sl"}`, {
-    line,
-    price,
-    positionId: pos.id,
-    field,
-    side: pos.side,
-    entryPrice: pos.entryPrice,
-    quantity: pos.quantity,
-  });
-}
-
-function addPositionOverlay(
-  series: ISeriesApi<"Candlestick">,
-  pos: Position,
-  opts: OverlayOpts,
-  out: IPriceLine[],
-  map: SlTpMap,
-): void {
-  if (pos.symbolName !== opts.symbol || !Number.isFinite(pos.entryPrice)) return;
-  out.push(
-    series.createPriceLine({
-      price: pos.entryPrice,
-      color: pos.side === "LONG" ? opts.colors.up : opts.colors.down,
-      lineWidth: 1,
-      lineStyle: LineStyle.Dotted,
-      axisLabelVisible: true,
-      title: `${pos.side === "LONG" ? "buy" : "sell"} ${pos.quantity.toFixed(2)}`,
-    }),
-  );
-  const direction = pos.side === "LONG" ? 1 : -1;
-  const pnlAt = (target: number) =>
-    parseFloat(
-      ((target - pos.entryPrice) * direction * pos.quantity * opts.contractSize).toFixed(2),
-    );
-  if (typeof pos.takeProfit === "number" && Number.isFinite(pos.takeProfit)) {
-    addSlTpLine(
-      series,
-      pos,
-      "takeProfit",
-      pos.takeProfit,
-      pnlAt(pos.takeProfit),
-      out,
-      map,
-      opts.colors,
-    );
-  }
-  if (typeof pos.stopLoss === "number" && Number.isFinite(pos.stopLoss)) {
-    addSlTpLine(series, pos, "stopLoss", pos.stopLoss, pnlAt(pos.stopLoss), out, map, opts.colors);
-  }
-}
-
-function addOrderOverlay(
-  series: ISeriesApi<"Candlestick">,
-  ord: Order,
-  symbol: string,
-  orderColor: string,
-  out: IPriceLine[],
-): void {
-  if (
-    ord.symbolName !== symbol ||
-    ord.status !== "PENDING" ||
-    !Number.isFinite(ord.price as number)
-  ) {
-    return;
-  }
-  out.push(
-    series.createPriceLine({
-      price: ord.price as number,
-      color: orderColor,
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      axisLabelVisible: true,
-      title: `[P] ${ord.side} ${ord.type} ${ord.quantity}`,
-    }),
-  );
-}
-
 // ── Chart interaction handlers ───────────────────────────────────────────────
 
 // Crosshair left the series — restore the legend to the latest live bar exactly
@@ -366,48 +167,6 @@ function restoreLegendOnLeave(
     setLegend(candleToLegend(lastCandle.current, legendVol.current));
   }
   restored.current = true;
-}
-
-// ── Replay trade-event marker helpers ────────────────────────────────────────
-
-type ReplayTradeEvent = NonNullable<ChartPanelProps["replayTradeEvents"]>[number];
-
-function entryMarker(ev: ReplayTradeEvent, time: Time): SeriesMarker<Time> {
-  const isBuy = ev.side === "BUY";
-  return {
-    time,
-    position: isBuy ? "belowBar" : "aboveBar",
-    color: isBuy ? "#2196F3" : "#FF9800",
-    shape: isBuy ? "arrowUp" : "arrowDown",
-    text: isBuy ? "B" : "S",
-  };
-}
-
-function exitMarker(ev: ReplayTradeEvent, time: Time): SeriesMarker<Time> {
-  const profit = ev.pnl != null && ev.pnl >= 0;
-  const text = ev.pnl != null ? `${ev.pnl >= 0 ? "+" : ""}$${Math.abs(ev.pnl).toFixed(0)}` : "Exit";
-  return {
-    time,
-    position: profit ? "aboveBar" : "belowBar",
-    color: profit ? "#0ecb81" : "#f6465d",
-    shape: "circle",
-    text,
-  };
-}
-
-function buildReplayMarker(ev: ReplayTradeEvent, timeframe: Timeframe): SeriesMarker<Time> | null {
-  const evMs = new Date(ev.timestamp).getTime();
-  if (Number.isNaN(evMs)) return null;
-  const time = getCandleBucketTime(evMs, timeframe) as Time;
-  if (ev.type === "entry") return entryMarker(ev, time);
-  if (ev.type === "exit") return exitMarker(ev, time);
-  return {
-    time,
-    position: "aboveBar",
-    color: "#FF1744",
-    shape: "square",
-    text: ev.ruleCode ?? "Rule",
-  };
 }
 
 // ═══════════════════════════════════════════════════════════
