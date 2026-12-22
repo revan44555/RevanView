@@ -25,7 +25,7 @@ const NAV_ITEMS: MobileNavItem[] = [
   { id: "backtest", label: "Backtest", icon: FlaskConical },
   { id: "watchlist", label: "Piyasalar", icon: List },
   { id: "trade", label: "İşlem", icon: ArrowUpDown },
-  { id: "portfolio", label: "Pozisyonlar", icon: Wallet },
+  { id: "portfolio", label: "Pozisyon", icon: Wallet },
   { id: "more", label: "Daha", icon: Ellipsis },
 ];
 
