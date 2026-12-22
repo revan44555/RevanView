@@ -174,13 +174,13 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
           OOS train bars
           <input type="number" min={1} max={100000} value={trainBars}
-            onChange={(event) => setTrainBars(Math.max(1, Number(event.target.value) || 1))}
+            onChange={(event) => setTrainBars(Math.floor(Math.max(1, Number(event.target.value) || 1)))}
             className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
         </label>
         <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
           OOS test bars
           <input type="number" min={1} max={100000} value={testBars}
-            onChange={(event) => setTestBars(Math.max(1, Number(event.target.value) || 1))}
+            onChange={(event) => setTestBars(Math.floor(Math.max(1, Number(event.target.value) || 1)))}
             className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
         </label>
         <label className="flex items-end gap-2 text-[10px] text-muted-foreground">
