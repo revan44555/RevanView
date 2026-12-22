@@ -178,8 +178,14 @@ describe("Backtest architecture boundary", () => {
   it("does not import chart-indicator modules into the engine or strategy implementation", () => {
     const engineSource = readFileSync("src/services/backtest/engine.ts", "utf8");
     const strategySource = readFileSync("src/services/backtest/strategies/candleEngulfing.ts", "utf8");
+    const typesSource = readFileSync("src/services/backtest/strategies/types.ts", "utf8");
+    const indexSource = readFileSync("src/services/backtest/index.ts", "utf8");
     const importPattern = /\bfrom\s+["'][^"']*(?:indicator|useIndicators)[^"']*["']/i;
     expect(engineSource).not.toMatch(importPattern);
     expect(strategySource).not.toMatch(importPattern);
+    expect(typesSource).not.toMatch(importPattern);
+    expect(indexSource).not.toMatch(importPattern);
+    expect([engineSource, strategySource, typesSource, indexSource].join("\\n"))
+      .not.toMatch(/SMA_CROSSOVER|EMA_CROSSOVER|RSI_MEAN_REVERSION|runSmaBacktest/);
   });
 });
