@@ -391,7 +391,6 @@ function closeAt(pos: Position, qty: number, exitPrice: number): number {
   const realized = money(pnlOf({ ...pos, quantity: qty }, exitPrice) - commission);
   account.balance = money(account.balance + realized);
   recordClose(pos, qty, exitPrice, realized, commission);
-  persistDemoState();
 
   if (qty >= pos.quantity) {
     if (idx >= 0) positions.splice(idx, 1);
@@ -415,6 +414,7 @@ function closeAt(pos: Position, qty: number, exitPrice: number): number {
       averagePrice: pos.entryPrice,
     });
   }
+  persistDemoState();
   return realized;
 }
 
