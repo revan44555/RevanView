@@ -436,6 +436,9 @@ describe("account arithmetic", () => {
     expect(summary.trades).toBe(1);
     expect(summary.wins).toBe(1);
     expect(summary.realizedPnl).toBeCloseTo(936.99, 2);
+    const closed = engine.getClosedPositions()[0]!;
+    expect(closed.realizedPnl).toBeCloseTo(987.5, 2);
+    expect(closed.commission).toBeCloseTo(50.51, 2);
   });
 });
 
