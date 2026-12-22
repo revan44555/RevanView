@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetForTests,
   cancelOrder,
@@ -51,6 +51,58 @@ describe("paper-trading risk controls", () => {
     });
     expect(getPositions()[0]!.entryPrice).toBeGreaterThan(100);
     expect(getAccount().balance).toBeLessThan(100_000);
+  });
+
+
+  it("does not restore persisted trading records owned by another account", async () => {
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      clear: () => values.clear(),
+    };
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: storage,
+    });
+
+    try {
+      __resetForTests();
+      mark("BTCUSD", 100);
+      placeOrder({
+        accountId: getAccount().id,
+        symbol: "BTCUSD",
+        side: "BUY",
+        type: "MARKET",
+        quantity: 1,
+      });
+
+      const raw = storage.getItem("revanview:paper-trading:v1");
+      expect(raw).not.toBeNull();
+      const persisted = JSON.parse(raw!) as {
+        positions: Array<{ accountId: string }>;
+        orders: Array<{ accountId: string }>;
+        fills: Array<{ accountId: string }>;
+      };
+      persisted.positions[0]!.accountId = "foreign-account";
+      persisted.orders[0]!.accountId = "foreign-account";
+      persisted.fills[0]!.accountId = "foreign-account";
+      storage.setItem("revanview:paper-trading:v1", JSON.stringify(persisted));
+
+      vi.resetModules();
+      const restoredEngine = await import("./engine.ts");
+      expect(restoredEngine.getPositions()).toHaveLength(0);
+      expect(restoredEngine.getOrders()).toHaveLength(0);
+      expect(restoredEngine.getFills()).toHaveLength(0);
+    } finally {
+      if (originalStorage) {
+        Object.defineProperty(globalThis, "localStorage", originalStorage);
+      } else {
+        Reflect.deleteProperty(globalThis, "localStorage");
+      }
+    }
   });
 
   it("liquidates positions when equity falls below maintenance margin", () => {
