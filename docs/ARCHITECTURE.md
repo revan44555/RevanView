@@ -121,7 +121,7 @@ flowchart LR
 
 The chart and bottom-panel code is split by responsibility:
 
-- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Data normalization, historical loading, realtime updates, range sync, indicator behavior, SL/TP dragging and overlays already have focused sibling modules. The panel remains a large integration point; extract only cohesive responsibilities with clear inputs/outputs and regression tests rather than splitting by arbitrary line count.
+- `src/pages/trading/ChartPanel.tsx`: chart lifecycle and orchestration. Data normalization, historical loading, realtime updates, range sync and SL/TP dragging already have focused sibling modules. Plugin attachment, position/order price-line overlays and replay marker mapping live in `chart-plugin-overlays.ts`, `chart-price-overlays.ts` and `chart-replay-markers.ts`. The panel remains a large integration point; extract only cohesive responsibilities with clear inputs/outputs and regression tests rather than splitting by arbitrary line count.
 - `ChartWorkspace.tsx`: 1/2/4-panel layout and per-tile symbol/timeframe market-data subscriptions.
 - `ChartPanelOverlays.tsx`: presentational OHLCV legend, bid/ask row, drawing toolbar/settings and object-tree overlay.
 - `chart-data.ts`: candle timestamp normalization, sorting, de-duplication and candle/volume series preparation.
