@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { runSmaBacktest } from "./engine.ts";
+import type { Candle } from "../schemas.ts";
+
+function candles(closes: number[]): Candle[] {
+  return closes.map((close, index) => ({
+    time: index + 1,
+    open: close,
+    high: close * 1.02,
+    low: close * 0.98,
+    close,
+    volume: 100,
+  }));
+}
+
+const config = {
+  initialCapital: 10_000,
+  fastPeriod: 2,
+  slowPeriod: 3,
+  positionSize: 0.5,
+  feeRate: 0.001,
+  slippageBps: 0,
+};
+
+describe("runSmaBacktest", () => {
+  it("executes a close-confirmed crossover at the following candle open", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 12, 11, 10, 9, 8, 9, 10, 11, 12]);
+    const result = runSmaBacktest(bars, config);
+    expect(result.totalTrades).toBeGreaterThan(0);
+    expect(result.trades[0]!.entryTime).toBe(6);
+    expect(result.trades[0]!.entryPrice).toBe(11);
+  });
+
+  it("includes entry and exit commissions in net P&L", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 12, 11, 10, 9, 8, 9, 10, 11, 12]);
+    const result = runSmaBacktest(bars, config);
+    for (const trade of result.trades) {
+      expect(trade.fees).toBeGreaterThan(0);
+      expect(trade.netPnl).toBeCloseTo(trade.grossPnl - trade.fees, 8);
+    }
+  });
+
+  it("rejects unsorted or malformed OHLC input", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11]);
+    bars[2]!.time = bars[1]!.time;
+    expect(() => runSmaBacktest(bars, config)).toThrow(/strictly increasing/);
+  });
+
+  it("reports finite drawdown and closes an open position at the end of data", () => {
+    const result = runSmaBacktest(candles([10, 9, 8, 9, 10, 11, 12]), config);
+    expect(result.trades.at(-1)?.exitReason).toBe("END_OF_DATA");
+    expect(Number.isFinite(result.maxDrawdown)).toBe(true);
+    expect(result.finalEquity).toBeGreaterThan(0);
+  });
+});
