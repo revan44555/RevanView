@@ -31,6 +31,14 @@ describe("runSmaBacktest", () => {
     expect(result.trades[0]!.entryPrice).toBe(11);
   });
 
+  it("reverses on opposite crossovers when shorting is enabled", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 12, 11, 10, 9, 8, 9, 10, 11, 12]);
+    const result = runSmaBacktest(bars, { ...config, allowShort: true });
+    expect(result.trades.slice(0, 3).map((trade) => trade.side)).toEqual(["LONG", "SHORT", "LONG"]);
+    expect(result.trades[0]!.exitReason).toBe("SIGNAL");
+    expect(result.trades[1]!.exitReason).toBe("SIGNAL");
+  });
+
   it("includes entry and exit commissions in net P&L", () => {
     const bars = candles([10, 9, 8, 9, 10, 11, 12, 11, 10, 9, 8, 9, 10, 11, 12]);
     const result = runSmaBacktest(bars, config);
