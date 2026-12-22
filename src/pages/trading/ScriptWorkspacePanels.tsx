@@ -137,42 +137,44 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
   const pendingRef = useRef<Map<number, PendingTask>>(new Map());
   const taskIdRef = useRef(0);
 
-  useEffect(() => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
-    } catch (cause) {
-      queueMicrotask(() => setError(cause instanceof Error ? cause.message : "This browser could not start the backtest worker."));
-      return;
-    }
-    workerRef.current = worker;
-    const pendingTasks = pendingRef.current;
-    setWorkerReady(true);
-    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-      const response = event.data;
-      const pending = pendingRef.current.get(response.id);
-      if (!pending) return;
-      pendingRef.current.delete(response.id);
-      if (response.ok) pending.resolve(response.result);
-      else pending.reject(new Error(response.error));
-    };
-    worker.onerror = () => {
-      const failure = new Error("Backtest worker stopped unexpectedly. Reload the tester and try again.");
-      for (const pending of pendingRef.current.values()) pending.reject(failure);
-      pendingRef.current.clear();
-      setWorkerReady(false);
-    };
-    return () => {
-      worker.terminate();
-      workerRef.current = null;
-      for (const pending of pendingTasks.values()) pending.reject(new Error("Backtest panel closed."));
-      pendingTasks.clear();
-    };
+  useEffect(() => () => {
+    // The tester can remain mounted inside a hidden mobile sheet. Do not start
+    // a worker until the user actually runs a simulation.
+    workerRef.current?.terminate();
+    workerRef.current = null;
+    for (const pending of pendingRef.current.values()) pending.reject(new Error("Backtest panel closed."));
+    pendingRef.current.clear();
   }, []);
 
   const execute = <T,>(request: WorkerTask): Promise<T> => {
-    const worker = workerRef.current;
-    if (!worker) return Promise.reject(new Error("Backtest worker is not ready yet."));
+    let worker = workerRef.current;
+    if (!worker) {
+      try {
+        worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
+      } catch (cause) {
+        const failure = cause instanceof Error ? cause : new Error("This browser could not start the backtest worker.");
+        setError(failure.message);
+        return Promise.reject(failure);
+      }
+      workerRef.current = worker;
+      setWorkerReady(true);
+      worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+        const response = event.data;
+        const pending = pendingRef.current.get(response.id);
+        if (!pending) return;
+        pendingRef.current.delete(response.id);
+        if (response.ok) pending.resolve(response.result);
+        else pending.reject(new Error(response.error));
+      };
+      worker.onerror = () => {
+        const failure = new Error("Backtest worker stopped unexpectedly. Reload the tester and try again.");
+        for (const pending of pendingRef.current.values()) pending.reject(failure);
+        pendingRef.current.clear();
+        workerRef.current?.terminate();
+        workerRef.current = null;
+        setWorkerReady(false);
+      };
+    }
     const id = ++taskIdRef.current;
     return new Promise<T>((resolve, reject) => {
       pendingRef.current.set(id, {
