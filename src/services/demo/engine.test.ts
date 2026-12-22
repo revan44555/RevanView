@@ -3,6 +3,7 @@ import {
   __resetForTests,
   cancelOrder,
   getAccount,
+  getFills,
   getPositions,
   mark,
   placeOrder,
@@ -39,6 +40,24 @@ describe("paper-trading risk controls", () => {
     });
     expect(getPositions()[0]!.entryPrice).toBeGreaterThan(100);
     expect(getAccount().balance).toBeLessThan(100_000);
+  });
+
+  it("charges maker commission when a take-profit limit exit is triggered", () => {
+    placeOrder({
+      accountId: getAccount().id,
+      symbol: "BTCUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 1,
+      takeProfit: 101,
+    });
+    mark("BTCUSD", 102);
+
+    const exitFill = getFills()[0]!;
+    expect(exitFill.price).toBe(101);
+    expect(exitFill.commission).toBeCloseTo(101 * 0.0002, 8);
+    expect(exitFill.commission).toBeLessThan(101 * 0.0005);
+    expect(getPositions()).toHaveLength(0);
   });
 
   it("does not restore persisted trading records owned by another account", async () => {
