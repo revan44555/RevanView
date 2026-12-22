@@ -156,7 +156,7 @@ export function NewsOverlay({
           setNewsPopup(null);
         }}
         className={cn(
-          "absolute bottom-2 right-24 z-10 flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium transition-all",
+          "absolute bottom-9 right-24 z-10 flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium transition-all",
           newsConfig.enabled
             ? "bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25"
             : "bg-secondary/60 text-muted-foreground border border-border hover:bg-secondary",

@@ -17,6 +17,7 @@ import { DisconnectedTradingBanner } from "../../components/ConnectionIndicator.
 import type { PlaceOrderInput } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
 import { formatCurrency, formatNumber, cn } from "../../lib/utils.ts";
+import { getPipDigits } from "../../pages/trading/utils.ts";
 
 import type { ConfirmOrderState } from "../../terminal/use-terminal.ts";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
@@ -81,6 +82,7 @@ function GenericOrderPanel({
 }: OrderPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
+  const digits = getPipDigits(symbolInfo as { tickSize?: number | string } | undefined, symbol);
   const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
   const [quantity, setQuantity] = useState(() => {
     const prefs = readTraderPrefs();
@@ -239,22 +241,22 @@ function GenericOrderPanel({
         {/* Side */}
         <div className="grid grid-cols-2 gap-1">
           <Button
-            variant={side === "BUY" ? "buy" : "outline"}
-            size="sm"
-            onClick={() => setSide("BUY")}
-            className="text-xs"
-          >
-            <TrendingUp className="h-3 w-3 mr-1" />
-            BUY {tick ? formatNumber(tick.ask, 5) : ""}
-          </Button>
-          <Button
             variant={side === "SELL" ? "sell" : "outline"}
             size="sm"
             onClick={() => setSide("SELL")}
             className="text-xs"
           >
             <TrendingDown className="h-3 w-3 mr-1" />
-            SELL {tick ? formatNumber(tick.bid, 5) : ""}
+            SELL {tick ? formatNumber(tick.bid, digits) : ""}
+          </Button>
+          <Button
+            variant={side === "BUY" ? "buy" : "outline"}
+            size="sm"
+            onClick={() => setSide("BUY")}
+            className="text-xs"
+          >
+            <TrendingUp className="h-3 w-3 mr-1" />
+            BUY {tick ? formatNumber(tick.ask, digits) : ""}
           </Button>
         </div>
 
@@ -335,7 +337,7 @@ function GenericOrderPanel({
               type="number"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              placeholder={tick ? formatNumber(side === "BUY" ? tick.ask : tick.bid, 5) : ""}
+              placeholder={tick ? formatNumber(side === "BUY" ? tick.ask : tick.bid, digits) : ""}
               className="w-full mt-1 text-sm font-mono"
               step="0.00001"
             />

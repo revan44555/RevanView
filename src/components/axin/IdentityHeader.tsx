@@ -7,17 +7,11 @@ export function IdentityHeader() {
   const { selectedSymbol, symbolInfo, tick, timeframe, setTimeframe, pipDigits } = useTerminal();
   const mid = tick ? (tick.bid + tick.ask) / 2 : undefined;
   return (
-    <div className="shrink-0 px-3 pb-2 pt-2 md:px-4 md:pt-3">
+    <div className="shrink-0 px-3 py-2 md:px-4">
       <div className="flex items-end justify-between gap-3 md:gap-4">
         <div className="min-w-0">
           <h1 className="text-lg font-semibold leading-none tracking-tight md:text-xl">{selectedSymbol}</h1>
           <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{symbolInfo?.displayName ?? "Piyasa"}</div>
-          <div className="mt-2 hidden rounded-full bg-secondary p-0.5 md:inline-flex">
-            {TIMEFRAMES.map((tf) => (
-              <button key={tf} onClick={() => setTimeframe(tf)}
-                className={cn("rounded-full px-2.5 py-0.5 text-[11px] transition-colors", tf === timeframe ? "bg-card text-copper shadow-sm" : "text-muted-foreground hover:text-foreground")}>{tf}</button>
-            ))}
-          </div>
         </div>
         <div className="text-right">
           <div className="font-mono text-xl font-medium leading-none tabular-nums md:text-2xl">{mid != null ? formatNumber(mid, pipDigits) : "—"}</div>

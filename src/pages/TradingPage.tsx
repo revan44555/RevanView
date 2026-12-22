@@ -113,7 +113,7 @@ export function TradingPage() {
   // ── Vertical resize: chart vs bottom panel ──
   const [bottomPanelHeight, setBottomPanelHeight] = useState(() => {
     const saved = safeStorage.getItem("bottomPanelHeight");
-    return saved ? parseInt(saved, 10) : 220;
+    return saved ? parseInt(saved, 10) : 180;
   });
   const resizingRef = useRef(false);
   const resizeStartY = useRef(0);
@@ -294,6 +294,20 @@ export function TradingPage() {
         {showRightPanel && (
           <div className="axin-shelf hidden md:flex w-full md:w-[280px] xl:w-[320px] border-t md:border-t-0 md:border-l border-border flex-col bg-card overflow-hidden shrink-0 md:max-h-none">
             {rightPanel === "order" && (
+              <>
+              {/* Markets stay visible above the ticket when the screen is tall enough */}
+              <div className="hidden h-[34%] min-h-40 shrink-0 flex-col overflow-hidden border-b border-border [@media(min-height:760px)]:flex">
+                <WatchlistPanel
+                  symbols={symbols}
+                  ticks={ticks}
+                  selectedSymbol={selectedSymbol}
+                  onSelect={setSelectedSymbol}
+                  oneClick={oneClick}
+                  accountId={activeAccountId}
+                  isFeedConnected={isFeedConnected}
+                />
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <OrderPanel
                 symbol={selectedSymbol}
                 symbolInfo={symbolInfo}
@@ -308,6 +322,8 @@ export function TradingPage() {
                 onToggleMute={toggleSoundMute}
                 onOrderSuccess={onOrderSuccess}
               />
+              </div>
+              </>
             )}
             {rightPanel === "watchlist" && (
               <WatchlistPanel

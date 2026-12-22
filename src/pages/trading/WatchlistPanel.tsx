@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useCallback, useMemo } from "react";
 import { Star } from "lucide-react";
 import { usePlaceOrder } from "../../services/queries.ts";
 import { formatNumber, cn } from "../../lib/utils.ts";
+import { getPipDigits } from "./utils.ts";
 import { toast } from "../../services/toast.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
@@ -198,8 +199,8 @@ function GenericWatchlistPanel({
               {t ? (
                 <div className="flex items-center gap-1">
                   <div className="text-right font-mono">
-                    <div className="text-buy">{formatNumber(t.bid, 5)}</div>
-                    <div className="text-sell">{formatNumber(t.ask, 5)}</div>
+                    <div className="text-buy">{formatNumber(t.bid, getPipDigits(s as { tickSize?: number | string }, s.name))}</div>
+                    <div className="text-sell">{formatNumber(t.ask, getPipDigits(s as { tickSize?: number | string }, s.name))}</div>
                   </div>
                   {oneClick && (
                     <div className="hidden group-hover:flex flex-col gap-0.5 ml-1">
