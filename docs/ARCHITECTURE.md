@@ -128,7 +128,7 @@ The chart and bottom-panel code is split by responsibility:
 - `chart-history.ts`: scroll-triggered historical candle fetching and gap handling.
 - `chart-sync.ts`: visible calendar-time range synchronization for charts in the same workspace.
 - `MarketInfoPanels.tsx`: calendar and news tab presentation.
-- `ScriptWorkspacePanels.tsx`: local script draft editor (editing only; no script runtime) and Strategy Tester UI. The tester runs candle-price-action backtests through `src/services/backtest/backtest.worker.ts`; the engine, walk-forward and Monte Carlo logic live under `src/services/backtest/`. The panel still combines historical-range loading, worker lifecycle, controls and result presentation, so it is a candidate for a staged UI/hooks extraction.
+- `ScriptWorkspacePanels.tsx`: local script draft editor (editing only; no script runtime) and Strategy Tester UI. The tester runs candle-price-action backtests through `src/services/backtest/backtest.worker.ts`; the engine, walk-forward and Monte Carlo logic live under `src/services/backtest/`. The panel still combines historical-range loading, controls and result presentation, so it remains a candidate for staged UI extraction. `useBacktestWorker.ts` owns lazy worker creation, task correlation and cleanup; `backtest-formatters.ts` owns display-only formatting.
 - `mock-market-data.ts`: sample economic-calendar and news fixtures; these are not live feeds.
 - `useIndicators.ts`, `useChallengeLevels.ts`, `useNewsOverlay.ts`, `useSlTpDrag.ts`: isolated chart behavior hooks.
 
