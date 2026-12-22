@@ -130,8 +130,8 @@ toolbar and removable individually or in bulk from the chart context menu.
 - Entirely client-driven — the clock runs in the browser off the bundled data.
 
 ### 🧩 Script workspace
-- **Pine-style editor** in the bottom panel with a locally saved draft.
-- Script execution is not enabled yet; the **Strategy Tester** tab is an interface placeholder until a backtest runtime is implemented.
+- **Pine-style editor** in the bottom panel with a locally saved draft. The editor does not execute Pine Script yet.
+- **Strategy Tester** runs the built-in SMA-crossover backtest against the active chart history, with configurable position sizing, commission, slippage, stop-loss, take-profit and optional short entries. Results include net profit, win rate, profit factor, max drawdown and a trade ledger.
 
 ### 📓 Trade journal
 - Log entries per trade with notes, tags, an emotion and a rating, filterable by
@@ -234,7 +234,7 @@ marketing copy:
 | Trade journal | **Working** — entries persist to `localStorage`, scoped per account |
 | Session replay | **Working** — plays the bundled 1m history for the charted symbol with play/pause/speed/seek |
 | Trade calculator | Present in the code but never mounted |
-| Account state (balance, positions, orders) | In-memory — **resets on reload** |
+| Account state (balance, positions, orders, fills, closed trades) | **Browser-local persistence** — scoped to the current browser profile; not server-synced |
 | Drawings, chart prefs, templates, sound mute | Persisted in `localStorage` |
 
 ## How it works
