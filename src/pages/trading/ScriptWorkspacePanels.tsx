@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { fingerprintCandles, runBacktest, type BacktestResult, type BacktestStrategy } from "../../services/backtest/index.ts";
+import { fingerprintCandles, runBacktest, type BacktestResult } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -41,7 +41,6 @@ function formatCandleTime(value: number): string {
 }
 
 export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
-  const [strategy, setStrategy] = useState<BacktestStrategy>("CANDLE_ENGULFING");
   const [positionSize, setPositionSize] = useState(10);
   const [feeBps, setFeeBps] = useState(5);
   const [slippageBps, setSlippageBps] = useState(2);
@@ -53,14 +52,13 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
   const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
-  const configKey = [strategy, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
+  const configKey = [positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
 
   const run = () => {
     try {
       setError("");
       const nextResult = runBacktest(candles, {
-        strategy,
         initialCapital: 10_000,
         positionSize: positionSize / 100,
         feeRate: feeBps / 10_000,
