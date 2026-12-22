@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { candleEngulfingStrategy, fingerprintCandles, runBacktest, runWalkForward, runMonteCarlo, type BacktestResult, type WalkForwardResult, type MonteCarloResult } from "../../services/backtest/index.ts";
+import {
+  candleEngulfingStrategy,
+  fingerprintCandles,
+  type BacktestConfig,
+  type BacktestResult,
+  type WalkForwardConfig,
+  type WalkForwardResult,
+  type MonteCarloResult,
+} from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -31,20 +39,27 @@ type StrategyTesterPanelProps = {
   timeframe: string;
 };
 
+type WorkerRequest =
+  | { id: number; kind: "run"; candles: Candle[]; config: BacktestConfig }
+  | { id: number; kind: "walk-forward"; candles: Candle[]; config: BacktestConfig; walkForward: WalkForwardConfig }
+  | { id: number; kind: "monte-carlo"; result: BacktestResult };
+
+type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string };
+type PendingTask = { resolve: (value: unknown) => void; reject: (reason: Error) => void };
+
 const currency = (value: number) =>
   new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 
 function formatCandleTime(value: number): string {
-  // Lightweight Charts timestamps are seconds; some providers supply ms.
   const milliseconds = Math.abs(value) >= 1_000_000_000_000 ? value : value * 1000;
   return new Date(milliseconds).toLocaleString();
 }
 
 function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(0)}s`;
-  if (seconds < 3_600) return `${(seconds / 60).toFixed(1)}m`;
-  if (seconds < 86_400) return `${(seconds / 3_600).toFixed(1)}h`;
-  return `${(seconds / 86_400).toFixed(1)}d`;
+  if (seconds < 60) return seconds.toFixed(0) + "s";
+  if (seconds < 3_600) return (seconds / 60).toFixed(1) + "m";
+  if (seconds < 86_400) return (seconds / 3_600).toFixed(1) + "h";
+  return (seconds / 86_400).toFixed(1) + "d";
 }
 
 function equityPolyline(points: BacktestResult["equityCurve"]): string {
@@ -55,7 +70,7 @@ function equityPolyline(points: BacktestResult["equityCurve"]): string {
   return points.map((point, index) => {
     const x = points.length === 1 ? 500 : (index / (points.length - 1)) * 1000;
     const y = 178 - ((point.equity - min) / range) * 150;
-    return `${x},${y}`;
+    return x + "," + y;
   }).join(" ");
 }
 
@@ -63,14 +78,19 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [positionSize, setPositionSize] = useState(10);
   const [feeBps, setFeeBps] = useState(5);
   const [slippageBps, setSlippageBps] = useState(2);
-  const [entryOrderType, setEntryOrderType] = useState<"MARKET" | "LIMIT">("MARKET");
-  const [limitOffsetBps, setLimitOffsetBps] = useState(0);
-  const [maxVolumeParticipationPct, setMaxVolumeParticipationPct] = useState(10);
   const [stopLossPct, setStopLossPct] = useState(2);
   const [takeProfitPct, setTakeProfitPct] = useState(4);
   const [allowShort, setAllowShort] = useState(false);
+  const [entryOrderType, setEntryOrderType] = useState<"MARKET" | "LIMIT">("MARKET");
+  const [limitOffsetBps, setLimitOffsetBps] = useState(0);
+  const [applyVolumeCap, setApplyVolumeCap] = useState(false);
+  const [maxVolumeParticipationPct, setMaxVolumeParticipationPct] = useState(10);
   const [trainBars, setTrainBars] = useState(500);
   const [testBars, setTestBars] = useState(100);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [activeView, setActiveView] = useState<"overview" | "trades" | "validation">("overview");
+  const [busy, setBusy] = useState<"backtest" | "walk-forward" | "monte-carlo" | null>(null);
+  const [workerReady, setWorkerReady] = useState(false);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [walkForwardResult, setWalkForwardResult] = useState<WalkForwardResult | null>(null);
   const [walkForwardKey, setWalkForwardKey] = useState("");
@@ -79,290 +99,419 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
-  const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
-  const configKey = [candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, entryOrderType, limitOffsetBps, maxVolumeParticipationPct, stopLossPct, takeProfitPct, allowShort].join(":");
+  const workerRef = useRef<Worker | null>(null);
+  const pendingRef = useRef<Map<number, PendingTask>>(new Map());
+  const taskIdRef = useRef(0);
+
+  useEffect(() => {
+    const worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
+    workerRef.current = worker;
+    setWorkerReady(true);
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      const response = event.data;
+      const pending = pendingRef.current.get(response.id);
+      if (!pending) return;
+      pendingRef.current.delete(response.id);
+      if (response.ok) pending.resolve(response.result);
+      else pending.reject(new Error(response.error));
+    };
+    worker.onerror = () => {
+      const failure = new Error("Backtest worker stopped unexpectedly. Reload the tester and try again.");
+      for (const pending of pendingRef.current.values()) pending.reject(failure);
+      pendingRef.current.clear();
+      setWorkerReady(false);
+    };
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+      for (const pending of pendingRef.current.values()) pending.reject(new Error("Backtest panel closed."));
+      pendingRef.current.clear();
+    };
+  }, []);
+
+  const execute = <T,>(request: Omit<WorkerRequest, "id">): Promise<T> => {
+    const worker = workerRef.current;
+    if (!worker) return Promise.reject(new Error("Backtest worker is not ready yet."));
+    const id = ++taskIdRef.current;
+    return new Promise<T>((resolve, reject) => {
+      pendingRef.current.set(id, {
+        resolve: (value) => resolve(value as T),
+        reject,
+      });
+      worker.postMessage({ ...request, id } as WorkerRequest);
+    });
+  };
+
+  const candleFingerprint = useMemo(() => fingerprintCandles(candles), [candles]);
+  const dataKey = [symbol, timeframe, candleFingerprint].join(":");
+  const configKey = [
+    candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, stopLossPct,
+    takeProfitPct, allowShort, entryOrderType, limitOffsetBps,
+    applyVolumeCap ? maxVolumeParticipationPct : "no-volume-cap",
+  ].join(":");
   const walkForwardConfigKey = [dataKey, configKey, trainBars, testBars].join(":");
+  const monteCarloConfigKey = [dataKey, configKey, "1000", "12345"].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
   const currentWalkForwardResult = walkForwardKey === walkForwardConfigKey ? walkForwardResult : null;
-  const monteCarloConfigKey = [dataKey, configKey, "1000", "12345"].join(":");
   const currentMonteCarloResult = monteCarloKey === monteCarloConfigKey ? monteCarloResult : null;
+  const minBars = candleEngulfingStrategy.lookbackBars + 1;
+  const zeroVolumeBars = candles.filter((candle) => !Number.isFinite(candle.volume) || candle.volume <= 0).length;
+  const allVolumeMissing = candles.length > 0 && zeroVolumeBars === candles.length;
 
-  const run = () => {
+  const buildConfig = (): BacktestConfig => ({
+    initialCapital: 10_000,
+    positionSize: positionSize / 100,
+    feeRate: feeBps / 10_000,
+    slippageBps,
+    entryOrderType,
+    limitOffsetBps,
+    maxVolumeParticipationPct: applyVolumeCap ? maxVolumeParticipationPct : undefined,
+    stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
+    takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
+    allowShort,
+  });
+
+  const run = async () => {
+    setBusy("backtest");
+    setError("");
     try {
-      setError("");
-      const nextResult = runBacktest(candles, {
-        initialCapital: 10_000,
-        positionSize: positionSize / 100,
-        feeRate: feeBps / 10_000,
-        slippageBps,
-        entryOrderType,
-        limitOffsetBps,
-        maxVolumeParticipationPct,
-        stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
-        takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
-        allowShort,
-      }, candleEngulfingStrategy);
+      const nextResult = await execute<BacktestResult>({ kind: "run", candles, config: buildConfig() });
       setResult(nextResult);
       setResultKey(dataKey);
       setResultConfigKey(configKey);
+      setWalkForwardKey("");
+      setMonteCarloKey("");
+      setActiveView("overview");
     } catch (cause) {
       setResult(null);
       setError(cause instanceof Error ? cause.message : "Backtest could not be completed.");
+    } finally {
+      setBusy(null);
     }
   };
 
-  const runWalkForwardEvaluation = () => {
+  const runWalkForwardEvaluation = async () => {
+    setBusy("walk-forward");
+    setError("");
     try {
-      setError("");
-      const evaluation = runWalkForward(candles, {
-        initialCapital: 10_000,
-        positionSize: positionSize / 100,
-        feeRate: feeBps / 10_000,
-        slippageBps,
-        entryOrderType,
-        limitOffsetBps,
-        maxVolumeParticipationPct,
-        stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
-        takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
-        allowShort,
-      }, { trainBars, testBars }, candleEngulfingStrategy);
+      const evaluation = await execute<WalkForwardResult>({
+        kind: "walk-forward",
+        candles,
+        config: buildConfig(),
+        walkForward: { trainBars, testBars },
+      });
       setWalkForwardResult(evaluation);
       setWalkForwardKey(walkForwardConfigKey);
+      setActiveView("validation");
     } catch (cause) {
       setWalkForwardResult(null);
       setError(cause instanceof Error ? cause.message : "Walk-forward evaluation could not be completed.");
+    } finally {
+      setBusy(null);
     }
   };
 
-  const runMonteCarloEvaluation = () => {
+  const runMonteCarloEvaluation = async () => {
     if (!currentResult) return;
+    setBusy("monte-carlo");
+    setError("");
     try {
-      setError("");
-      const evaluation = runMonteCarlo(currentResult, { simulations: 1_000, seed: 12_345 });
+      const evaluation = await execute<MonteCarloResult>({ kind: "monte-carlo", result: currentResult });
       setMonteCarloResult(evaluation);
       setMonteCarloKey(monteCarloConfigKey);
+      setActiveView("validation");
     } catch (cause) {
       setMonteCarloResult(null);
       setError(cause instanceof Error ? cause.message : "Monte Carlo analysis could not be completed.");
+    } finally {
+      setBusy(null);
     }
   };
 
   const metrics = currentResult ? [
     ["Net profit", currency(currentResult.netProfit)],
+    ["Return", (currentResult.netProfitPct * 100).toFixed(2) + "%"],
     ["Win rate", (currentResult.winRate * 100).toFixed(1) + "%"],
-    ["Net profit factor", Number.isFinite(currentResult.netProfitFactor) ? currentResult.netProfitFactor.toFixed(2) : "∞"],
-    ["Gross profit factor", Number.isFinite(currentResult.grossProfitFactor) ? currentResult.grossProfitFactor.toFixed(2) : "∞"],
+    ["Profit factor", Number.isFinite(currentResult.netProfitFactor) ? currentResult.netProfitFactor.toFixed(2) : "∞"],
     ["Max drawdown", (currentResult.maxDrawdown * 100).toFixed(2) + "%"],
     ["Trades", String(currentResult.totalTrades)],
     ["Final equity", currency(currentResult.finalEquity)],
-    ["Total fees", currency(currentResult.totalFees)],
-    ["Average win", currency(currentResult.averageWin)],
-    ["Average loss", currency(currentResult.averageLoss)],
-    ["Expectancy / trade", currency(currentResult.expectancy)],
-    ["Average duration", formatDuration(currentResult.averageTradeDuration)],
-    ["Long / Short", `${currentResult.longTrades} / ${currentResult.shortTrades}`],
-    ["Exposure", (currentResult.exposurePct * 100).toFixed(1) + "%"],
-    ["Max win / loss streak", `${currentResult.maxConsecutiveWins} / ${currentResult.maxConsecutiveLosses}`],
+    ["Fees", currency(currentResult.totalFees)],
   ] : [];
 
+  const inputClass = "mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground outline-none focus:border-primary";
+  const labelClass = "block min-w-0 text-xs text-muted-foreground";
+
   return (
-    <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="font-semibold">{candleEngulfingStrategy.name} backtest</div>
-          <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · {entryOrderType.toLowerCase()} entry</div>
+    <div className="flex h-full min-h-[360px] min-w-0 flex-col gap-4 overflow-y-auto overscroll-contain bg-background p-3 pb-6 text-sm sm:p-4 lg:p-5">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-foreground sm:text-lg">Strategy Tester</h2>
+            <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Candle engulfing</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{symbol} · {timeframe} · {candles.length.toLocaleString()} loaded candles · $10,000 virtual capital</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Uses completed raw OHLCV candles only. Chart indicators are not used by this strategy.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
-            Run backtest
-          </button>
-          <button onClick={runWalkForwardEvaluation} disabled={candles.length <= trainBars} className="rounded border border-border px-3 py-1.5 font-medium disabled:opacity-40">
-            Run OOS validation
-          </button>
-          <button onClick={runMonteCarloEvaluation} disabled={!currentResult} className="rounded border border-border px-3 py-1.5 font-medium disabled:opacity-40">
-            Run Monte Carlo
-          </button>
-        </div>
-      </div>
+        <button
+          type="button"
+          onClick={run}
+          disabled={!workerReady || busy !== null || candles.length < minBars}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+        >
+          {busy === "backtest" ? "Running backtest…" : "Run backtest"}
+        </button>
+      </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-        {[
-          { label: "Position %", value: positionSize, set: setPositionSize, min: 1, max: 100 },
-          { label: "Fee (bps)", value: feeBps, set: setFeeBps, min: 0, max: 500 },
-          { label: "Slippage (bps)", value: slippageBps, set: setSlippageBps, min: 0, max: 1000 },
-          { label: "Stop loss %", value: stopLossPct, set: setStopLossPct, min: 0, max: 99 },
-          { label: "Take profit %", value: takeProfitPct, set: setTakeProfitPct, min: 0, max: 99 },
-        ].map((field) => (
-          <label key={field.label} className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-            {field.label}
-            <input type="number" min={field.min} max={field.max} value={field.value}
-              onChange={(event) => field.set(Number(event.target.value))}
-              className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
-          </label>
-        ))}
-        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-          OOS train bars
-          <input type="number" min={1} max={100000} value={trainBars}
-            onChange={(event) => setTrainBars(Math.floor(Math.max(1, Number(event.target.value) || 1)))}
-            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-          OOS test bars
-          <input type="number" min={1} max={100000} value={testBars}
-            onChange={(event) => setTestBars(Math.floor(Math.max(1, Number(event.target.value) || 1)))}
-            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-          Entry order
-          <select value={entryOrderType} onChange={(event) => setEntryOrderType(event.target.value as "MARKET" | "LIMIT")}
-            className="h-7 w-full rounded border border-border bg-background px-2 text-xs text-foreground">
-            <option value="MARKET">Market</option>
-            <option value="LIMIT">Limit · one-bar IOC</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-          Limit offset (bps)
-          <input type="number" min={0} max={9999} value={limitOffsetBps}
-            onChange={(event) => setLimitOffsetBps(Math.max(0, Math.min(9999, Number(event.target.value) || 0)))}
-            disabled={entryOrderType !== "LIMIT"}
-            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground disabled:opacity-40" />
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-          Max volume participation %
-          <input type="number" min={1} max={100} value={maxVolumeParticipationPct}
-            onChange={(event) => setMaxVolumeParticipationPct(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
-            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
-        </label>
-        <label className="flex items-end gap-2 text-[10px] text-muted-foreground">
-          <input type="checkbox" checked={allowShort} onChange={(event) => setAllowShort(event.target.checked)} />
-          Allow shorts
-        </label>
-      </div>
-
-      {result && !currentResult && !error && <div className="text-[10px] text-muted-foreground">Chart data or backtest parameters changed. Run the backtest again to refresh these results.</div>}
-      {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
-      {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Run the candle-engulfing price-action simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
-
-      {currentMonteCarloResult && (
-        <section className="rounded border border-border p-2" aria-label="Monte Carlo trade bootstrap results">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold">Monte Carlo · Trade bootstrap</span>
-            <span className="text-[10px] text-muted-foreground">{currentMonteCarloResult.simulations.toLocaleString()} simulations · seed {currentMonteCarloResult.seed} · {currentMonteCarloResult.sampleSize} trades / path</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              ["Ending equity · median", currency(currentMonteCarloResult.endingEquity.median)],
-              ["Ending equity · 5th pct", currency(currentMonteCarloResult.endingEquity.p5)],
-              ["Ending equity · 95th pct", currency(currentMonteCarloResult.endingEquity.p95)],
-              ["Ending equity · mean", currency(currentMonteCarloResult.endingEquity.mean)],
-              ["Max DD · median", (currentMonteCarloResult.maxDrawdownPct.median * 100).toFixed(2) + "%"],
-              ["Max DD · 95th pct", (currentMonteCarloResult.maxDrawdownPct.p95 * 100).toFixed(2) + "%"],
-              ["Probability of loss", (currentMonteCarloResult.probabilityOfLossPct * 100).toFixed(1) + "%"],
-              ["Probability DD > 20%", (currentMonteCarloResult.probabilityOfDrawdownOver20Pct * 100).toFixed(1) + "%"],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded border border-border px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">{label}</div>
-                <div className="font-mono font-semibold">{value}</div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">Trade outcomes are sampled with replacement and compounded using the configured position fraction. This is a close-to-close trade-sequence bootstrap; it does not model intratrade drawdown, changing market regimes, serial dependence, or altered live execution.</p>
+      {candles.length < minBars ? (
+        <section role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+          <h3 className="font-semibold text-foreground">Not enough historical candles</h3>
+          <p className="mt-1 text-xs text-muted-foreground">This chart currently provides {candles.length} bars. The selected strategy needs at least {minBars}. Load more chart history, then run the test again.</p>
         </section>
-      )}
-      {currentWalkForwardResult && (
-        <section className="rounded border border-border p-2" aria-label="Walk-forward out-of-sample results">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold">Walk-forward · Out-of-sample</span>
-            <span className="text-[10px] text-muted-foreground">{currentWalkForwardResult.outOfSample.foldCount} chronological folds · {trainBars} warm-up / {testBars} test bars</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              ["OOS net P&L", currency(currentWalkForwardResult.outOfSample.netProfit)],
-              ["OOS win rate", (currentWalkForwardResult.outOfSample.winRate * 100).toFixed(1) + "%"],
-              ["OOS net PF", Number.isFinite(currentWalkForwardResult.outOfSample.netProfitFactor) ? currentWalkForwardResult.outOfSample.netProfitFactor.toFixed(2) : "∞"],
-              ["OOS trades", String(currentWalkForwardResult.outOfSample.totalTrades)],
-              ["Avg fold return", (currentWalkForwardResult.outOfSample.averageFoldReturnPct * 100).toFixed(2) + "%"],
-              ["Worst fold DD", (currentWalkForwardResult.outOfSample.worstFoldDrawdown * 100).toFixed(2) + "%"],
-              ["OOS fees", currency(currentWalkForwardResult.outOfSample.totalFees)],
-              ["Avg net / trade", currency(currentWalkForwardResult.outOfSample.averageTradeNetPnl)],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded border border-border px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">{label}</div>
-                <div className="font-mono font-semibold">{value}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[460px] text-[10px]">
-              <thead className="text-muted-foreground">
-                <tr className="border-b border-border text-left"><th className="py-1">Fold</th><th>Test start</th><th>Test end</th><th>Trades</th><th>Net P&L</th><th>Max DD</th></tr>
-              </thead>
-              <tbody>
-                {currentWalkForwardResult.folds.map((fold) => (
-                  <tr key={fold.index} className="border-b border-border/50">
-                    <td className="py-1">{fold.index}</td>
-                    <td>{formatCandleTime(fold.testStartTime)}</td>
-                    <td>{formatCandleTime(fold.testEndTime)}</td>
-                    <td>{fold.result.totalTrades}</td>
-                    <td className="font-mono">{currency(fold.result.netProfit)}</td>
-                    <td className="font-mono">{(fold.result.maxDrawdown * 100).toFixed(2)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">Each fold starts with the configured initial capital and closes any open position at its final test candle. The strategy is fixed across folds; the warm-up window supplies signal history and does not train or optimize parameters.</p>
-        </section>
-      )}
-      {currentResult && (
-        <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-            {metrics.map(([label, value]) => (
-              <div key={label} className="rounded border border-border px-2 py-1.5">
-                <div className="text-[10px] text-muted-foreground">{label}</div>
-                <div className="font-mono font-semibold">{value}</div>
-              </div>
-            ))}
-          </div>
-          <section aria-label="Backtest equity curve" className="rounded border border-border p-2">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-[10px] font-semibold">Equity curve</span>
-              <span className="font-mono text-[10px] text-muted-foreground">{currency(currentResult.initialCapital)} → {currency(currentResult.finalEquity)}</span>
+      ) : (
+        <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-foreground">Execution settings</h3>
+              <p className="text-[11px] text-muted-foreground">Essential controls first. Advanced execution and validation options are collapsed by default.</p>
             </div>
-            <svg viewBox="0 0 1000 200" role="img" aria-label="Backtest equity over time" className="h-32 w-full overflow-visible text-primary">
-              <line x1="0" y1="178" x2="1000" y2="178" stroke="currentColor" strokeOpacity="0.18" strokeDasharray="4 6" />
-              <polyline points={equityPolyline(currentResult.equityCurve)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </section>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-[10px]">
-              <thead className="text-muted-foreground">
-                <tr className="border-b border-border text-left">
-                  <th className="py-1">Side</th><th>Entry</th><th>Exit</th><th>Entry type</th><th>Fill %</th><th>Entry price</th><th>Exit price</th><th>Gross P&L</th><th>Fees</th><th>Net P&L</th><th>Reason</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentResult.trades.slice(-20).reverse().map((trade, index) => (
-                  <tr key={trade.entryTime + "-" + index} className="border-b border-border/50">
-                    <td className={trade.side === "LONG" ? "py-1 text-buy" : "py-1 text-sell"}>{trade.side}</td>
-                    <td>{formatCandleTime(trade.entryTime)}</td>
-                    <td>{formatCandleTime(trade.exitTime)}</td>
-                    <td>{trade.entryOrderType}</td>
-                    <td className="font-mono">{(trade.filledPct * 100).toFixed(1)}%</td>
-                    <td className="font-mono">{trade.entryPrice.toFixed(4)}</td>
-                    <td className="font-mono">{trade.exitPrice.toFixed(4)}</td>
-                    <td className={trade.grossPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.grossPnl)}</td>
-                    <td className="font-mono">{currency(trade.fees)}</td>
-                    <td className={trade.netPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.netPnl)}</td>
-                    <td>{trade.exitReason.replaceAll("_", " ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <span className="shrink-0 rounded-md bg-secondary px-2 py-1 text-[10px] text-muted-foreground">Market simulation</span>
           </div>
-          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Signals use a two-candle engulfing price-action rule inside the independent backtest engine. Chart indicators are not imported, called, or used by Backtest. OHLC drawdown is an estimate because candles do not reveal tick order. Entry fills are volume-capped; unfilled IOC quantity is cancelled. Exit liquidity and tick-level fills are not modeled. Pine Script execution and parameter optimization are not included.</div>
-        </>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            <label className={labelClass}>Position size (%)
+              <input className={inputClass} type="number" min={1} max={100} value={positionSize} onChange={(event) => setPositionSize(Math.min(100, Math.max(1, Number(event.target.value) || 1)))} />
+            </label>
+            <label className={labelClass}>Fee (bps)
+              <input className={inputClass} type="number" min={0} max={500} value={feeBps} onChange={(event) => setFeeBps(Math.min(500, Math.max(0, Number(event.target.value) || 0)))} />
+            </label>
+            <label className={labelClass}>Slippage (bps)
+              <input className={inputClass} type="number" min={0} max={9999} value={slippageBps} onChange={(event) => setSlippageBps(Math.min(9999, Math.max(0, Number(event.target.value) || 0)))} />
+            </label>
+            <label className={labelClass}>Stop loss (%)
+              <input className={inputClass} type="number" min={0} max={99} value={stopLossPct} onChange={(event) => setStopLossPct(Math.min(99, Math.max(0, Number(event.target.value) || 0)))} />
+              <span className="mt-1 block text-[10px]">0 disables stop-loss</span>
+            </label>
+            <label className={labelClass}>Take profit (%)
+              <input className={inputClass} type="number" min={0} max={99} value={takeProfitPct} onChange={(event) => setTakeProfitPct(Math.min(99, Math.max(0, Number(event.target.value) || 0)))} />
+              <span className="mt-1 block text-[10px]">0 disables take-profit</span>
+            </label>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <label className="flex min-h-10 items-center gap-2 text-xs text-foreground">
+              <input type="checkbox" checked={allowShort} onChange={(event) => setAllowShort(event.target.checked)} className="h-4 w-4 accent-primary" />
+              Allow short trades
+            </label>
+            <button type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((open) => !open)} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-secondary">
+              {advancedOpen ? "Hide advanced settings" : "Advanced settings"}
+            </button>
+          </div>
+
+          {advancedOpen && (
+            <div className="mt-3 grid grid-cols-1 gap-3 rounded-lg bg-secondary/40 p-3 sm:grid-cols-2 xl:grid-cols-4">
+              <label className={labelClass}>Entry order
+                <select className={inputClass} value={entryOrderType} onChange={(event) => setEntryOrderType(event.target.value as "MARKET" | "LIMIT")}>
+                  <option value="MARKET">Market</option>
+                  <option value="LIMIT">Limit · one-bar IOC</option>
+                </select>
+              </label>
+              <label className={labelClass}>Limit offset (bps)
+                <input className={inputClass} type="number" min={0} max={9999} disabled={entryOrderType !== "LIMIT"} value={limitOffsetBps} onChange={(event) => setLimitOffsetBps(Math.min(9999, Math.max(0, Number(event.target.value) || 0)))} />
+              </label>
+              <label className={labelClass}>OOS warm-up bars
+                <input className={inputClass} type="number" min={2} max={100000} value={trainBars} onChange={(event) => setTrainBars(Math.max(2, Math.floor(Number(event.target.value) || 2)))} />
+              </label>
+              <label className={labelClass}>OOS test bars
+                <input className={inputClass} type="number" min={1} max={100000} value={testBars} onChange={(event) => setTestBars(Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
+              </label>
+              <div className="sm:col-span-2 xl:col-span-4">
+                <label className="flex min-h-10 items-center gap-2 text-xs text-foreground">
+                  <input type="checkbox" checked={applyVolumeCap} onChange={(event) => setApplyVolumeCap(event.target.checked)} className="h-4 w-4 accent-primary" />
+                  Enforce maximum volume participation
+                </label>
+                <p className="text-[10px] text-muted-foreground">Off by default. If enabled, entries are capped at the selected share of the execution candle’s reported volume. This avoids silently blocking every trade when a provider reports missing/zero volume.</p>
+                {applyVolumeCap && (
+                  <label className={labelClass + " mt-2 max-w-xs"}>Maximum volume participation (%)
+                    <input className={inputClass} type="number" min={1} max={100} value={maxVolumeParticipationPct} onChange={(event) => setMaxVolumeParticipationPct(Math.min(100, Math.max(1, Number(event.target.value) || 1)))} />
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
       )}
+
+      {allVolumeMissing && (
+        <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-foreground">
+          Volume is zero or unavailable on every loaded candle. Volume participation is disabled by default. If you enable its cap, entries can be blocked; verify the selected data provider before interpreting results.
+        </div>
+      )}
+      {candles.length > 0 && zeroVolumeBars > 0 && !allVolumeMissing && (
+        <p className="text-[11px] text-muted-foreground">{zeroVolumeBars.toLocaleString()} candles have zero or unavailable volume. The volume cap is currently {applyVolumeCap ? "enabled" : "disabled"}.</p>
+      )}
+
+      {error && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">{error}</div>}
+      {result && !currentResult && !error && <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-foreground">The chart data or execution settings changed. Run the backtest again; previous results are intentionally marked stale.</div>}
+
+      <div className="flex min-w-0 gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1">
+        {([
+          ["overview", "Overview"],
+          ["trades", "Trades"],
+          ["validation", "Validation"],
+        ] as const).map(([view, label]) => (
+          <button key={view} type="button" onClick={() => setActiveView(view)} className={"min-h-10 shrink-0 rounded-md px-4 text-xs font-medium transition-colors " + (activeView === view ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeView === "overview" && (
+        <div className="space-y-3">
+          {!currentResult && (
+            <section className="rounded-xl border border-dashed border-border bg-card/50 p-5 text-center">
+              <h3 className="font-semibold text-foreground">No backtest results yet</h3>
+              <p className="mx-auto mt-1 max-w-lg text-xs text-muted-foreground">Choose your execution settings and run the simulation. It will use the currently loaded {candles.length.toLocaleString()} candles for {symbol} ({timeframe}).</p>
+              {candles.length >= minBars && <button type="button" onClick={run} disabled={busy !== null || !workerReady} className="mt-3 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-45">{busy === "backtest" ? "Running…" : "Run backtest"}</button>}
+            </section>
+          )}
+          {currentResult && (
+            <>
+              {currentResult.totalTrades === 0 && (
+                <section role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
+                  <h3 className="text-sm font-semibold text-foreground">No trades were generated</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">{allVolumeMissing && applyVolumeCap ? "The volume cap is enabled but the loaded data has no usable volume. Disable the cap or choose a data source with volume." : "The candle-engulfing price-action rule did not produce an executable entry in this sample. Try loading more history or checking another symbol/timeframe. This is not an execution error."}</p>
+                </section>
+              )}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                {metrics.map(([label, value]) => (
+                  <div key={label} className="min-w-0 rounded-xl border border-border bg-card p-3">
+                    <div className="text-[10px] text-muted-foreground">{label}</div>
+                    <div className="mt-1 truncate font-mono text-base font-semibold text-foreground sm:text-lg">{value}</div>
+                  </div>
+                ))}
+              </div>
+              <section aria-label="Backtest equity curve" className="rounded-xl border border-border bg-card p-3 sm:p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-foreground">Equity curve</span>
+                  <span className="font-mono text-xs text-muted-foreground">{currency(currentResult.initialCapital)} → {currency(currentResult.finalEquity)}</span>
+                </div>
+                <svg viewBox="0 0 1000 200" role="img" aria-label="Backtest equity over time" className="h-36 w-full overflow-visible text-primary sm:h-48">
+                  <line x1="0" y1="178" x2="1000" y2="178" stroke="currentColor" strokeOpacity="0.18" strokeDasharray="4 6" />
+                  <polyline points={equityPolyline(currentResult.equityCurve)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                </svg>
+                <p className="mt-1 text-[10px] text-muted-foreground">OHLC-based estimate; not tick-level execution or a guarantee of live results.</p>
+              </section>
+            </>
+          )}
+        </div>
+      )}
+
+      {activeView === "trades" && (
+        <section className="min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="font-semibold text-foreground">Trade ledger</h3>
+            <span className="text-[11px] text-muted-foreground">{currentResult ? currentResult.totalTrades + " trades" : "Run a backtest first"}</span>
+          </div>
+          {!currentResult || currentResult.trades.length === 0 ? (
+            <p className="py-6 text-center text-xs text-muted-foreground">No trades to display.</p>
+          ) : (
+            <>
+              <div className="space-y-2 md:hidden">
+                {currentResult.trades.slice().reverse().map((trade, index) => (
+                  <article key={trade.entryTime + "-" + index} className="rounded-lg border border-border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={"text-xs font-semibold " + (trade.side === "LONG" ? "text-buy" : "text-sell")}>{trade.side}</span>
+                      <span className={"font-mono text-sm font-semibold " + (trade.netPnl >= 0 ? "text-success" : "text-destructive")}>{currency(trade.netPnl)}</span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+                      <div><span className="text-muted-foreground">Entry</span><div className="font-mono text-foreground">{trade.entryPrice.toFixed(4)}</div></div>
+                      <div><span className="text-muted-foreground">Exit</span><div className="font-mono text-foreground">{trade.exitPrice.toFixed(4)}</div></div>
+                      <div><span className="text-muted-foreground">Opened</span><div className="text-foreground">{formatCandleTime(trade.entryTime)}</div></div>
+                      <div><span className="text-muted-foreground">Closed</span><div className="text-foreground">{formatCandleTime(trade.exitTime)}</div></div>
+                      <div><span className="text-muted-foreground">Fees</span><div className="font-mono text-foreground">{currency(trade.fees)}</div></div>
+                      <div><span className="text-muted-foreground">Exit reason</span><div className="text-foreground">{trade.exitReason.replaceAll("_", " ")}</div></div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[760px] text-xs">
+                  <thead className="text-left text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Side</th><th>Entry time</th><th>Exit time</th><th>Entry</th><th>Exit</th><th>Fees</th><th>Net P&L</th><th>Reason</th></tr></thead>
+                  <tbody>{currentResult.trades.slice().reverse().map((trade, index) => (
+                    <tr key={trade.entryTime + "-" + index} className="border-b border-border/60">
+                      <td className={"py-2 " + (trade.side === "LONG" ? "text-buy" : "text-sell")}>{trade.side}</td>
+                      <td>{formatCandleTime(trade.entryTime)}</td><td>{formatCandleTime(trade.exitTime)}</td>
+                      <td className="font-mono">{trade.entryPrice.toFixed(4)}</td><td className="font-mono">{trade.exitPrice.toFixed(4)}</td><td className="font-mono">{currency(trade.fees)}</td>
+                      <td className={"font-mono " + (trade.netPnl >= 0 ? "text-success" : "text-destructive")}>{currency(trade.netPnl)}</td><td>{trade.exitReason.replaceAll("_", " ")}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {activeView === "validation" && (
+        <div className="space-y-3">
+          <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h3 className="font-semibold text-foreground">Out-of-sample validation</h3><p className="text-[11px] text-muted-foreground">Chronological folds · no parameter fitting or optimizer.</p></div>
+              <button type="button" onClick={runWalkForwardEvaluation} disabled={busy !== null || !workerReady || candles.length <= trainBars} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-40">{busy === "walk-forward" ? "Validating…" : "Run walk-forward"}</button>
+            </div>
+            {currentWalkForwardResult ? (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  ["OOS net P&L", currency(currentWalkForwardResult.outOfSample.netProfit)],
+                  ["OOS win rate", (currentWalkForwardResult.outOfSample.winRate * 100).toFixed(1) + "%"],
+                  ["OOS profit factor", Number.isFinite(currentWalkForwardResult.outOfSample.netProfitFactor) ? currentWalkForwardResult.outOfSample.netProfitFactor.toFixed(2) : "∞"],
+                  ["OOS trades", String(currentWalkForwardResult.outOfSample.totalTrades)],
+                  ["Average fold return", (currentWalkForwardResult.outOfSample.averageFoldReturnPct * 100).toFixed(2) + "%"],
+                  ["Worst fold drawdown", (currentWalkForwardResult.outOfSample.worstFoldDrawdown * 100).toFixed(2) + "%"],
+                  ["Fees", currency(currentWalkForwardResult.outOfSample.totalFees)],
+                  ["Folds", String(currentWalkForwardResult.outOfSample.foldCount)],
+                ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><div className="text-[10px] text-muted-foreground">{label}</div><div className="mt-1 font-mono font-semibold text-foreground">{value}</div></div>)}
+              </div>
+            ) : <p className="mt-3 text-xs text-muted-foreground">Set warm-up and test window sizes in Advanced settings, then run the evaluation. Current loaded bars: {candles.length}.</p>}
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h3 className="font-semibold text-foreground">Monte Carlo · trade bootstrap</h3><p className="text-[11px] text-muted-foreground">1,000 reproducible trade-sequence simulations.</p></div>
+              <button type="button" onClick={runMonteCarloEvaluation} disabled={busy !== null || !workerReady || !currentResult || currentResult.totalTrades === 0} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-40">{busy === "monte-carlo" ? "Simulating…" : "Run Monte Carlo"}</button>
+            </div>
+            {currentMonteCarloResult ? (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  ["Median ending equity", currency(currentMonteCarloResult.endingEquity.median)],
+                  ["5th percentile", currency(currentMonteCarloResult.endingEquity.p5)],
+                  ["95th percentile", currency(currentMonteCarloResult.endingEquity.p95)],
+                  ["Mean ending equity", currency(currentMonteCarloResult.endingEquity.mean)],
+                  ["Median max DD", (currentMonteCarloResult.maxDrawdownPct.median * 100).toFixed(2) + "%"],
+                  ["95th pct max DD", (currentMonteCarloResult.maxDrawdownPct.p95 * 100).toFixed(2) + "%"],
+                  ["Probability of loss", (currentMonteCarloResult.probabilityOfLossPct * 100).toFixed(1) + "%"],
+                  ["Probability DD > 20%", (currentMonteCarloResult.probabilityOfDrawdownOver20Pct * 100).toFixed(1) + "%"],
+                ].map(([label, value]) => <div key={label} className="rounded-lg border border-border p-3"><div className="text-[10px] text-muted-foreground">{label}</div><div className="mt-1 font-mono font-semibold text-foreground">{value}</div></div>)}
+              </div>
+            ) : <p className="mt-3 text-xs text-muted-foreground">Run a backtest with at least one closed trade first. Results are a close-to-close bootstrap, not a tick-level risk model.</p>}
+          </section>
+
+          {currentWalkForwardResult && (
+            <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
+              <h3 className="mb-2 font-semibold text-foreground">Walk-forward folds</h3>
+              <div className="space-y-2 md:hidden">
+                {currentWalkForwardResult.folds.map((fold) => <article key={fold.index} className="rounded-lg border border-border p-3 text-xs"><div className="flex justify-between"><strong>Fold {fold.index}</strong><strong className="font-mono">{currency(fold.result.netProfit)}</strong></div><p className="mt-1 text-muted-foreground">{formatCandleTime(fold.testStartTime)} – {formatCandleTime(fold.testEndTime)}</p><p className="mt-1">Trades: {fold.result.totalTrades} · Max DD: {(fold.result.maxDrawdown * 100).toFixed(2)}%</p></article>)}
+              </div>
+              <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[540px] text-xs"><thead className="text-left text-muted-foreground"><tr className="border-b border-border"><th className="py-2">Fold</th><th>Test start</th><th>Test end</th><th>Trades</th><th>Net P&L</th><th>Max DD</th></tr></thead><tbody>{currentWalkForwardResult.folds.map((fold) => <tr key={fold.index} className="border-b border-border/60"><td className="py-2">{fold.index}</td><td>{formatCandleTime(fold.testStartTime)}</td><td>{formatCandleTime(fold.testEndTime)}</td><td>{fold.result.totalTrades}</td><td className="font-mono">{currency(fold.result.netProfit)}</td><td className="font-mono">{(fold.result.maxDrawdown * 100).toFixed(2)}%</td></tr>)}</tbody></table></div>
+              <p className="mt-2 text-[10px] text-muted-foreground">The strategy remains fixed across folds. Warm-up bars supply history; they are not used for parameter training.</p>
+            </section>
+          )}
+        </div>
+      )}
+
+      <footer className="border-t border-border pt-3 text-[10px] leading-relaxed text-muted-foreground">
+        Backtests use the currently loaded chart candles and a built-in candle-engulfing price-action rule. Market entries fill at the next candle open; fees and slippage are simulated. OHLC cannot reconstruct intrabar tick order. Limit orders are one-bar IOC. Pine Script execution, parameter optimization, funding, order-book depth and live execution are not included.
+      </footer>
     </div>
   );
 }
