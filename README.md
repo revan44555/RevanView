@@ -6,11 +6,11 @@
 
 Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · script editor · strategy tester · order ticket · built-in paper-trading engine, seeded with **real** market history.
 
-[![CI](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml/badge.svg)](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml)
+[![CI](https://github.com/revan44555/RevanView/actions/workflows/ci.yml/badge.svg)](https://github.com/revan44555/RevanView/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.12-brightgreen.svg)](https://nodejs.org)
 
-**[▶ Live demo](https://dylanpersonguy.github.io/OpenCharts/)** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**[▶ Live demo](https://revan44555.github.io/RevanView/)** · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ![OpenCharts trading terminal](docs/screenshot.png)
 
@@ -161,19 +161,19 @@ toolbar and removable individually or in bulk from the chart context menu.
 > ```bash
 > npm install && npm run build:lib && npm pack
 > # then, in your app:
-> npm install /path/to/OpenCharts/dylanpersonguy-opencharts-0.3.0.tgz
+> npm install /path/to/RevanView/revanview-0.3.0.tgz
 > ```
 >
 > Once it is published, this becomes:
 
 ```bash
-npm install @dylanpersonguy/opencharts
+npm install revanview
 ```
 
 ```tsx
-import { OpenChartsProvider, Terminal } from "@dylanpersonguy/opencharts";
-import { createDemoAdapter } from "@dylanpersonguy/opencharts/demo";
-import "@dylanpersonguy/opencharts/style.css";
+import { OpenChartsProvider, Terminal } from "revanview";
+import { createDemoAdapter } from "revanview/demo";
+import "revanview/style.css";
 
 export function TradingScreen() {
   return (
@@ -361,7 +361,7 @@ src/
 │     ├─ chart-history.ts    # historical candle loading
 │     ├─ chart-sync.ts       # shared time-range synchronization
 │     ├─ MarketInfoPanels.tsx # calendar and news panels
-│     ├─ ScriptWorkspacePanels.tsx # script editor and tester placeholder
+│     ├─ ScriptWorkspacePanels.tsx # local script draft editor and Strategy Tester UI
 │     ├─ mock-market-data.ts # explicitly labelled sample fixtures
 │     └─ use*.ts             # focused chart behavior hooks
 ├─ lib/
@@ -532,7 +532,7 @@ hand it to the provider, and the whole terminal — chart, order ticket, positio
 replay — runs against your backend.
 
 ```tsx
-import { OpenChartsProvider, Terminal, type OpenChartsAdapter } from "@dylanpersonguy/opencharts";
+import { OpenChartsProvider, Terminal, type OpenChartsAdapter } from "revanview";
 
 const adapter: OpenChartsAdapter = {
   name: "my-broker",
@@ -588,7 +588,7 @@ A conformance suite ships with the project and checks the things that fail
 quietly:
 
 ```ts
-import { runAdapterConformance } from "@dylanpersonguy/opencharts/conformance";
+import { runAdapterConformance } from "revanview/conformance";
 
 runAdapterConformance("my-broker", () => createMyAdapter(), { symbol: "BTCUSD" });
 ```
@@ -663,7 +663,7 @@ Order fills, rejections and their reasons, and validation warnings come
 through one stream:
 
 ```tsx
-import { onNotification } from "@dylanpersonguy/opencharts";
+import { onNotification } from "revanview";
 
 const stop = onNotification((n) => myToaster.show(n.title, n.message, n.type));
 ```
@@ -758,7 +758,7 @@ Raising the fee later forces every user to approve again; the terminal explains 
 ### Use the adapter in your own app
 
 ```tsx
-import { OpenChartsProvider, Terminal } from "@dylanpersonguy/opencharts";
+import { OpenChartsProvider, Terminal } from "revanview";
 import { createHyperliquidAdapter } from "./hyperliquid/adapter";
 import { ComplianceGate } from "./hyperliquid/compliance";
 import { HyperliquidShell } from "./hyperliquid/ui/HyperliquidShell";
