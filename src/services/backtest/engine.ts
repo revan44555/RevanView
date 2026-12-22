@@ -10,6 +10,12 @@ export type BacktestConfig = {
   positionSize: number;
   feeRate: number;
   slippageBps: number;
+  /** Entry order type. LIMIT orders are one-bar IOC orders based on the signal bar close. */
+  entryOrderType?: "MARKET" | "LIMIT";
+  /** Limit price offset from signal-bar close in basis points; positive buys higher / sells lower. */
+  limitOffsetBps?: number;
+  /** Maximum fraction of the execution candle's reported volume available to this simulated order. */
+  maxVolumeParticipationPct?: number;
   stopLossPct?: number;
   takeProfitPct?: number;
   allowShort?: boolean;
@@ -29,6 +35,9 @@ export type BacktestTrade = {
   netPnl: number;
   returnPct: number;
   exitReason: "SIGNAL" | "STOP_LOSS" | "TAKE_PROFIT" | "END_OF_DATA";
+  entryOrderType: "MARKET" | "LIMIT";
+  requestedQuantity: number;
+  filledPct: number;
 };
 
 export type BacktestResult = {
@@ -69,6 +78,9 @@ type Position = {
   entryPrice: number;
   quantity: number;
   entryFee: number;
+  requestedQuantity: number;
+  entryOrderType: "MARKET" | "LIMIT";
+  filledPct: number;
 };
 
 /** Stable fingerprint of every candle field used by the simulation. */
@@ -115,6 +127,17 @@ function validate(candles: Candle[], config: BacktestConfig, strategy: BacktestS
   }
   if (!Number.isFinite(config.slippageBps) || config.slippageBps < 0 || config.slippageBps >= 10_000) {
     throw new Error("slippageBps must be between 0 and 10000 (exclusive).");
+  }
+  if (config.entryOrderType !== undefined && config.entryOrderType !== "MARKET" && config.entryOrderType !== "LIMIT") {
+    throw new Error("entryOrderType must be MARKET or LIMIT.");
+  }
+  if (config.limitOffsetBps !== undefined &&
+      (!Number.isFinite(config.limitOffsetBps) || config.limitOffsetBps < 0 || config.limitOffsetBps >= 10_000)) {
+    throw new Error("limitOffsetBps must be between 0 and 10000 (exclusive).");
+  }
+  const participation = config.maxVolumeParticipationPct ?? 100;
+  if (!Number.isFinite(participation) || participation <= 0 || participation > 100) {
+    throw new Error("maxVolumeParticipationPct must be between 0 and 100.");
   }
   let previousTime = -Infinity;
   for (const candle of candles) {
@@ -198,6 +221,9 @@ export function runBacktest(
       netPnl,
       returnPct: closing.entryPrice > 0 ? netPnl / (closing.entryPrice * closing.quantity) : 0,
       exitReason: reason,
+      entryOrderType: closing.entryOrderType,
+      requestedQuantity: closing.requestedQuantity,
+      filledPct: closing.filledPct,
     });
     position = null;
   };
@@ -225,13 +251,42 @@ export function runBacktest(
     if (!position && (longSignal || (config.allowShort && shortSignal))) {
       const side = longSignal ? "LONG" : "SHORT";
       const entrySide = side === "LONG" ? "BUY" : "SELL";
-      const entryPrice = slipped(candle.open, entrySide, config.slippageBps);
-      const notional = equity * config.positionSize;
-      const quantity = notional / entryPrice;
-      const entryFee = entryPrice * quantity * config.feeRate;
-      if (quantity > 0 && Number.isFinite(quantity) && entryFee < equity) {
-        equity -= entryFee;
-        position = { side, entryTime: candle.time, entryPrice, quantity, entryFee };
+      const entryOrderType = config.entryOrderType ?? "MARKET";
+      const signalBar = completedHistory[completedHistory.length - 1]!;
+      const limitOffset = (config.limitOffsetBps ?? 0) / 10_000;
+      const limitPrice = side === "LONG"
+        ? signalBar.close * (1 + limitOffset)
+        : signalBar.close * (1 - limitOffset);
+      const limitTouched = side === "LONG"
+        ? candle.low <= limitPrice
+        : candle.high >= limitPrice;
+      const marketableAtOpen = side === "LONG" ? candle.open <= limitPrice : candle.open >= limitPrice;
+      const limitCanFill = entryOrderType === "LIMIT" && (limitTouched || marketableAtOpen);
+      if (entryOrderType === "MARKET" || limitCanFill) {
+        const rawFillPrice = entryOrderType === "MARKET"
+          ? candle.open
+          : (side === "LONG" ? Math.min(candle.open, limitPrice) : Math.max(candle.open, limitPrice));
+        const entryPrice = entryOrderType === "MARKET"
+          ? slipped(rawFillPrice, entrySide, config.slippageBps)
+          : rawFillPrice;
+        const requestedQuantity = (equity * config.positionSize) / entryPrice;
+        const volumeCapacity = candle.volume * ((config.maxVolumeParticipationPct ?? 100) / 100);
+        // Unfilled remainder is cancelled at candle close (IOC); no hidden queue assumption.
+        const quantity = Math.min(requestedQuantity, volumeCapacity);
+        const entryFee = entryPrice * quantity * config.feeRate;
+        if (quantity > 0 && Number.isFinite(quantity) && entryFee < equity) {
+          equity -= entryFee;
+          position = {
+            side,
+            entryTime: candle.time,
+            entryPrice,
+            quantity,
+            entryFee,
+            requestedQuantity,
+            entryOrderType,
+            filledPct: requestedQuantity > 0 ? quantity / requestedQuantity : 0,
+          };
+        }
       }
     }
 
