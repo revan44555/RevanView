@@ -32,7 +32,16 @@
   </head>
   <body>
     <noscript>RevanView needs JavaScript to run. It is a non-custodial trading interface and cannot work without it.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static fallback: React replaces it on start. If the main bundle fails to load
+           (e.g. a cached page after a deploy) the retry link appears instead of a blank screen. -->
+      <style>
+        .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14110c; color: #ece5d8; font: 16px system-ui, sans-serif; text-align: center; padding: 24px; }
+        .boot a { color: #14110c; background: #e08a3c; border-radius: 999px; padding: 12px 24px; text-decoration: none; font-weight: 600; visibility: hidden; animation: boot-show 0s 8s forwards; }
+        @keyframes boot-show { to { visibility: visible; } }
+      </style>
+      <div class="boot"><div>RevanView yükleniyor…</div><a href="?r=1">Yeniden yükle</a></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
