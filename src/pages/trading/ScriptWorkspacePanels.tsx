@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { fingerprintCandles, runSmaBacktest, type BacktestResult } from "../../services/backtest/index.ts";
+import { fingerprintCandles, runBacktest, type BacktestResult, type BacktestStrategy } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -41,6 +41,7 @@ function formatCandleTime(value: number): string {
 }
 
 export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
+  const [strategy, setStrategy] = useState<BacktestStrategy>("SMA_CROSSOVER");
   const [fastPeriod, setFastPeriod] = useState(9);
   const [slowPeriod, setSlowPeriod] = useState(21);
   const [positionSize, setPositionSize] = useState(10);
@@ -49,12 +50,15 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [stopLossPct, setStopLossPct] = useState(2);
   const [takeProfitPct, setTakeProfitPct] = useState(4);
   const [allowShort, setAllowShort] = useState(false);
+  const [rsiPeriod, setRsiPeriod] = useState(14);
+  const [rsiOversold, setRsiOversold] = useState(30);
+  const [rsiOverbought, setRsiOverbought] = useState(70);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
   const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
-  const configKey = [fastPeriod, slowPeriod, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
+  const configKey = [strategy, fastPeriod, slowPeriod, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort, rsiPeriod, rsiOversold, rsiOverbought].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
 
   const run = () => {
@@ -93,7 +97,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="font-semibold">SMA crossover backtest</div>
+          <div className="font-semibold">{strategy === "SMA_CROSSOVER" ? "SMA crossover" : strategy === "EMA_CROSSOVER" ? "EMA crossover" : "RSI mean reversion"} backtest</div>
           <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · next-bar-open fills</div>
         </div>
         <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
@@ -102,15 +106,32 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-        {[
-          { label: "Fast SMA", value: fastPeriod, set: setFastPeriod, min: 2, max: 500 },
-          { label: "Slow SMA", value: slowPeriod, set: setSlowPeriod, min: 3, max: 1000 },
+        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+          Strategy
+          <select value={strategy} onChange={(event) => setStrategy(event.target.value as BacktestStrategy)}
+            className="h-7 rounded border border-border bg-background px-2 text-xs text-foreground">
+            <option value="SMA_CROSSOVER">SMA crossover</option>
+            <option value="EMA_CROSSOVER">EMA crossover</option>
+            <option value="RSI_MEAN_REVERSION">RSI mean reversion</option>
+          </select>
+        </label>
+        {(strategy === "RSI_MEAN_REVERSION"
+          ? [
+              { label: "RSI period", value: rsiPeriod, set: setRsiPeriod, min: 2, max: 500 },
+              { label: "Oversold", value: rsiOversold, set: setRsiOversold, min: 1, max: 98 },
+              { label: "Overbought", value: rsiOverbought, set: setRsiOverbought, min: 2, max: 99 },
+            ]
+          : [
+              { label: strategy === "EMA_CROSSOVER" ? "Fast EMA" : "Fast SMA", value: fastPeriod, set: setFastPeriod, min: 2, max: 500 },
+              { label: strategy === "EMA_CROSSOVER" ? "Slow EMA" : "Slow SMA", value: slowPeriod, set: setSlowPeriod, min: 3, max: 1000 },
+            ]
+        ).concat([
           { label: "Position %", value: positionSize, set: setPositionSize, min: 1, max: 100 },
           { label: "Fee (bps)", value: feeBps, set: setFeeBps, min: 0, max: 500 },
           { label: "Slippage (bps)", value: slippageBps, set: setSlippageBps, min: 0, max: 1000 },
           { label: "Stop loss %", value: stopLossPct, set: setStopLossPct, min: 0, max: 99 },
           { label: "Take profit %", value: takeProfitPct, set: setTakeProfitPct, min: 0, max: 99 },
-        ].map((field) => (
+        ]).map((field) => (
           <label key={field.label} className="flex flex-col gap-1 text-[10px] text-muted-foreground">
             {field.label}
             <input type="number" min={field.min} max={field.max} value={field.value}
@@ -160,7 +181,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               </tbody>
             </table>
           </div>
-          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. SMA crossover only; no Pine Script execution, optimization, or tick-level fills.</div>
+          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Strategy signals are calculated inside the backtest engine; no chart-indicator dependency, Pine Script execution, optimization, or tick-level fills.</div>
         </>
       )}
     </div>
