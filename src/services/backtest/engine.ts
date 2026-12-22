@@ -189,6 +189,7 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
   }
 
   if (position) closePosition(candles[candles.length - 1]!, candles[candles.length - 1]!.close, "END_OF_DATA");
+  if (equityCurve.length > 0) equityCurve[equityCurve.length - 1]!.equity = equity;
   const finalEquity = equity;
   const wins = trades.filter((trade) => trade.netPnl > 0);
   const losses = trades.filter((trade) => trade.netPnl < 0);
