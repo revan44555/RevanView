@@ -57,6 +57,58 @@ const closed: ClosedPosition[] = [];
 const fills: Fill[] = [];
 const lastPrice = new Map<string, number>();
 
+const DEMO_STORAGE_KEY = "revanview:paper-trading:v1";
+const TAKER_FEE_RATE = 0.0005;
+const MAKER_FEE_RATE = 0.0002;
+const MARKET_SPREAD_BPS = 2;
+const MARKET_SLIPPAGE_BPS = 3;
+const MAINTENANCE_MARGIN_RATE = 0.005;
+
+type PersistedDemoState = {
+  version: 1;
+  account: Account;
+  positions: Position[];
+  orders: Order[];
+  closed: ClosedPosition[];
+  fills: Fill[];
+  lastPrice: [string, number][];
+};
+
+function persistDemoState(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({
+      version: 1, account, positions, orders, closed, fills,
+      lastPrice: [...lastPrice.entries()],
+    } satisfies PersistedDemoState));
+  } catch (error) {
+    console.warn("[demo] Could not persist paper-trading state:", error);
+  }
+}
+
+function restoreDemoState(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as Partial<PersistedDemoState>;
+    if (saved.version !== 1 || !saved.account || !Array.isArray(saved.positions) ||
+        !Array.isArray(saved.orders) || !Array.isArray(saved.closed) ||
+        !Array.isArray(saved.fills) || !Array.isArray(saved.lastPrice)) return;
+    Object.assign(account, saved.account);
+    positions.push(...saved.positions);
+    orders.push(...saved.orders);
+    closed.push(...saved.closed);
+    fills.push(...saved.fills);
+    for (const entry of saved.lastPrice) {
+      if (Array.isArray(entry) && typeof entry[0] === "string" &&
+          typeof entry[1] === "number" && Number.isFinite(entry[1])) lastPrice.set(entry[0], entry[1]);
+    }
+  } catch (error) {
+    console.warn("[demo] Ignoring invalid persisted paper-trading state:", error);
+  }
+}
+
 // ── Numeric helpers ───────────────────────────────────────────────────────
 
 /** Round money to cents so repeated adds don't drift into 0.30000000000000004. */
@@ -197,6 +249,23 @@ function marginFor(symbol: string, qty: number, price: number): number {
   return notional(symbol, qty, price) / DEFAULT_LEVERAGE;
 }
 
+function pendingMargin(excludeOrderId?: string): number {
+  return orders.reduce((total, order) => {
+    if (order.status !== "PENDING" || order.id === excludeOrderId) return total;
+    const reference = order.price ?? order.stopPrice ?? lastPrice.get(order.symbolName) ?? 0;
+    return reference > 0 ? total + marginFor(order.symbolName, order.quantity, reference) : total;
+  }, 0);
+}
+
+function marketFillPrice(side: "BUY" | "SELL", price: number): number {
+  const adjustment = (MARKET_SPREAD_BPS + MARKET_SLIPPAGE_BPS) / 20_000;
+  return price * (side === "BUY" ? 1 + adjustment : 1 - adjustment);
+}
+
+function feeFor(symbol: string, qty: number, price: number, rate: number): number {
+  return money(notional(symbol, qty, price) * rate);
+}
+
 function pnlOf(pos: Position, price: number): number {
   const contractSize = getDemoSymbol(pos.symbolName)?.contractSize ?? 1;
   const dir = pos.side === "LONG" ? 1 : -1;
@@ -215,7 +284,7 @@ function recomputeEquity(): void {
   }
   account.margin = money(margin);
   account.equity = money(account.balance + unrealized);
-  account.freeMargin = money(account.equity - account.margin);
+  account.freeMargin = money(account.equity - account.margin - pendingMargin());
   account.updatedAt = new Date().toISOString();
 }
 
@@ -263,6 +332,7 @@ function openPosition(
     stopLoss: sl ?? null,
   };
   positions.push(pos);
+  persistDemoState();
   publish(DEMO_CHANNELS.positions, {
     eventType: "PositionOpened",
     accountId: account.id,
@@ -272,7 +342,7 @@ function openPosition(
   return pos;
 }
 
-function recordClose(pos: Position, qty: number, exitPrice: number, realized: number): void {
+function recordClose(pos: Position, qty: number, exitPrice: number, realized: number, commission: number): void {
   const now = new Date().toISOString();
   closed.unshift({
     id: uid(),
@@ -283,7 +353,7 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
     entryPrice: pos.entryPrice,
     exitPrice,
     realizedPnl: realized,
-    commission: 0,
+    commission,
     swap: 0,
     openedAt: pos.openedAt,
     closedAt: now,
@@ -297,7 +367,7 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
     side: pos.side === "LONG" ? "SELL" : "BUY",
     quantity: qty,
     price: exitPrice,
-    commission: 0,
+    commission,
     realizedPnl: realized,
     createdAt: now,
   });
@@ -309,9 +379,11 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
  */
 function closeAt(pos: Position, qty: number, exitPrice: number): number {
   const idx = positions.indexOf(pos);
-  const realized = money(pnlOf({ ...pos, quantity: qty }, exitPrice));
+  const commission = feeFor(pos.symbolName, qty, exitPrice, TAKER_FEE_RATE);
+  const realized = money(pnlOf({ ...pos, quantity: qty }, exitPrice) - commission);
   account.balance = money(account.balance + realized);
-  recordClose(pos, qty, exitPrice, realized);
+  recordClose(pos, qty, exitPrice, realized, commission);
+  persistDemoState();
 
   if (qty >= pos.quantity) {
     if (idx >= 0) positions.splice(idx, 1);
@@ -457,19 +529,27 @@ function newOrder(
 }
 
 /** Fill a resting or market order at `price`, opening the position. */
-function fillOrder(order: Order, price: number): void {
+function fillOrder(order: Order, price: number, maker = false): void {
+  const commission = feeFor(order.symbolName, order.quantity, price, maker ? MAKER_FEE_RATE : TAKER_FEE_RATE);
+  account.balance = money(account.balance - commission);
+  fills.unshift({
+    id: uid(), orderId: order.id, accountId: account.id, symbolName: order.symbolName,
+    side: order.side, quantity: order.quantity, price, commission, realizedPnl: null,
+    createdAt: new Date().toISOString(),
+  });
   order.status = "FILLED";
   order.filledQuantity = order.quantity;
   order.avgFillPrice = price;
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderFilled", order);
   openPosition(order.symbolName, order.side, order.quantity, price, order.takeProfit, order.stopLoss);
+  persistDemoState();
 }
 
 /** Reject the order (and throw) when the account cannot carry it at `price`. */
 function requireMargin(order: Order, price: number): void {
   const required = marginFor(order.symbolName, order.quantity, price);
-  if (required <= account.freeMargin) return;
+  if (required <= account.freeMargin + pendingMargin(order.id)) return;
   order.status = "REJECTED";
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderRejected", order);
@@ -523,20 +603,26 @@ export function placeOrder(input: PlaceOrderArgs): Order {
   publishOrder("OrderPlaced", order);
 
   if (orderType === "MARKET") {
-    requireMargin(order, market);
-    fillOrder(order, market);
+    const fillPrice = marketFillPrice(side, market);
+    requireMargin(order, fillPrice);
+    fillOrder(order, fillPrice);
     settle();
     return { ...order };
   }
 
+  // Reserve initial margin immediately for every resting LIMIT / STOP order.
+  requireMargin(order, reference);
   // LIMIT / STOP rest until a tick crosses their trigger price.
   const limit = limitPrice;
   if (limit != null && (side === "BUY" ? market <= limit : market >= limit)) {
     // Marketable on arrival — fill straight away at the better of the two.
     const fillPrice = side === "BUY" ? Math.min(market, limit) : Math.max(market, limit);
     requireMargin(order, fillPrice);
-    fillOrder(order, fillPrice);
+    fillOrder(order, fillPrice, true);
     settle();
+  } else {
+    settle();
+    persistDemoState();
   }
   return { ...order };
 }
@@ -576,6 +662,8 @@ export function modifyOrder(orderId: string, mods: OrderModifications): Order {
   Object.assign(order, { quantity, price, stopPrice, takeProfit, stopLoss });
 
   order.updatedAt = new Date().toISOString();
+  persistDemoState();
+  settle();
   publishOrder("OrderModified", order);
   return { ...order };
 }
@@ -591,6 +679,8 @@ export function cancelOrder(orderId: string): { success: boolean } {
   }
   order.status = "CANCELED";
   order.updatedAt = new Date().toISOString();
+  persistDemoState();
+  settle();
   publishOrder("OrderCanceled", order);
   return { success: true };
 }
@@ -624,7 +714,7 @@ function fillTriggered(symbolName: string, price: number): boolean {
   let filledAny = false;
   for (const order of triggered) {
     const required = marginFor(symbolName, order.quantity, price);
-    if (required > account.freeMargin) {
+    if (required > account.freeMargin + pendingMargin(order.id)) {
       // Not enough margin at trigger time — reject rather than fill into a
       // negative-equity position, matching broker behaviour.
       order.status = "REJECTED";
@@ -639,8 +729,8 @@ function fillTriggered(symbolName: string, price: number): boolean {
         ? order.side === "BUY"
           ? Math.min(price, order.price)
           : Math.max(price, order.price)
-        : price;
-    fillOrder(order, fillPrice);
+        : marketFillPrice(order.side, price);
+    fillOrder(order, fillPrice, order.type === "LIMIT");
     settle(); // so the next order in this tick sees the margin just used
     filledAny = true;
   }
@@ -691,7 +781,21 @@ export function mark(symbol: string, price: number): void {
     });
   }
 
-  if (changed) settle();
+  if (changed) {
+    settle();
+    const maintenance = positions.reduce(
+      (total, p) => total + notional(p.symbolName, p.quantity, lastPrice.get(p.symbolName) ?? price) * MAINTENANCE_MARGIN_RATE,
+      0,
+    );
+    if (positions.length > 0 && account.equity <= maintenance) {
+      for (const p of [...positions]) {
+        const liquidationPrice = marketFillPrice(p.side === "LONG" ? "SELL" : "BUY", lastPrice.get(p.symbolName) ?? price);
+        closeAt(p, p.quantity, liquidationPrice);
+        publish(DEMO_CHANNELS.positions, { eventType: "PositionLiquidated", accountId: account.id, positionId: p.id, reason: "MAINTENANCE_MARGIN" });
+      }
+      settle();
+    }
+  }
 }
 
 /** Test seam: reset every engine mutable so suites start from a clean account. */
@@ -705,4 +809,7 @@ export function __resetForTests(): void {
   account.equity = STARTING_BALANCE;
   account.margin = 0;
   account.freeMargin = STARTING_BALANCE;
+  if (typeof localStorage !== "undefined") localStorage.removeItem(DEMO_STORAGE_KEY);
 }
+
+restoreDemoState();
