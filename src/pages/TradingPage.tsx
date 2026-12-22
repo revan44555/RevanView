@@ -409,7 +409,7 @@ export function TradingPage() {
         portfolio={
           <BottomPanel
             tab={bottomTab}
-            onTabChange={setBottomTab}
+            onTabChange={handleBottomTabChange}
             positions={positions}
             orders={orders}
             candles={candles ?? []}
