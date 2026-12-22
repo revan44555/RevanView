@@ -1,5 +1,5 @@
 import {
-  AlignCenter, ArrowDownRight, ArrowRight, ArrowUpDown, ArrowUpRight, CalendarDays,
+  AlignCenter, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays,
   Circle, Clock, Crosshair, Equal, Info, Layers, Layers3, type LucideIcon, Magnet,
   Minus, MoveUpRight, MoveVertical, Pencil, Repeat, Ruler, SlidersHorizontal, Spline,
   Square, Trash2, TrendingUp, Triangle, Type,
