@@ -3,10 +3,7 @@ import type { Candle } from "../schemas.ts";
 export type BacktestStrategy = "CANDLE_ENGULFING";
 
 export type BacktestConfig = {
-  strategy?: BacktestStrategy;
   initialCapital: number;
-  fastPeriod: number;
-  slowPeriod: number;
   /** Fraction of current equity allocated to each entry, e.g. 0.1 = 10%. */
   positionSize: number;
   feeRate: number;
@@ -124,7 +121,6 @@ function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
  */
 export function runBacktest(candles: Candle[], config: BacktestConfig): BacktestResult {
   validate(candles, config);
-  const closes = candles.map((c) => c.close);
   const firstSignalIndex = 2;
   const trades: BacktestTrade[] = [];
   const equityCurve: BacktestResult["equityCurve"] = [];
@@ -268,5 +264,3 @@ export function runBacktest(candles: Candle[], config: BacktestConfig): Backtest
   };
 }
 
-/** Backward-compatible name for callers using the original SMA engine API. */
-export const runSmaBacktest = runBacktest;
