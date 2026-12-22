@@ -433,3 +433,69 @@ describe("runMonteCarlo", () => {
     expect(() => runMonteCarlo(empty)).toThrow(/at least one closed/);
   });
 });
+
+
+describe("Backtest entry order execution", () => {
+  const greenSignal: BacktestStrategy = {
+    id: "green-signal",
+    name: "Green signal",
+    lookbackBars: 1,
+    getSignal: (history) => history[0]!.close > history[0]!.open ? "LONG" : null,
+  };
+
+  function signalBars(): Candle[] {
+    const bars = candles([100, 101]);
+    bars[0] = { ...bars[0]!, open: 99, high: 101, low: 98, close: 100 };
+    bars[1] = { ...bars[1]!, open: 100, high: 103, low: 98, close: 102 };
+    return bars;
+  }
+
+  it("fills a limit entry at its limit or better without adverse market slippage", () => {
+    const result = runBacktest(signalBars(), {
+      ...config,
+      feeRate: 0,
+      slippageBps: 50,
+      entryOrderType: "LIMIT",
+      limitOffsetBps: 0,
+    }, greenSignal);
+    expect(result.totalTrades).toBe(1);
+    expect(result.trades[0]!.entryPrice).toBe(100);
+    expect(result.trades[0]!.entryOrderType).toBe("LIMIT");
+    expect(result.trades[0]!.filledPct).toBeCloseTo(1, 8);
+  });
+
+  it("does not fill a limit order when the next candle never reaches its limit", () => {
+    const bars = signalBars();
+    bars[1] = { ...bars[1]!, open: 101, high: 103, low: 101, close: 102 };
+    const result = runBacktest(bars, {
+      ...config,
+      entryOrderType: "LIMIT",
+      limitOffsetBps: 0,
+    }, greenSignal);
+    expect(result.totalTrades).toBe(0);
+  });
+
+  it("caps entry quantity by candle volume participation and records the partial fill", () => {
+    const bars = signalBars();
+    bars[1]!.volume = 2;
+    const result = runBacktest(bars, {
+      ...config,
+      feeRate: 0,
+      maxVolumeParticipationPct: 10,
+    }, greenSignal);
+    const trade = result.trades[0]!;
+    expect(trade.requestedQuantity).toBeCloseTo(50, 8);
+    expect(trade.quantity).toBeCloseTo(0.2, 8);
+    expect(trade.filledPct).toBeCloseTo(0.004, 8);
+  });
+
+  it("validates order type, limit offset, and volume participation", () => {
+    const bars = signalBars();
+    expect(() => runBacktest(bars, { ...config, entryOrderType: "STOP" as "MARKET" }, greenSignal))
+      .toThrow(/entryOrderType/);
+    expect(() => runBacktest(bars, { ...config, limitOffsetBps: -1 }, greenSignal))
+      .toThrow(/limitOffsetBps/);
+    expect(() => runBacktest(bars, { ...config, maxVolumeParticipationPct: 0 }, greenSignal))
+      .toThrow(/maxVolumeParticipationPct/);
+  });
+});
