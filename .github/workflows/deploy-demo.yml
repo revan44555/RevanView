@@ -12,6 +12,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 # Never run two deploys at once; let an in-flight one finish rather than
 # cancelling it half-published.
@@ -56,5 +57,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # If Pages is also set to "Deploy from a branch", GitHub publishes the raw
+      # source on every push. Wait for that run so this build is published last.
+      - name: Wait for the branch-based Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 30
+          for _ in $(seq 1 40); do
+            pending=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')
+            [ "$pending" = "0" ] && break
+            sleep 10
+          done
+
       - id: deployment
         uses: actions/deploy-pages@v4
