@@ -41,24 +41,19 @@ function formatCandleTime(value: number): string {
 }
 
 export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
-  const [strategy, setStrategy] = useState<BacktestStrategy>("SMA_CROSSOVER");
-  const [fastPeriod, setFastPeriod] = useState(9);
-  const [slowPeriod, setSlowPeriod] = useState(21);
+  const [strategy, setStrategy] = useState<BacktestStrategy>("CANDLE_ENGULFING");
   const [positionSize, setPositionSize] = useState(10);
   const [feeBps, setFeeBps] = useState(5);
   const [slippageBps, setSlippageBps] = useState(2);
   const [stopLossPct, setStopLossPct] = useState(2);
   const [takeProfitPct, setTakeProfitPct] = useState(4);
   const [allowShort, setAllowShort] = useState(false);
-  const [rsiPeriod, setRsiPeriod] = useState(14);
-  const [rsiOversold, setRsiOversold] = useState(30);
-  const [rsiOverbought, setRsiOverbought] = useState(70);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
   const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
-  const configKey = [strategy, fastPeriod, slowPeriod, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort, rsiPeriod, rsiOversold, rsiOverbought].join(":");
+  const configKey = [strategy, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
 
   const run = () => {
@@ -66,12 +61,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       setError("");
       const nextResult = runBacktest(candles, {
         strategy,
-        rsiPeriod,
-        rsiOversold,
-        rsiOverbought,
         initialCapital: 10_000,
-        fastPeriod,
-        slowPeriod,
         positionSize: positionSize / 100,
         feeRate: feeBps / 10_000,
         slippageBps,
@@ -96,23 +86,13 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     ["Trades", String(currentResult.totalTrades)],
     ["Final equity", currency(currentResult.finalEquity)],
   ] : [];
-  const strategyFields: { label: string; value: number; set: (value: number) => void; min: number; max: number }[] =
-    strategy === "RSI_MEAN_REVERSION"
-      ? [
-          { label: "RSI period", value: rsiPeriod, set: setRsiPeriod, min: 2, max: 500 },
-          { label: "Oversold", value: rsiOversold, set: setRsiOversold, min: 1, max: 98 },
-          { label: "Overbought", value: rsiOverbought, set: setRsiOverbought, min: 2, max: 99 },
-        ]
-      : [
-          { label: strategy === "EMA_CROSSOVER" ? "Fast EMA" : "Fast SMA", value: fastPeriod, set: setFastPeriod, min: 2, max: 500 },
-          { label: strategy === "EMA_CROSSOVER" ? "Slow EMA" : "Slow SMA", value: slowPeriod, set: setSlowPeriod, min: 3, max: 1000 },
-        ];
+
 
   return (
     <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="font-semibold">{strategy === "SMA_CROSSOVER" ? "SMA crossover" : strategy === "EMA_CROSSOVER" ? "EMA crossover" : "RSI mean reversion"} backtest</div>
+          <div className="font-semibold">Candle engulfing backtest</div>
           <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · next-bar-open fills</div>
         </div>
         <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
@@ -121,22 +101,13 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
-          Strategy
-          <select value={strategy} onChange={(event) => setStrategy(event.target.value as BacktestStrategy)}
-            className="h-7 rounded border border-border bg-background px-2 text-xs text-foreground">
-            <option value="SMA_CROSSOVER">SMA crossover</option>
-            <option value="EMA_CROSSOVER">EMA crossover</option>
-            <option value="RSI_MEAN_REVERSION">RSI mean reversion</option>
-          </select>
-        </label>
-        {strategyFields.concat([
+        {[
           { label: "Position %", value: positionSize, set: setPositionSize, min: 1, max: 100 },
           { label: "Fee (bps)", value: feeBps, set: setFeeBps, min: 0, max: 500 },
           { label: "Slippage (bps)", value: slippageBps, set: setSlippageBps, min: 0, max: 1000 },
           { label: "Stop loss %", value: stopLossPct, set: setStopLossPct, min: 0, max: 99 },
           { label: "Take profit %", value: takeProfitPct, set: setTakeProfitPct, min: 0, max: 99 },
-        ]).map((field) => (
+        ].map((field) => (
           <label key={field.label} className="flex flex-col gap-1 text-[10px] text-muted-foreground">
             {field.label}
             <input type="number" min={field.min} max={field.max} value={field.value}
@@ -152,7 +123,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
 
       {result && !currentResult && !error && <div className="text-[10px] text-muted-foreground">Chart data or backtest parameters changed. Run the backtest again to refresh these results.</div>}
       {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
-      {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Set parameters and run the historical simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
+      {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Run the candle-engulfing price-action simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
 
       {currentResult && (
         <>
@@ -186,7 +157,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               </tbody>
             </table>
           </div>
-          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Strategy signals are calculated inside the backtest engine; no chart-indicator dependency, Pine Script execution, optimization, or tick-level fills.</div>
+          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Signals come from a two-candle engulfing price-action rule inside the backtest engine. Chart indicators are separate and are never imported, called, or used by Backtest. Pine Script execution, optimization, and tick-level fills are not included.</div>
         </>
       )}
     </div>
