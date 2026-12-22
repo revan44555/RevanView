@@ -55,7 +55,7 @@ export function MobileWorkspaceDock({
 
   return (
     <div className="md:hidden">
-      {activeSheet && (
+      {activeSheet && activeSheet !== "backtest" && (
         <div
           className="fixed inset-0 z-[80] flex items-end bg-black/55"
           onClick={close}
@@ -170,12 +170,6 @@ export function MobileWorkspaceDock({
               </div>
             )}
 
-            {activeSheet === "backtest" && backtest != null && (
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
-                {backtest}
-              </div>
-            )}
-
             {activeSheet === "portfolio" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {portfolio}
@@ -187,6 +181,41 @@ export function MobileWorkspaceDock({
                 {news}
               </div>
             )}
+          </section>
+        </div>
+      )}
+
+      {backtest != null && (
+        <div
+          className={activeSheet === "backtest" ? "fixed inset-0 z-[80] flex items-end bg-black/55" : "hidden"}
+          onClick={close}
+          data-testid="mobile-backtest-backdrop"
+        >
+          <section
+            id="mobile-backtest-panel"
+            role="dialog"
+            aria-modal={activeSheet === "backtest"}
+            aria-label={TITLES.backtest}
+            className="flex h-[94dvh] max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="h-1.5 w-8 rounded-full bg-muted-foreground/35" />
+                <h2 className="text-sm font-semibold">{TITLES.backtest}</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Paneli kapat"
+                onClick={close}
+                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+              {backtest}
+            </div>
           </section>
         </div>
       )}
@@ -204,7 +233,7 @@ export function MobileWorkspaceDock({
               type="button"
               aria-label={label}
               aria-expanded={id === "chart" ? undefined : selected}
-              aria-controls={id === "chart" ? undefined : "mobile-workspace-panel"}
+              aria-controls={id === "chart" ? undefined : id === "backtest" ? "mobile-backtest-panel" : "mobile-workspace-panel"}
               aria-haspopup={id === "chart" ? undefined : "dialog"}
               aria-current={id === "chart" ? "page" : undefined}
               onClick={() => setActiveSheet((current) => (id === "chart" ? null : current === id ? null : id))}
