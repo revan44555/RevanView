@@ -69,6 +69,32 @@ Maximum drawdown is therefore an OHLC estimate, not tick-level path
 reconstruction. It should not be interpreted as a guaranteed bound on live
 intrabar drawdown.
 
+
+## Entry order execution and liquidity assumptions
+
+The Strategy Tester exposes three entry execution controls:
+
+- **Market:** fills at the next candle open with configured adverse slippage.
+- **Limit:** creates a one-candle immediate-or-cancel limit order using the
+  previous completed signal candle close as its reference. A long limit is
+  reference close plus the configured offset; a short limit is reference close
+  minus the offset. The order fills only if the next candle's OHLC range reaches
+  the limit, at the limit or a better opening price. Limit fills do not receive
+  adverse slippage, because that would violate the limit price.
+- **Maximum volume participation:** caps the entry fill quantity to the chosen
+  percentage of the execution candle's reported volume. The unfilled remainder
+  is cancelled at that candle's close; it is not carried forward or assumed to
+  have queue priority.
+
+The trade ledger records requested quantity, actual filled quantity, filled
+percentage, and entry order type. The fill model uses candle volume as a
+simplified liquidity proxy. It cannot model order-book depth, queue position,
+hidden liquidity, spread, market impact, or intrabar volume distribution.
+Entry volume is capped, but stop, target, signal, and end-of-data exits still
+close the remaining position fully. Treat those exit fills as idealized, not
+as a guarantee of executable liquidity. A separate bid/ask and partial-exit
+model remains future work.
+
 ## Performance metric definitions
 
 - **Gross profit/loss:** positive and negative trade P&L before commissions.
@@ -95,9 +121,10 @@ intrabar drawdown.
   tick-level fill model yet. Rolling out-of-sample walk-forward evaluation and
   trade-level Monte Carlo bootstrap analysis are available; neither fits or
   optimizes strategy parameters.
-- The engine supports one open position at a time and market-style next-open
-  signal execution; it does not yet simulate resting limit orders, partial
-  fills, volume participation, or a separate bid/ask spread model.
+- The engine supports one open position at a time. Entry orders can be market
+  or one-candle limit IOC orders, and entry quantity is capped by a configurable
+  fraction of the execution candle's reported volume. It does not simulate
+  persistent order queues, order-book depth, bid/ask spread, or partial exits.
 - There is no leverage, initial/maintenance margin, funding, mark-price, or
   liquidation model in this Backtest engine. Do not treat it as a Hyperliquid
   perpetual-futures simulator.
