@@ -338,7 +338,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
             <table className="w-full min-w-[640px] text-[10px]">
               <thead className="text-muted-foreground">
                 <tr className="border-b border-border text-left">
-                  <th className="py-1">Side</th><th>Entry</th><th>Exit</th><th>Entry price</th><th>Exit price</th><th>Gross P&L</th><th>Fees</th><th>Net P&L</th><th>Reason</th>
+                  <th className="py-1">Side</th><th>Entry</th><th>Exit</th><th>Entry type</th><th>Fill %</th><th>Entry price</th><th>Exit price</th><th>Gross P&L</th><th>Fees</th><th>Net P&L</th><th>Reason</th>
                 </tr>
               </thead>
               <tbody>
@@ -347,6 +347,8 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
                     <td className={trade.side === "LONG" ? "py-1 text-buy" : "py-1 text-sell"}>{trade.side}</td>
                     <td>{formatCandleTime(trade.entryTime)}</td>
                     <td>{formatCandleTime(trade.exitTime)}</td>
+                    <td>{trade.entryOrderType}</td>
+                    <td className="font-mono">{(trade.filledPct * 100).toFixed(1)}%</td>
                     <td className="font-mono">{trade.entryPrice.toFixed(4)}</td>
                     <td className="font-mono">{trade.exitPrice.toFixed(4)}</td>
                     <td className={trade.grossPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.grossPnl)}</td>
@@ -358,7 +360,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               </tbody>
             </table>
           </div>
-          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Signals use a two-candle engulfing price-action rule inside the independent backtest engine. Chart indicators are not imported, called, or used by Backtest. OHLC drawdown is an estimate because candles do not reveal tick order. Pine Script execution, parameter optimization, and tick-level fills are not included.</div>
+          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Signals use a two-candle engulfing price-action rule inside the independent backtest engine. Chart indicators are not imported, called, or used by Backtest. OHLC drawdown is an estimate because candles do not reveal tick order. Entry fills are volume-capped; unfilled IOC quantity is cancelled. Exit liquidity and tick-level fills are not modeled. Pine Script execution and parameter optimization are not included.</div>
         </>
       )}
     </div>
