@@ -1,2 +1,2 @@
-export { fingerprintCandles, runSmaBacktest } from "./engine.ts";
-export type { BacktestConfig, BacktestResult, BacktestTrade } from "./engine.ts";
+export { fingerprintCandles, runBacktest, runSmaBacktest } from "./engine.ts";
+export type { BacktestConfig, BacktestResult, BacktestStrategy, BacktestTrade } from "./engine.ts";
