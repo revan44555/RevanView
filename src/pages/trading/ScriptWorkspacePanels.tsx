@@ -34,6 +34,38 @@ type StrategyTesterPanelProps = {
 const currency = (value: number) =>
   new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 
+function candleFingerprint(candles: Candle[]): string {
+  // Two independent 32-bit rolling hashes cover every OHLCV field without
+  // building a large serialized string for long chart histories.
+  let hashA = 0x811c9dc5;
+  let hashB = 0x9e3779b9;
+  const feed = (value: number) => {
+    const text = Number.isFinite(value) ? value.toString() : "invalid";
+    for (let i = 0; i < text.length; i += 1) {
+      const code = text.charCodeAt(i);
+      hashA = Math.imul(hashA ^ code, 0x01000193);
+      hashB = Math.imul(hashB ^ code, 0x85ebca6b);
+    }
+    hashA = Math.imul(hashA ^ 0xff, 0x01000193);
+    hashB = Math.imul(hashB ^ 0xff, 0xc2b2ae35);
+  };
+  for (const candle of candles) {
+    feed(candle.time);
+    feed(candle.open);
+    feed(candle.high);
+    feed(candle.low);
+    feed(candle.close);
+    feed(candle.volume);
+  }
+  return `${candles.length}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`;
+}
+
+function formatCandleTime(value: number): string {
+  // Lightweight Charts timestamps are seconds; some providers supply ms.
+  const milliseconds = Math.abs(value) >= 1_000_000_000_000 ? value : value * 1000;
+  return new Date(milliseconds).toLocaleString();
+}
+
 export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
   const [fastPeriod, setFastPeriod] = useState(9);
   const [slowPeriod, setSlowPeriod] = useState(21);
@@ -45,14 +77,16 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [allowShort, setAllowShort] = useState(false);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [resultKey, setResultKey] = useState("");
+  const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
-  const dataKey = `${symbol}:${timeframe}:${candles.length}:${candles[0]?.time ?? ""}:${candles.at(-1)?.time ?? ""}:${candles.at(-1)?.close ?? ""}`;
-  const currentResult = resultKey === dataKey ? result : null;
+  const dataKey = `${symbol}:${timeframe}:${candleFingerprint(candles)}`;
+  const configKey = [fastPeriod, slowPeriod, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
+  const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
 
   const run = () => {
     try {
       setError("");
-      setResult(runSmaBacktest(candles, {
+      const nextResult = runSmaBacktest(candles, {
         initialCapital: 10_000,
         fastPeriod,
         slowPeriod,
@@ -62,8 +96,10 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
         takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
         allowShort,
-      }));
+      });
+      setResult(nextResult);
       setResultKey(dataKey);
+      setResultConfigKey(configKey);
     } catch (cause) {
       setResult(null);
       setError(cause instanceof Error ? cause.message : "Backtest could not be completed.");
@@ -114,7 +150,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         </label>
       </div>
 
-      {result && !currentResult && !error && <div className="text-[10px] text-muted-foreground">Chart data changed. Run the backtest again to refresh these results.</div>}
+      {result && !currentResult && !error && <div className="text-[10px] text-muted-foreground">Chart data or backtest parameters changed. Run the backtest again to refresh these results.</div>}
       {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
       {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Set parameters and run the historical simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
 
@@ -139,8 +175,8 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
                 {currentResult.trades.slice(-20).reverse().map((trade, index) => (
                   <tr key={trade.entryTime + "-" + index} className="border-b border-border/50">
                     <td className={trade.side === "LONG" ? "py-1 text-buy" : "py-1 text-sell"}>{trade.side}</td>
-                    <td>{new Date(trade.entryTime * 1000).toLocaleString()}</td>
-                    <td>{new Date(trade.exitTime * 1000).toLocaleString()}</td>
+                    <td>{formatCandleTime(trade.entryTime)}</td>
+                    <td>{formatCandleTime(trade.exitTime)}</td>
                     <td className="font-mono">{trade.entryPrice.toFixed(4)}</td>
                     <td className="font-mono">{trade.exitPrice.toFixed(4)}</td>
                     <td className={trade.netPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.netPnl)}</td>
