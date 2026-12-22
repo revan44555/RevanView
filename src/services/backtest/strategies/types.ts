@@ -10,7 +10,7 @@ export type BacktestSignal = "LONG" | "SHORT" | null;
 export interface BacktestStrategy {
   readonly id: string;
   readonly name: string;
-  /** Number of bars required before the first signal can be evaluated. */
-  readonly warmupBars: number;
-  getSignal(candles: readonly Candle[], completedIndex: number): BacktestSignal;
+  /** Number of completed historical bars supplied for each signal evaluation. */
+  readonly lookbackBars: number;
+  getSignal(completedHistory: readonly Candle[]): BacktestSignal;
 }
