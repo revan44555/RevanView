@@ -46,13 +46,18 @@ test.describe("terminal (mocked Hyperliquid testnet)", () => {
     await expect
       .poll(async () =>
         page.evaluate(() => {
+          // Match the actual chart theme (#46D68C / #F26D5F). The old
+          // green predicate required r < 60 although the configured green is
+          // r = 70, and stepping over pixels could miss thin hollow-candle wicks.
           const isCandle = (r: number, g: number, b: number, a: number) =>
-            a > 200 && ((g > 150 && r < 60 && b > 80 && b < 160) || (r > 200 && g < 100 && b < 120));
+            a > 160 &&
+            ((g > r * 1.5 && g > b * 1.2 && g > 120) ||
+              (r > g * 1.5 && r > b * 1.5 && r > 150));
           for (const c of Array.from(document.querySelectorAll("canvas"))) {
             const ctx = c.getContext("2d");
             if (!ctx || c.width === 0 || c.height === 0) continue;
             const { data } = ctx.getImageData(0, 0, c.width, c.height);
-            for (let i = 0; i < data.length; i += 4 * 7) {
+            for (let i = 0; i < data.length; i += 4) {
               if (isCandle(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0, data[i + 3] ?? 0)) return true;
             }
           }

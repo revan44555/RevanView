@@ -3,7 +3,11 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,
@@ -17,11 +21,22 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
     "allowImportingTsExtensions": true,
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"],
-      "@propsim/types": ["./src/vendor/types.ts"]
-    }
+      "@/*": [
+        "./src/*"
+      ],
+      "@propsim/types": [
+        "./src/vendor/types.ts"
+      ]
+    },
+    "types": [
+      "vite/client",
+      "vitest/globals"
+    ]
   },
-  "include": ["src", "examples", "vite-env.d.ts"]
+  "include": [
+    "src",
+    "examples",
+    "vite-env.d.ts"
+  ]
 }

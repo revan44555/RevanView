@@ -147,6 +147,9 @@ export function createBinanceMarketData(options: BinanceOptions = {}): MarketDat
   let reconnectAttempt = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let closedByUs = false;
+  // Each socket owns a generation. Late events from a socket closed during a
+  // reconnect must never mutate the state of its replacement.
+  let connectionGeneration = 0;
 
   const setState = (next: ConnectionState) => {
     if (state === next) return;
@@ -173,16 +176,20 @@ export function createBinanceMarketData(options: BinanceOptions = {}): MarketDat
   const open = () => {
     if (socket || names.length === 0) return;
     closedByUs = false;
+    const generation = ++connectionGeneration;
     setState(reconnectAttempt === 0 ? "connecting" : "reconnecting");
 
-    socket = new SocketImpl(buildStreamUrl(names));
+    const currentSocket = new SocketImpl(buildStreamUrl(names));
+    socket = currentSocket;
 
-    socket.onopen = () => {
+    currentSocket.onopen = () => {
+      if (generation !== connectionGeneration || socket !== currentSocket) return;
       reconnectAttempt = 0;
       setState("connected");
     };
 
-    socket.onmessage = (message: MessageEvent) => {
+    currentSocket.onmessage = (message: MessageEvent) => {
+      if (generation !== connectionGeneration || socket !== currentSocket) return;
       try {
         const payload = JSON.parse(String(message.data)) as {
           data?: { s?: string; b?: string; a?: string };
@@ -203,7 +210,8 @@ export function createBinanceMarketData(options: BinanceOptions = {}): MarketDat
       }
     };
 
-    socket.onclose = () => {
+    currentSocket.onclose = () => {
+      if (generation !== connectionGeneration || socket !== currentSocket) return;
       socket = null;
       if (closedByUs) {
         setState("disconnected");
@@ -214,10 +222,13 @@ export function createBinanceMarketData(options: BinanceOptions = {}): MarketDat
       setState("reconnecting");
       const delay = Math.min(30_000, 1_000 * 2 ** reconnectAttempt);
       reconnectAttempt += 1;
-      reconnectTimer = setTimeout(open, delay);
+      reconnectTimer = setTimeout(() => {
+        if (generation === connectionGeneration && !closedByUs) open();
+      }, delay);
     };
 
-    socket.onerror = () => {
+    currentSocket.onerror = () => {
+      if (generation !== connectionGeneration || socket !== currentSocket) return;
       // `onclose` always follows, which is where reconnection is handled.
     };
   };
@@ -269,10 +280,13 @@ export function createBinanceMarketData(options: BinanceOptions = {}): MarketDat
 
     disconnect: () => {
       closedByUs = true;
+      // Invalidate callbacks before close(): the close event is asynchronous.
+      connectionGeneration += 1;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = null;
-      socket?.close();
+      const closingSocket = socket;
       socket = null;
+      closingSocket?.close();
       setState("disconnected");
     },
 

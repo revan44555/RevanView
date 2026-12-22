@@ -31,7 +31,7 @@ Geo/screen/fee-config URLs must be reachable under the CSP. The production build
 ### Integrator wiring (outside this folder)
 
 - `<ComplianceGate>` wraps the app and **already watches `hlSession.address`** and calls `screenAddress` on connect; no wallet-file change is needed.
-- Call `isAddressBlocked(address)` (exported) in the trading gateway's order path as a synchronous belt-and-braces guard.
+- The trading gateway's shared `ready()` guard calls `isAddressBlocked(address)` before creating an exchange client. When screening is configured, pending and refused results both block order actions; only an explicit approval allows them. This is still client-side and must be backed by edge/server enforcement for production.
 - Call `registerMarketLookup((s) => registry.bySymbol(s))` once so `useMarketRiskNotice` knows leverage and isolated-only; without it the notice is derived from the symbol only.
 - Add `<MarketRiskBadge market={m}/>` next to HIP-3 symbols and show `useMarketRiskNotice(symbol)` text in the order ticket.
 

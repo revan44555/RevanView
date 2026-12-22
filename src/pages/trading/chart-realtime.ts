@@ -82,22 +82,28 @@ export function intervalSecOf(tf: Timeframe): number {
 
 function paintServerVolume(live: LiveCandleData, barTime: Time, ctx: RtCtx): void {
   if (!ctx.volume || live.volume == null) return;
-  ctx.legendVol.current = live.volume;
   try {
     ctx.volume.update({
       time: barTime,
       value: live.volume,
       color: live.close >= live.open ? ctx.colors.volumeUp : ctx.colors.volumeDown,
     });
+    ctx.legendVol.current = live.volume;
   } catch {
-    /* safe to ignore */
+    /* Keep the volume ref unchanged when the chart rejects the update. */
   }
 }
 
 export function applyServerCandle(live: LiveCandleData, ctx: RtCtx): void {
   const ts = toUnixSeconds(live.timestamp);
-  if (Number.isNaN(ts) || ts <= 0 || !ctx.lastCandle.current) return;
-  if (ts - (ctx.lastCandle.current.time as number) > intervalSecOf(ctx.timeframe) * 1.5) {
+  const liveTimestampMs = toUnixMs(live.timestamp);
+  const previous = ctx.lastCandle.current;
+  if (Number.isNaN(ts) || ts <= 0 || !previous) return;
+  const previousTs = previous.time as number;
+  // Lightweight Charts only accepts latest-bar updates by default. Reject
+  // delayed server events before mutating refs, volume, or the legend.
+  if (ts < previousTs || (ts === previousTs && liveTimestampMs < ctx.liveCandleTs.current)) return;
+  if (ts - previousTs > intervalSecOf(ctx.timeframe) * 1.5) {
     requestGapRefetch(ctx.gapAt, ctx.qc, ctx.symbol, ctx.timeframe);
   }
   const bar: CandlestickData<Time> = {
@@ -107,13 +113,14 @@ export function applyServerCandle(live: LiveCandleData, ctx: RtCtx): void {
     low: live.low,
     close: live.close,
   };
-  ctx.lastCandle.current = bar;
-  ctx.liveCandleTs.current = toUnixMs(live.timestamp);
   try {
     ctx.series.update(bar);
   } catch {
-    /* timestamp older than series — safe to ignore */
+    /* Keep refs and legend unchanged when the chart rejects the update. */
+    return;
   }
+  ctx.lastCandle.current = bar;
+  ctx.liveCandleTs.current = liveTimestampMs;
   paintServerVolume(live, ts as Time, ctx);
   ctx.setLegend(candleToLegend(bar, live.volume || 0));
 }
@@ -155,15 +162,16 @@ function paintTickVolume(
   ctx: RtCtx,
 ): void {
   if (!ctx.volume) return;
-  if (!isContinuation) ctx.legendVol.current = 0;
+  const nextVolume = isContinuation ? ctx.legendVol.current : 0;
   try {
     ctx.volume.update({
       time: bucketTime,
-      value: ctx.legendVol.current,
+      value: nextVolume,
       color: bar.close >= bar.open ? ctx.colors.volumeUp : ctx.colors.volumeDown,
     });
+    ctx.legendVol.current = nextVolume;
   } catch {
-    /* safe to ignore */
+    /* Keep the volume ref unchanged when the chart rejects the update. */
   }
 }
 
@@ -178,12 +186,13 @@ export function applyTick(tick: TickData, ctx: RtCtx): void {
   const isContinuation = prev.time === bucketTime;
   const bar = buildTickBar(prev, isContinuation, bucketTime, mid, ctx);
   if (!bar) return;
-  ctx.lastCandle.current = bar;
   try {
     ctx.series.update(bar);
   } catch {
-    /* safe to ignore */
+    /* Keep refs, volume, and legend unchanged when the chart rejects the update. */
+    return;
   }
+  ctx.lastCandle.current = bar;
   paintTickVolume(bar, isContinuation, bucketTime, ctx);
   ctx.setLegend((prevLegend) => ({
     ...candleToLegend(bar, 0),
@@ -296,12 +305,20 @@ export function reapplyLive(live: LiveCandleData | undefined, ctx: RtCtx): void 
   if (!live) return;
   const bar = liveBarFrom(live);
   if (!bar) return;
+  const previous = ctx.lastCandle.current;
+  const timestampMs = toUnixMs(live.timestamp);
+  if (
+    (previous && (bar.time as number) < (previous.time as number)) ||
+    (ctx.liveCandleTs.current > 0 && timestampMs < ctx.liveCandleTs.current)
+  ) return;
   try {
     ctx.series.update(bar);
   } catch {
-    /* safe to ignore */
+    /* Keep refs unchanged when the chart rejects the update. */
+    return;
   }
   ctx.lastCandle.current = bar;
+  ctx.liveCandleTs.current = timestampMs;
 }
 
 export function replayBufferedLive(
@@ -311,14 +328,20 @@ export function replayBufferedLive(
 ): void {
   if (!buffered) return;
   const liveTs = toUnixSeconds(buffered.timestamp);
+  const timestampMs = toUnixMs(buffered.timestamp);
   const lastHistBarSec = (chartData[chartData.length - 1]?.time as number) ?? 0;
-  if (Number.isNaN(liveTs) || liveTs <= 0 || liveTs < lastHistBarSec) return;
+  if (
+    Number.isNaN(liveTs) ||
+    liveTs <= 0 ||
+    liveTs < lastHistBarSec ||
+    (ctx.liveCandleTs.current > 0 && timestampMs < ctx.liveCandleTs.current)
+  ) return;
   const liveBar = liveBarFrom(buffered);
   if (!liveBar) return;
   try {
     ctx.series.update(liveBar);
     ctx.lastCandle.current = liveBar;
-    ctx.liveCandleTs.current = toUnixMs(buffered.timestamp);
+    ctx.liveCandleTs.current = timestampMs;
   } catch {
     /* safe to ignore — timestamp may be older than series */
   }

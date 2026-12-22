@@ -154,6 +154,9 @@ export function createOkxMarketData(options: OkxOptions = {}): MarketDataSource 
   let ws: WebsocketClient | null = null;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
   let state: ConnectionState = "disconnected";
+  let connectionGeneration = 0;
+  let pendingUnsubscribe: Promise<void> = Promise.resolve();
+  let cleanupWsListeners: (() => void) | null = null;
 
   const setState = (next: ConnectionState) => {
     if (state === next) return;
@@ -177,20 +180,36 @@ export function createOkxMarketData(options: OkxOptions = {}): MarketDataSource 
     }
   };
 
-  const start = () => {
+  const subscriptions = names.map((name) => ({
+    channel: "tickers" as const,
+    instId: SYMBOL_MAP[name]!.instId,
+  }));
+
+  const start = async () => {
     startTimer = null;
-    ws = options.wsClient ?? new WebsocketClient({}, quietLogger);
+    const generation = ++connectionGeneration;
+
+    // A borrowed client is not closed by this adapter. Wait until its previous
+    // subscriptions have been removed before registering this adapter again.
+    if (options.wsClient) await pendingUnsubscribe;
+    if (generation !== connectionGeneration) return;
+
+    const client = options.wsClient ?? new WebsocketClient({}, quietLogger);
+    ws = client;
 
     // The client reconnects and resubscribes on its own; these events only
-    // mirror what it is doing.
-    ws.on("open", () => setState("connected"));
-    ws.on("reconnect", () => setState("reconnecting"));
-    ws.on("reconnected", () => setState("connected"));
-    ws.on("exception", (event) => console.error("[okx] stream error", event));
-
-    ws.on("update", (event) => {
+    // mirror what it is doing. Keep references so disconnect removes only the
+    // listeners installed by this adapter.
+    const onOpen = () => setState("connected");
+    const onReconnect = () => setState("reconnecting");
+    const onReconnected = () => setState("connected");
+    const onException = (event: unknown) => console.error("[okx] stream error", event);
+    const onUpdate = (event: {
+      arg?: { channel?: string };
+      data?: { instId?: string; bidPx?: string; askPx?: string; ts?: string }[];
+    }) => {
       if (event?.arg?.channel !== "tickers" || !Array.isArray(event.data)) return;
-      for (const row of event.data as { instId?: string; bidPx?: string; askPx?: string; ts?: string }[]) {
+      for (const row of event.data) {
         const symbol = row.instId ? fromOkxInstId(row.instId) : null;
         if (!symbol || !row.bidPx || !row.askPx) continue;
         emit({
@@ -201,11 +220,22 @@ export function createOkxMarketData(options: OkxOptions = {}): MarketDataSource 
           timestamp: Number(row.ts) || Date.now(),
         });
       }
-    });
+    };
 
-    ws.subscribe(
-      names.map((name) => ({ channel: "tickers" as const, instId: SYMBOL_MAP[name]!.instId })),
-    );
+    client.on("open", onOpen);
+    client.on("reconnect", onReconnect);
+    client.on("reconnected", onReconnected);
+    client.on("exception", onException);
+    client.on("update", onUpdate);
+    cleanupWsListeners = () => {
+      client.removeListener("open", onOpen);
+      client.removeListener("reconnect", onReconnect);
+      client.removeListener("reconnected", onReconnected);
+      client.removeListener("exception", onException);
+      client.removeListener("update", onUpdate);
+    };
+
+    client.subscribe(subscriptions);
   };
 
   const open = () => {
@@ -263,11 +293,30 @@ export function createOkxMarketData(options: OkxOptions = {}): MarketDataSource 
     connect: () => open(),
 
     disconnect: () => {
+      connectionGeneration += 1;
       if (startTimer) clearTimeout(startTimer);
       startTimer = null;
-      ws?.removeAllListeners();
-      ws?.closeAll();
+
+      const client = ws;
+      cleanupWsListeners?.();
+      cleanupWsListeners = null;
       ws = null;
+
+      if (client) {
+        if (options.wsClient) {
+          // This client belongs to the caller. Remove only this adapter's
+          // subscriptions; never remove other consumers' listeners or close
+          // their shared transport.
+          pendingUnsubscribe = Promise.all(client.unsubscribe(subscriptions))
+            .then(() => undefined)
+            .catch((err: unknown) => {
+              console.error("[okx] failed to unsubscribe borrowed client", err);
+            });
+        } else {
+          client.closeAll();
+        }
+      }
+
       setState("disconnected");
     },
 

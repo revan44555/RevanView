@@ -69,13 +69,16 @@ class AdapterWsClient {
   private stateListeners = new Set<(s: ConnectionState) => void>();
   private teardown: Unsubscribe[] = [];
   private connected = false;
+  private manualConnection = false;
+  private retainedConnections = 0;
+  private activeAdapter: ReturnType<typeof getAdapter> | null = null;
   private lifecycleId = 0;
 
   constructor() {
     // Swapping the adapter mid-session reconnects the streams.
     onAdapterChange(() => {
       if (!this.connected) return;
-      this.detach();
+      this.detach(true);
       this.attach();
     });
   }
@@ -99,6 +102,7 @@ class AdapterWsClient {
   private attach(): void {
     if (!hasAdapter()) return;
     const adapter = getAdapter();
+    this.activeAdapter = adapter;
     const lifecycleId = ++this.lifecycleId;
 
     this.teardown.push(
@@ -157,12 +161,12 @@ class AdapterWsClient {
         if (!this.connected || this.lifecycleId !== lifecycleId) return;
         console.error("[ws] market-data connection failed", error);
         this.connected = false;
-        this.detach();
+        this.detach(true);
         this.setState("disconnected");
       });
   }
 
-  private detach(): void {
+  private detach(disconnectTransport = false): void {
     // Invalidates pending connect completions and fallback callbacks.
     this.lifecycleId += 1;
     for (const off of this.teardown.splice(0)) {
@@ -172,21 +176,51 @@ class AdapterWsClient {
         console.error("[ws] failed to unsubscribe", err);
       }
     }
+    const adapter = this.activeAdapter;
+    this.activeAdapter = null;
+    if (disconnectTransport) adapter?.marketData.disconnect?.();
   }
 
-  connect(_token?: string): void {
+  private start(): void {
     if (this.connected) return;
     this.connected = true;
     this.setState("connecting");
     this.attach();
   }
 
-  disconnect(): void {
+  private stop(): void {
     if (!this.connected) return;
     this.connected = false;
-    this.detach();
-    if (hasAdapter()) getAdapter().marketData.disconnect?.();
+    this.detach(true);
     this.setState("disconnected");
+  }
+
+  /** Explicit, process-level connection request. */
+  connect(_token?: string): void {
+    this.manualConnection = true;
+    this.start();
+  }
+
+  /** Release the explicit connection request; retained users stay connected. */
+  disconnect(): void {
+    this.manualConnection = false;
+    if (this.retainedConnections === 0) this.stop();
+  }
+
+  /**
+   * Retain the shared transport for one mounted consumer. Each returned release
+   * function is idempotent; one provider cannot disconnect another provider.
+   */
+  retain(): () => void {
+    this.retainedConnections += 1;
+    this.start();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.retainedConnections = Math.max(0, this.retainedConnections - 1);
+      if (this.retainedConnections === 0 && !this.manualConnection) this.stop();
+    };
   }
 
   reauthenticate(_token: string): void {

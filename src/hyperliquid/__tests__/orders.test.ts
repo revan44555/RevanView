@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   builderField,
   closeWire,
@@ -134,6 +134,15 @@ describe("slippagePx / minSizeFor / newCloid", () => {
     const a = newCloid();
     expect(a).toMatch(/^0x[0-9a-f]{32}$/);
     expect(newCloid()).not.toBe(a);
+  });
+
+  it("refuses to generate client order ids without a cryptographically secure RNG", () => {
+    vi.stubGlobal("crypto", undefined);
+    try {
+      expect(() => newCloid()).toThrow(/Secure random generation is unavailable/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -297,6 +306,10 @@ describe("planOrder: TP/SL grouping", () => {
       t: { trigger: { isMarket: true, triggerPx: "60000", tpsl: "sl" } },
     });
     expect(plan.action.builder).toEqual({ b: BUILDER.b, f: 100 });
+    expect(entry?.c).toBe(plan.cloid);
+    expect(tp?.c).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(sl?.c).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(new Set([entry?.c, tp?.c, sl?.c]).size).toBe(3);
   });
 
   it("works with only one leg and with a short", () => {

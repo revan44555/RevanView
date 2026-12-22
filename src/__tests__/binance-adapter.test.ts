@@ -165,6 +165,43 @@ describe("createBinanceMarketData", () => {
     expect(() => FakeSocket.last!.onmessage?.({ data: "not json" })).not.toThrow();
   });
 
+  it("ignores a delayed close event from a socket replaced by reconnect", () => {
+    vi.useFakeTimers();
+    try {
+      const sockets: FakeSocket[] = [];
+      class FakeSocket {
+        onopen: (() => void) | null = null;
+        onmessage: ((e: { data: string }) => void) | null = null;
+        onclose: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        close = vi.fn();
+        constructor(public url: string) {
+          sockets.push(this);
+        }
+      }
+
+      const source = createBinanceMarketData({
+        symbols: ["BTCUSD"],
+        webSocketImpl: FakeSocket as unknown as typeof WebSocket,
+      });
+      source.onConnectionChange?.(() => {});
+      source.connect?.();
+      const oldSocket = sockets[0]!;
+      source.disconnect?.();
+      source.connect?.();
+      const newSocket = sockets[1]!;
+      newSocket.onopen?.();
+
+      oldSocket.onclose?.();
+      vi.advanceTimersByTime(60_000);
+
+      expect(sockets).toHaveLength(2);
+      expect(source.getConnectionState?.()).toBe("connected");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("tracks connection state through the socket lifecycle", () => {
     class FakeSocket {
       onopen: (() => void) | null = null;

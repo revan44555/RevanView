@@ -6,6 +6,7 @@ import { createHyperliquidTrading, type HyperliquidTrading } from "../trading.ts
 import { ExchangeRunner, type ExchangeApi, type HlInfoApi, type HlStreams } from "../exchange.ts";
 import { TradeError } from "../orders.ts";
 import { hlSession } from "../session.ts";
+import { resetScreening, screenAddress, setAddressScreener } from "../compliance/screen.ts";
 import type { HlMarket, MarketRegistry } from "../types.ts";
 
 vi.mock("../config.ts", async (orig) => ({
@@ -173,6 +174,8 @@ beforeEach(() => setSession());
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  setAddressScreener(undefined);
+  resetScreening();
   hlSession.setState({ address: null, agent: null, status: "disconnected" });
 });
 
@@ -183,6 +186,34 @@ const input = (over: Record<string, unknown> = {}) => ({
   type: "MARKET" as const,
   quantity: 0.001,
   ...over,
+});
+
+describe("wallet screening guard", () => {
+  it("blocks exchange actions when a configured screener refuses the connected wallet", async () => {
+    const { exchange, exchangeFactory, make } = makeEnv();
+    setAddressScreener({ screen: async () => ({ allowed: false }) });
+    await screenAddress(ADDR);
+
+    await expect(make().placeOrder(input())).rejects.toThrow(/screening has not approved/i);
+    expect(exchangeFactory).not.toHaveBeenCalled();
+    expect(exchange.order).not.toHaveBeenCalled();
+  });
+
+  it("blocks exchange actions while a configured screening result is still pending", async () => {
+    const { exchange, exchangeFactory, make } = makeEnv();
+    let resolveScreen!: (result: { allowed: boolean }) => void;
+    setAddressScreener({
+      screen: () => new Promise((resolve) => { resolveScreen = resolve; }),
+    });
+    const pending = screenAddress(ADDR);
+
+    await expect(make().placeOrder(input())).rejects.toThrow(/screening has not approved/i);
+    expect(exchangeFactory).not.toHaveBeenCalled();
+    resolveScreen({ allowed: true });
+    await pending;
+    await expect(make().placeOrder(input())).resolves.toBeDefined();
+    expect(exchange.order).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("placeOrder", () => {
@@ -595,6 +626,68 @@ describe("modifyPosition (TP/SL)", () => {
     expect(exchange.cancel).toHaveBeenCalledWith({ cancels: [{ a: 0, o: 41 }, { a: 0, o: 42 }] });
     expect(exchange.order.mock.invocationCallOrder[0]).toBeLessThan(exchange.cancel.mock.invocationCallOrder[0] ?? 0);
     expect(pos.id).toBe("BTC");
+  });
+
+  it("serializes concurrent TP/SL edits for the same position", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    const order = vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockImplementation(async () => okOrder([{ resting: { oid: 51 } }]));
+    const { world, make } = makeEnv({ exchange: { order } });
+    world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
+    world.openOrders[""] = protect();
+
+    const trading = make();
+    const first = trading.modifyPosition("BTC", { takeProfit: 72000 });
+    await vi.waitFor(() => expect(order).toHaveBeenCalledTimes(1));
+
+    const second = trading.modifyPosition("BTC", { takeProfit: 73000 });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(order).toHaveBeenCalledTimes(1);
+
+    resolveFirst(okOrder([{ resting: { oid: 50 } }]));
+    await Promise.all([first, second]);
+    expect(order).toHaveBeenCalledTimes(2);
+  });
+
+  it("reconciles a position TP/SL accepted before a network response was lost", async () => {
+    const { world, exchange, info, make } = makeEnv({
+      exchange: { order: vi.fn(async () => { throw new HttpRequestError(); }) },
+    });
+    world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
+    world.openOrders[""] = protect();
+    info.orderStatus.mockResolvedValue({
+      status: "order",
+      order: { order: openOrd({ oid: 505, coin: "BTC" }), status: "open", statusTimestamp: 1 },
+    } as never);
+
+    await make().modifyPosition("BTC", { takeProfit: 72000 });
+
+    const action = (exchange.order.mock.calls[0] as unknown[])[0] as {
+      orders: Array<{ c?: string }>;
+    };
+    const cloid = action.orders[0]?.c;
+    expect(cloid).toMatch(/^0x[0-9a-f]{32}$/);
+    expect(info.orderStatus).toHaveBeenCalledWith({ user: ADDR, oid: cloid });
+    expect(exchange.order).toHaveBeenCalledTimes(1);
+    expect(exchange.cancel).toHaveBeenCalledWith({ cancels: [{ a: 0, o: 41 }] });
+  });
+
+  it("warns when replacement TP/SL orders succeed but old-order cancellation is unconfirmed", async () => {
+    const { world, exchange, make } = makeEnv({
+      exchange: {
+        order: vi.fn(async () => okOrder([{ resting: { oid: 50 } }])),
+        cancel: vi.fn(async () => { throw new HttpRequestError(); }),
+      },
+    });
+    world.positions[""] = [{ coin: "BTC", szi: "0.5" }];
+    world.openOrders[""] = protect();
+
+    await expect(make().modifyPosition("BTC", { takeProfit: 72000 })).rejects.toThrow(
+      /replacement TP\/SL orders were submitted.*review open orders before retrying/i,
+    );
+    expect(exchange.order).toHaveBeenCalledTimes(1);
+    expect(exchange.cancel).toHaveBeenCalled();
   });
 
   it("clearing a leg only cancels, and leaves untouched legs alone", async () => {

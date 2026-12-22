@@ -116,9 +116,21 @@ export function minSizeFor(ref: number, szDecimals: number): number {
 /** 16 random bytes as `0x` + 32 hex, the Hyperliquid client order id format. */
 export function newCloid(): Cloid {
   const bytes = new Uint8Array(16);
-  const c = (globalThis as { crypto?: Crypto }).crypto;
-  if (c?.getRandomValues) c.getRandomValues(bytes);
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  const cryptoProvider = globalThis.crypto;
+  if (!cryptoProvider?.getRandomValues) {
+    throw new TradeError(
+      "Secure random generation is unavailable. Use a secure browser context before placing orders.",
+      "not_ready",
+    );
+  }
+  try {
+    cryptoProvider.getRandomValues(bytes);
+  } catch {
+    throw new TradeError(
+      "Secure random generation failed. The order was not created.",
+      "not_ready",
+    );
+  }
   return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -193,6 +205,9 @@ function triggerWire(
     s: size,
     r: reduceOnly,
     t: { trigger: { isMarket: true, triggerPx: formatPx(triggerPx, market.szDecimals), tpsl } },
+    // Every trigger in a grouped action needs its own id so ambiguous transport
+    // outcomes can be reconciled without resubmitting the group.
+    c: newCloid(),
   };
 }
 
@@ -389,7 +404,9 @@ export function positionTpslWire(
   if (!isPositive(triggerPx)) throw new TradeError(`${kind === "tp" ? "Take profit" : "Stop loss"} must be a positive price.`);
   const open = Math.abs(szi);
   if (!(open > 0)) throw new TradeError(`You have no open ${market.symbol} position.`);
-  return triggerWire(market, szi < 0, triggerPx, stripZeros(open.toFixed(market.szDecimals)), kind, slippage, true);
+  return {
+    ...triggerWire(market, szi < 0, triggerPx, stripZeros(open.toFixed(market.szDecimals)), kind, slippage, true),
+  };
 }
 
 /** TP/SL sanity relative to the position entry. */

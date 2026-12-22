@@ -33,6 +33,7 @@ class BandsIndicatorPaneRenderer implements ISeriesPrimitivePaneRenderer {
   draw() {}
   drawBackground(target: CanvasRenderingTarget2D) {
     const points: BandRendererData[] = this._viewData.data;
+    if (points.length < 2) return;
     target.useBitmapCoordinateSpace((scope) => {
       const ctx = scope.context;
       ctx.scale(scope.horizontalPixelRatio, scope.verticalPixelRatio);
@@ -152,12 +153,39 @@ export class BandsIndicator extends PluginBase implements ISeriesPrimitive<Time>
   }
 
   dataUpdated(scope: DataChangedScope) {
-    // plugin base has fired a data changed event
-    this._seriesData = cloneReadonly(this.series.data());
-    this.calculateBands();
+    // Historical loads / setData can change any bar, so rebuild all derived
+    // state only for a full update.
     if (scope === "full") {
-      this._timeIndices = new ClosestTimeIndexFinder(this._seriesData as { time: number }[]);
+      this._seriesData = cloneReadonly(this.series.data());
+      this.calculateBands();
+      this._timeIndices = new ClosestTimeIndexFinder(
+        this._bandsData.map((band) => ({ time: band.time as number })),
+      );
+      return;
     }
+
+    // Live updates only replace or append the final bar. Avoid cloning and
+    // scanning the entire history on every tick.
+    const data = this.series.data();
+    const latest = data[data.length - 1];
+    if (!latest) return;
+    const price = extractPrice(latest);
+    if (price === undefined) return;
+    const upper = price * 1.1;
+    const lower = price * 0.9;
+    const next: BandData = { time: latest.time, upper, lower };
+    const lastIndex = this._bandsData.length - 1;
+    const previous = this._bandsData[lastIndex];
+
+    if (previous && previous.time === latest.time) {
+      this._bandsData[lastIndex] = next;
+    } else {
+      this._bandsData.push(next);
+      this._timeIndices.append({ time: latest.time as number });
+    }
+    // The helper owns a small range cache; rebuild only that cache wrapper.
+    // The underlying bands array is retained and only its last item changed.
+    this._upperLower = new UpperLowerInRange(this._bandsData, 4);
   }
 
   _minValue: number = Number.POSITIVE_INFINITY;

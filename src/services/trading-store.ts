@@ -30,6 +30,12 @@ let _tickRafId: number | null = null;
 const _pendingLiveTicks = new Map<string, TickEntry>();
 let _liveTickRafId: number | null = null;
 
+// Request generations prevent responses for a previous wallet/account from
+// overwriting the currently selected account's data.
+let _accountsRequestId = 0;
+let _positionsRequestId = 0;
+let _ordersRequestId = 0;
+
 /** Per-symbol decimal precision cache — populated on first tick, avoids O(n) symbol lookup per tick */
 const _symbolDecimals = new Map<string, number>();
 function _pipDecimals(tickSize?: number | null): number {
@@ -72,6 +78,8 @@ interface TradingState {
   replaySessionDate: string | null;
 
   setActiveAccount: (id: string) => void;
+  clearAccountState: () => void;
+  invalidateAccountRequests: () => void;
   loadAccounts: () => Promise<void>;
   updateAccountInStore: (updated: Partial<Account> & Pick<Account, "id">) => void;
   loadPositions: () => Promise<void>;
@@ -109,12 +117,32 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   replaySessionDate: null,
 
   setActiveAccount: (id) => {
+    if (get().activeAccountId !== id) {
+      _positionsRequestId += 1;
+      _ordersRequestId += 1;
+      set({ activeAccountId: id, positions: [], orders: [] });
+    }
     safeStorage.setItem("active_account", id);
-    set({ activeAccountId: id });
+  },
+
+  clearAccountState: () => {
+    _accountsRequestId += 1;
+    _positionsRequestId += 1;
+    _ordersRequestId += 1;
+    safeStorage.removeItem("active_account");
+    set({ activeAccountId: null, accounts: [], positions: [], orders: [] });
+  },
+
+  invalidateAccountRequests: () => {
+    _accountsRequestId += 1;
+    _positionsRequestId += 1;
+    _ordersRequestId += 1;
   },
 
   loadAccounts: async () => {
+    const requestId = ++_accountsRequestId;
     const accounts = await api.getMyAccounts();
+    if (requestId !== _accountsRequestId) return;
     set({ accounts });
     const currentId = get().activeAccountId;
     // Auto-select first account if none selected OR if current selection isn't in the list
@@ -137,15 +165,25 @@ export const useTradingStore = create<TradingState>((set, get) => ({
 
   loadPositions: async () => {
     const id = get().activeAccountId;
-    if (!id) return;
+    if (!id) {
+      set({ positions: [] });
+      return;
+    }
+    const requestId = ++_positionsRequestId;
     const positions = await api.getPositions(id);
+    if (requestId !== _positionsRequestId || get().activeAccountId !== id) return;
     set({ positions });
   },
 
   loadOrders: async () => {
     const id = get().activeAccountId;
-    if (!id) return;
+    if (!id) {
+      set({ orders: [] });
+      return;
+    }
+    const requestId = ++_ordersRequestId;
     const orders = await api.getOrders(id);
+    if (requestId !== _ordersRequestId || get().activeAccountId !== id) return;
     set({ orders });
   },
 
@@ -239,9 +277,14 @@ export const useTradingStore = create<TradingState>((set, get) => ({
 
   updateCandleFromWs: (symbol, timeframe, bar) => {
     const key = `${symbol}:${timeframe}`;
-    set((state) => ({
-      liveCandleUpdates: { ...state.liveCandleUpdates, [key]: bar },
-    }));
+    if (!Number.isFinite(bar.timestamp) || bar.timestamp <= 0) return;
+    set((state) => {
+      const previous = state.liveCandleUpdates[key];
+      // Same-bucket updates are valid; an older bucket must never roll the
+      // latest live candle backwards.
+      if (previous && bar.timestamp < previous.timestamp) return state;
+      return { liveCandleUpdates: { ...state.liveCandleUpdates, [key]: bar } };
+    });
   },
 
   setSelectedSymbol: (symbol) =>

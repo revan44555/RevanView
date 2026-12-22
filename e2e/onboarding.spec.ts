@@ -32,7 +32,7 @@ test.describe("wallet connect and one-time setup", () => {
     expect(agentSigs[0]?.typedData?.domain.chainId).toBe(ARBITRUM_SEPOLIA);
     expect(feeSigs[0]?.typedData?.domain.chainId).toBe(ARBITRUM_SEPOLIA);
     expect(feeSigs[0]?.typedData?.message).toMatchObject({ maxFeeRate: MAX_FEE_RATE, builder: BUILDER_ADDRESS, hyperliquidChain: "Testnet" });
-    expect(String(agentSigs[0]?.typedData?.message.agentName)).toMatch(/^OpenBroker valid_until \d{13}$/);
+    expect(String(agentSigs[0]?.typedData?.message.agentName)).toMatch(/^RevanView valid_until \d{13}$/);
 
     // The exchange verified the REAL signatures: they recover to the wallet.
     const [agentAction] = hl.fake.actionsOfType("approveAgent");
@@ -85,7 +85,7 @@ test.describe("wallet connect and one-time setup", () => {
 
     await page.reload();
     await waitForTerminal(page);
-    await expect(page.getByRole("button", { name: /^Wallet 0x/ })).toBeVisible();
+    await expect(page.getByTestId("hl-topbar").getByRole("button", { name: /^Wallet 0x/ })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Set up trading" })).toHaveCount(0);
     await expect(page.getByText("Setup needed")).toHaveCount(0);
     expect(hl.fake.actionsOfType("approveAgent")).toHaveLength(1); // no second approval

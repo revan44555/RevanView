@@ -67,6 +67,7 @@ import {
   getCandleBucketTime,
   getMinMove,
 } from "./utils.ts";
+import { forexSessionColor } from "./forex-sessions.ts";
 import {
   applyBidAskLines,
   applyServerCandle,
@@ -158,15 +159,7 @@ export interface ChartPanelProps {
 
 // ── Chart plugin overlays ─────────────────────────────────────────────────────
 
-function getForexSessionColor(utcHour: number): string {
-  if (utcHour >= 22 || utcHour < 8) return "rgba(255,200,50,0.04)";
-  if (utcHour >= 8 && utcHour < 16) return "rgba(50,200,255,0.04)";
-  if (utcHour >= 13) return "rgba(255,80,80,0.04)";
-  return "transparent";
-}
-
-const forexSessionHighlighter = (date: Time): string =>
-  getForexSessionColor(new Date((date as number) * 1000).getUTCHours());
+const forexSessionHighlighter = (date: Time): string => forexSessionColor(date as number);
 
 interface PluginBuildCtx {
   isDark: boolean;

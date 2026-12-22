@@ -92,7 +92,7 @@ function useBoot(adapter: OpenChartsAdapter, attempt: number): BootState {
       accessToken: "local",
     });
 
-    wsClient.connect();
+    const releaseWs = wsClient.retain();
 
     const load = async () => {
       const { loadSymbols, loadAccounts } = useTradingStore.getState();
@@ -113,7 +113,7 @@ function useBoot(adapter: OpenChartsAdapter, attempt: number): BootState {
 
     return () => {
       cancelled = true;
-      wsClient.disconnect();
+      releaseWs();
     };
   }, [adapter, key]);
 

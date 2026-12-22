@@ -54,6 +54,7 @@ import {
   type StatusOutcome,
 } from "./orders.ts";
 import { hlSession } from "./session.ts";
+import { isAddressBlocked } from "./compliance/screen.ts";
 import type { HlMarket, MarketRegistry } from "./types.ts";
 
 export interface HyperliquidTradingOptions {
@@ -142,6 +143,12 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
       session = hlSession.getState().requireReady();
     } catch (e) {
       throw new TradeError(e instanceof Error ? e.message : "Connect your wallet to trade.", "not_ready");
+    }
+    if (isAddressBlocked(session.address)) {
+      throw new TradeError(
+        "Wallet screening has not approved this address. Complete screening before placing orders.",
+        "not_ready",
+      );
     }
     const network = hlSession.getState().network;
     const key = `${network}:${session.agent.address}`;
@@ -567,11 +574,48 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
     if (failures.length > 0) throw new TradeError(`Couldn't close every position. ${failures.join("; ")}`, unapproved ? "builder-fee-unapproved" : "exchange");
   }
 
+  const positionModificationQueues = new Map<string, Promise<void>>();
+
+  async function withPositionModificationLock<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const previous = positionModificationQueues.get(key);
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    positionModificationQueues.set(key, current);
+    if (previous) await previous;
+    try {
+      return await run();
+    } finally {
+      release();
+      if (positionModificationQueues.get(key) === current) {
+        positionModificationQueues.delete(key);
+      }
+    }
+  }
+
   async function modifyPosition(
     positionId: string,
     mod: { takeProfit?: number | null; stopLoss?: number | null },
   ): Promise<Position> {
-    const { address, exchange } = ready();
+    const { address } = ready();
+    const network = hlSession.getState().network;
+    const key = `${network}:${address}:${positionId}`;
+    return withPositionModificationLock(key, async () => {
+      const current = ready();
+      if (current.address !== address || hlSession.getState().network !== network) {
+        throw new TradeError("Wallet or network changed before the position update could run. Try again.", "not_ready");
+      }
+      return doModifyPosition(positionId, mod, current.address, current.exchange);
+    });
+  }
+
+  async function doModifyPosition(
+    positionId: string,
+    mod: { takeProfit?: number | null; stopLoss?: number | null },
+    address: Address,
+    exchange: ExchangeApi,
+  ): Promise<Position> {
     const market = await marketFor(positionId);
     const reader = getReader();
     const szi = await reader.positionSize(address, market);
@@ -595,7 +639,16 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
       ...(mod.takeProfit !== undefined ? prot.tpOids : []),
       ...(mod.stopLoss !== undefined ? prot.slOids : []),
     ];
-    if (stale.length > 0) await cancelBatch(exchange, stale.map((o) => ({ a: market.assetId, o })));
+    if (stale.length > 0) {
+      try {
+        await cancelBatch(exchange, stale.map((o) => ({ a: market.assetId, o })));
+      } catch (error) {
+        const detail = toTradeError(error).message;
+        throw new TradeError(
+          `Replacement TP/SL orders were submitted, but cancellation of previous protection orders could not be confirmed. Review open orders before retrying. ${detail}`,
+        );
+      }
+    }
 
     const positions = await reader.getPositions(address);
     const updated = positions.find((p) => p.id === market.coin);

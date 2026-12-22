@@ -17,7 +17,7 @@ permissions:
 jobs:
   verify:
     name: Typecheck, lint, test, build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
@@ -25,11 +25,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.13.0
+          node-version: 26.15.1
           cache: npm
 
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Test Cloudflare geo worker
+        run: node --test docs/deploy/cloudflare-geo-worker.test.mjs
 
       # npm ci recreates node_modules, so restore only tool-generated analysis caches.
       # ESLint uses content hashes; TypeScript validates source/dependency versions from tsbuildinfo.

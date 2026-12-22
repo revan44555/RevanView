@@ -159,6 +159,17 @@ describe("address screening", () => {
   });
   const A = "0xAbCdEf0000000000000000000000000000000001";
 
+  it("fails closed while a configured wallet screening result is pending", async () => {
+    let resolveScreen!: (result: { allowed: boolean }) => void;
+    setAddressScreener({
+      screen: () => new Promise((resolve) => { resolveScreen = resolve; }),
+    });
+    const pending = screenAddress(A);
+    expect(isAddressBlocked(A)).toBe(true);
+    resolveScreen({ allowed: true });
+    await pending;
+    expect(isAddressBlocked(A)).toBe(false);
+  });
   it("publishes allowed / blocked to the store and guards the trading path", async () => {
     setAddressScreener({ screen: (a) => Promise.resolve({ allowed: a !== A.toLowerCase() }) });
     expect(await screenAddress(A)).toEqual({ allowed: false });
