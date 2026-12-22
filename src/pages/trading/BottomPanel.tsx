@@ -13,7 +13,7 @@ import type {
   CreateJournalEntryInput,
   UpdateJournalEntryInput,
 } from "../../services/api/journal.ts";
-import type { Account, ClosedPosition, Order, Position } from "../../services/schemas.ts";
+import type { Account, Candle, ClosedPosition, Order, Position } from "../../services/schemas.ts";
 import { Button } from "../../components/ui/button.tsx";
 import { TradeJournalPanel } from "../../components/TradingDialogs.tsx";
 import { toast } from "../../services/toast.ts";
@@ -45,6 +45,9 @@ export interface BottomPanelProps {
   onTabChange: (t: "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy") => void;
   positions: Position[];
   orders: Order[];
+  candles: Candle[];
+  symbol: string;
+  timeframe: string;
   accountId: string | null;
   onModifyPosition?: (position: Position) => void;
   onModifyOrder?: (order: Order) => void;
@@ -66,6 +69,9 @@ export function BottomPanel({
   onTabChange,
   positions,
   orders,
+  candles,
+  symbol,
+  timeframe,
   accountId,
   onModifyPosition,
   onModifyOrder,
@@ -314,7 +320,7 @@ export function BottomPanel({
         {tab === "calendar" && <EconomicCalendar />}
         {tab === "news" && <NewsFeed />}
         {tab === "script" && <ScriptEditorPanel />}
-        {tab === "strategy" && <StrategyTesterPanel />}
+        {tab === "strategy" && <StrategyTesterPanel candles={candles} symbol={symbol} timeframe={timeframe} />}
       </div>
     </div>
   );
