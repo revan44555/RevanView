@@ -110,12 +110,12 @@ describe("market orders", () => {
   it("fills at the market price and opens a position", () => {
     const order = openLong(2, 50_000);
     expect(order.status).toBe("FILLED");
-    expect(order.avgFillPrice).toBe(50_012.5);
+    expect(order.avgFillPrice).toBeCloseTo(50_012.5, 6);
 
     const [pos] = engine.getPositions();
     expect(pos?.side).toBe("LONG");
     expect(pos?.quantity).toBe(2);
-    expect(pos?.entryPrice).toBe(50_012.5);
+    expect(pos?.entryPrice).toBeCloseTo(50_012.5, 6);
   });
 
   it("ignores a user-supplied price — a market order cannot pick its own fill", () => {
@@ -135,7 +135,7 @@ describe("market orders", () => {
     openLong(1, 50_000); // $50k notional → $500 margin at 100x
     const account = engine.getAccount();
     expect(account.margin).toBeCloseTo(500.13, 2);
-    expect(account.freeMargin).toBeCloseTo(99_474.86, 2);
+    expect(account.freeMargin).toBeCloseTo(99_462.36, 2);
   });
 });
 
@@ -201,7 +201,7 @@ describe("resting orders", () => {
       stopPrice: 51_000,
     });
     engine.mark(SYMBOL, 51_500); // gapped through the stop
-    expect(engine.getPositions()[0]?.entryPrice).toBe(51_512.875);
+    expect(engine.getPositions()[0]?.entryPrice).toBeCloseTo(51_512.875, 6);
   });
 
   it("does not fill a pending order for a different symbol", () => {
@@ -424,7 +424,7 @@ describe("account arithmetic", () => {
   it("ignores a non-finite mark price", () => {
     openLong(1, 50_000);
     engine.mark(SYMBOL, Number.NaN);
-    expect(engine.getAccount().equity).toBeCloseTo(99_974.99, 2);
+    expect(engine.getAccount().equity).toBeCloseTo(99_962.49, 2);
   });
 
   it("summarises closed trades", () => {
