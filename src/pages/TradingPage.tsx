@@ -116,6 +116,16 @@ export function TradingPage() {
     const saved = safeStorage.getItem("bottomPanelHeight");
     return saved ? parseInt(saved, 10) : 180;
   });
+  const handleBottomTabChange = useCallback((nextTab: typeof bottomTab) => {
+    setBottomTab(nextTab);
+    if (nextTab === "strategy") {
+      setBottomPanelHeight((height) => {
+        const expanded = Math.max(height, 420);
+        safeStorage.setItem("bottomPanelHeight", String(expanded));
+        return expanded;
+      });
+    }
+  }, []);
   const resizingRef = useRef(false);
   const resizeStartY = useRef(0);
   const resizeStartH = useRef(0);
@@ -272,7 +282,7 @@ export function TradingPage() {
           <div className="axin-ledger hidden md:flex md:flex-col">
             <BottomPanel
               tab={bottomTab}
-              onTabChange={setBottomTab}
+              onTabChange={handleBottomTabChange}
               positions={positions}
               orders={orders}
               candles={candles ?? []}
