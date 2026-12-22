@@ -11,6 +11,8 @@ import {
   type MonteCarloResult,
 } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
+import { useBacktestWorker } from "./useBacktestWorker.ts";
+import { currency, equityPolyline, formatCandleTime } from "./backtest-formatters.ts";
 
 export function ScriptEditorPanel() {
   const [code, setCode] = useState(() => safeStorage.getItem("revanview-script-source") || "// Pine-style editor\n// Script execution is not enabled yet.\n\nindicator(\"My indicator\")\n");
@@ -62,38 +64,6 @@ function defaultBacktestRange(): { from: string; to: string } {
   return { from: localDateInputValue(from), to: localDateInputValue(to) };
 }
 
-type WorkerRequest =
-  | { id: number; kind: "run"; candles: Candle[]; config: BacktestConfig }
-  | { id: number; kind: "walk-forward"; candles: Candle[]; config: BacktestConfig; walkForward: WalkForwardConfig }
-  | { id: number; kind: "monte-carlo"; result: BacktestResult };
-
-type WorkerTask =
-  | { kind: "run"; candles: Candle[]; config: BacktestConfig }
-  | { kind: "walk-forward"; candles: Candle[]; config: BacktestConfig; walkForward: WalkForwardConfig }
-  | { kind: "monte-carlo"; result: BacktestResult };
-type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string };
-type PendingTask = { resolve: (value: unknown) => void; reject: (reason: Error) => void };
-
-const currency = (value: number) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
-
-function formatCandleTime(value: number): string {
-  const milliseconds = Math.abs(value) >= 1_000_000_000_000 ? value : value * 1000;
-  return new Date(milliseconds).toLocaleString();
-}
-
-function equityPolyline(points: BacktestResult["equityCurve"]): string {
-  if (points.length === 0) return "";
-  const min = points.reduce((value, point) => Math.min(value, point.equity), points[0]!.equity);
-  const max = points.reduce((value, point) => Math.max(value, point.equity), points[0]!.equity);
-  const range = max - min || 1;
-  return points.map((point, index) => {
-    const x = points.length === 1 ? 500 : (index / (points.length - 1)) * 1000;
-    const y = 178 - ((point.equity - min) / range) * 150;
-    return x + "," + y;
-  }).join(" ");
-}
-
 export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }: StrategyTesterPanelProps) {
   const initialRange = useMemo(() => defaultBacktestRange(), []);
   const [fromDate, setFromDate] = useState(initialRange.from);
@@ -132,55 +102,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
     rangeRequestId.current += 1;
     queueMicrotask(() => setRangeLoadingKey(null));
   }, [symbol, timeframe]);
-  const workerRef = useRef<Worker | null>(null);
-  const pendingRef = useRef<Map<number, PendingTask>>(new Map());
-  const taskIdRef = useRef(0);
-
-  useEffect(() => () => {
-    // The tester can remain mounted inside a hidden mobile sheet. Do not start
-    // a worker until the user actually runs a simulation.
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    for (const pending of pendingRef.current.values()) pending.reject(new Error("Backtest panel closed."));
-    pendingRef.current.clear();
-  }, []);
-
-  const execute = <T,>(request: WorkerTask): Promise<T> => {
-    let worker = workerRef.current;
-    if (!worker) {
-      try {
-        worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
-      } catch (cause) {
-        const failure = cause instanceof Error ? cause : new Error("This browser could not start the backtest worker.");
-        setError(failure.message);
-        return Promise.reject(failure);
-      }
-      workerRef.current = worker;
-      worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-        const response = event.data;
-        const pending = pendingRef.current.get(response.id);
-        if (!pending) return;
-        pendingRef.current.delete(response.id);
-        if (response.ok) pending.resolve(response.result);
-        else pending.reject(new Error(response.error));
-      };
-      worker.onerror = () => {
-        const failure = new Error("Backtest worker stopped unexpectedly. Reload the tester and try again.");
-        for (const pending of pendingRef.current.values()) pending.reject(failure);
-        pendingRef.current.clear();
-        workerRef.current?.terminate();
-        workerRef.current = null;
-      };
-    }
-    const id = ++taskIdRef.current;
-    return new Promise<T>((resolve, reject) => {
-      pendingRef.current.set(id, {
-        resolve: (value) => resolve(value as T),
-        reject,
-      });
-      worker.postMessage({ ...request, id } as WorkerRequest);
-    });
-  };
+  const execute = useBacktestWorker(setError);
 
   const candleFingerprint = useMemo(() => fingerprintCandles(candles), [candles]);
   const loadHistoricalRange = async () => {
