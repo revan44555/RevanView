@@ -66,7 +66,7 @@ export function MobileWorkspaceDock({
             role="dialog"
             aria-modal="true"
             aria-label={TITLES[activeSheet]}
-            className={"flex " + (activeSheet === "backtest" ? "max-h-[94dvh]" : "max-h-[82dvh]") + " w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"}
+            className={"flex " + (activeSheet === "backtest" ? "h-[94dvh] max-h-[94dvh]" : "max-h-[82dvh]") + " w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"}
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
