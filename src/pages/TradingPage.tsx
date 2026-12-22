@@ -274,6 +274,9 @@ export function TradingPage() {
               onTabChange={setBottomTab}
               positions={positions}
               orders={orders}
+              candles={candles ?? []}
+              symbol={selectedSymbol}
+              timeframe={timeframe}
               accountId={activeAccountId}
               onModifyPosition={setModifyingPosition}
               onModifyOrder={setModifyingOrder}
@@ -398,6 +401,9 @@ export function TradingPage() {
             onTabChange={setBottomTab}
             positions={positions}
             orders={orders}
+            candles={candles ?? []}
+            symbol={selectedSymbol}
+            timeframe={timeframe}
             accountId={activeAccountId}
             onModifyPosition={setModifyingPosition}
             onModifyOrder={setModifyingOrder}
