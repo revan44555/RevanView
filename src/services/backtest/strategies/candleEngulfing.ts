@@ -5,11 +5,11 @@ import type { BacktestStrategy } from "./types.ts";
 export const candleEngulfingStrategy: BacktestStrategy = {
   id: "candle-engulfing",
   name: "Candle engulfing",
-  warmupBars: 2,
-  getSignal(candles: readonly Candle[], completedIndex: number) {
-    if (completedIndex < 1 || completedIndex >= candles.length) return null;
-    const previous = candles[completedIndex - 1]!;
-    const completed = candles[completedIndex]!;
+  lookbackBars: 2,
+  getSignal(completedHistory: readonly Candle[]) {
+    if (completedHistory.length !== 2) return null;
+    const previous = completedHistory[0]!;
+    const completed = completedHistory[1]!;
     const bullish = previous.close < previous.open &&
       completed.close > completed.open &&
       completed.open <= previous.close &&
