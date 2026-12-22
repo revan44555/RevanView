@@ -4,7 +4,8 @@ import {
   Minus, MoveUpRight, MoveVertical, Pencil, Repeat, Ruler, SlidersHorizontal, Spline,
   Square, Trash2, TrendingUp, Triangle, Type,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useOutsideClick } from "./useOutsideClick.ts";
 import type { DrawingLine, DrawingTool, MagnetMode } from "./constants.ts";
 import { cn } from "../../lib/utils.ts";
 
@@ -26,16 +27,7 @@ export function PluginsDropdown({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
+  useOutsideClick(containerRef, open, () => setOpen(false));
 
   const isActive = activePlugins.length > 0;
 

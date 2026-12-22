@@ -73,7 +73,16 @@ export function useBacktestWorker(onError: (message: string) => void) {
         resolve: (value) => resolve(value as T),
         reject,
       });
-      worker.postMessage({ ...request, id } as WorkerRequest);
+      try {
+        worker.postMessage({ ...request, id } as WorkerRequest);
+      } catch (cause) {
+        pendingRef.current.delete(id);
+        const failure = cause instanceof Error
+          ? cause
+          : new Error("Backtest task could not be sent to the worker.");
+        onError(failure.message);
+        reject(failure);
+      }
     });
   }, [onError]);
 }
