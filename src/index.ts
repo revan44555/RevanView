@@ -2,9 +2,9 @@
  * OpenCharts — an embeddable trading terminal.
  *
  * ```tsx
- * import { OpenChartsProvider, Terminal } from "@dylanpersonguy/opencharts";
- * import { createDemoAdapter } from "@dylanpersonguy/opencharts/demo";
- * import "@dylanpersonguy/opencharts/style.css";
+ * import { OpenChartsProvider, Terminal } from "revanview";
+ * import { createDemoAdapter } from "revanview/demo";
+ * import "revanview/style.css";
  *
  * <OpenChartsProvider adapter={createDemoAdapter()}>
  *   <Terminal />
