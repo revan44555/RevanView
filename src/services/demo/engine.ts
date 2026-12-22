@@ -181,9 +181,10 @@ export function getClosedPositionsSummary(): {
   let wins = 0;
   let losses = 0;
   for (const c of closed) {
-    realizedPnl += c.realizedPnl;
-    if (c.realizedPnl > 0) wins += 1;
-    else if (c.realizedPnl < 0) losses += 1;
+    const netPnl = c.realizedPnl - c.commission;
+    realizedPnl += netPnl;
+    if (netPnl > 0) wins += 1;
+    else if (netPnl < 0) losses += 1;
   }
   return { realizedPnl: money(realizedPnl), trades: closed.length, wins, losses };
 }
@@ -373,7 +374,14 @@ function openPosition(
   return pos;
 }
 
-function recordClose(pos: Position, qty: number, exitPrice: number, realized: number, commission: number): void {
+function recordClose(
+  pos: Position,
+  qty: number,
+  exitPrice: number,
+  grossPnl: number,
+  totalCommission: number,
+  exitCommission: number,
+): void {
   const now = new Date().toISOString();
   closed.unshift({
     id: uid(),
@@ -383,8 +391,8 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
     quantity: qty,
     entryPrice: pos.entryPrice,
     exitPrice,
-    realizedPnl: realized,
-    commission,
+    realizedPnl: grossPnl,
+    commission: totalCommission,
     swap: 0,
     openedAt: pos.openedAt,
     closedAt: now,
@@ -398,8 +406,8 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
     side: pos.side === "LONG" ? "SELL" : "BUY",
     quantity: qty,
     price: exitPrice,
-    commission,
-    realizedPnl: realized,
+    commission: exitCommission,
+    realizedPnl: null,
     createdAt: now,
   });
 }
@@ -415,9 +423,10 @@ function closeAt(pos: Position, qty: number, exitPrice: number): number {
   const grossPnl = pnlOf({ ...pos, quantity: qty }, exitPrice);
   const realized = money(grossPnl - exitCommission - entryCommission);
   // Entry commission was already debited at fill time; only book the exit-side
-  // cash movement here, while the closed-trade ledger includes both fees.
+  // cash movement here. The closed-trade row keeps gross P&L and both fees
+  // separately so the history table can derive net P&L without double-counting.
   account.balance = money(account.balance + grossPnl - exitCommission);
-  recordClose(pos, qty, exitPrice, realized, money(exitCommission + entryCommission));
+  recordClose(pos, qty, exitPrice, grossPnl, money(exitCommission + entryCommission), exitCommission);
 
   if (qty >= pos.quantity) {
     if (idx >= 0) positions.splice(idx, 1);
