@@ -95,7 +95,7 @@ function equityPolyline(points: BacktestResult["equityCurve"]): string {
 }
 
 export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }: StrategyTesterPanelProps) {
-  const initialRange = useMemo(defaultBacktestRange, []);
+  const initialRange = useMemo(() => defaultBacktestRange(), []);
   const [fromDate, setFromDate] = useState(initialRange.from);
   const [toDate, setToDate] = useState(initialRange.to);
   const [historicalData, setHistoricalData] = useState<HistoricalBacktestData | null>(null);
