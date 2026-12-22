@@ -101,7 +101,13 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const taskIdRef = useRef(0);
 
   useEffect(() => {
-    const worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "This browser could not start the backtest worker.");
+      return;
+    }
     workerRef.current = worker;
     setWorkerReady(true);
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
@@ -376,7 +382,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               {currentResult.totalTrades === 0 && (
                 <section role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
                   <h3 className="text-sm font-semibold text-foreground">No trades were generated</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">{allVolumeMissing && applyVolumeCap ? "The volume cap is enabled but the loaded data has no usable volume. Disable the cap or choose a data source with volume." : "The candle-engulfing price-action rule did not produce an executable entry in this sample. Try loading more history or checking another symbol/timeframe. This is not an execution error."}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{applyVolumeCap && zeroVolumeBars > 0 ? "The volume cap is enabled and some execution bars have zero or unavailable volume. Disable the cap or choose a data source with volume before treating this as a strategy result." : "The candle-engulfing price-action rule did not produce an executable entry in this sample. Try loading more history or checking another symbol/timeframe. This is not an execution error."}</p>
                 </section>
               )}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
