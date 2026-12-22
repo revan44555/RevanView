@@ -105,10 +105,11 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     try {
       worker = new Worker(new URL("../../services/backtest/backtest.worker.ts", import.meta.url), { type: "module" });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "This browser could not start the backtest worker.");
+      queueMicrotask(() => setError(cause instanceof Error ? cause.message : "This browser could not start the backtest worker."));
       return;
     }
     workerRef.current = worker;
+    const pendingTasks = pendingRef.current;
     setWorkerReady(true);
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       const response = event.data;
@@ -127,8 +128,8 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     return () => {
       worker.terminate();
       workerRef.current = null;
-      for (const pending of pendingRef.current.values()) pending.reject(new Error("Backtest panel closed."));
-      pendingRef.current.clear();
+      for (const pending of pendingTasks.values()) pending.reject(new Error("Backtest panel closed."));
+      pendingTasks.clear();
     };
   }, []);
 
