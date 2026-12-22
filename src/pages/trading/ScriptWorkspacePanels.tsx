@@ -99,8 +99,9 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
   const [fromDate, setFromDate] = useState(initialRange.from);
   const [toDate, setToDate] = useState(initialRange.to);
   const [historicalData, setHistoricalData] = useState<HistoricalBacktestData | null>(null);
-  const [rangeLoading, setRangeLoading] = useState(false);
+  const [rangeLoadingKey, setRangeLoadingKey] = useState<string | null>(null);
   const rangeRequestId = useRef(0);
+  const rangeLoading = rangeLoadingKey === symbol + ":" + timeframe;
   const activeHistoricalData =
     historicalData?.symbol === symbol && historicalData.timeframe === timeframe ? historicalData : null;
   const candles = activeHistoricalData?.candles ?? chartCandles;
@@ -130,8 +131,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
   const [error, setError] = useState("");
   useEffect(() => {
     rangeRequestId.current += 1;
-    setHistoricalData(null);
-    setError("");
+    queueMicrotask(() => setRangeLoadingKey(null));
   }, [symbol, timeframe]);
   const workerRef = useRef<Worker | null>(null);
   const pendingRef = useRef<Map<number, PendingTask>>(new Map());
@@ -194,7 +194,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
     const requestedTimeframe = timeframe;
     const fromMs = new Date(`${fromDate}T00:00:00`).getTime();
     const toMs = new Date(`${toDate}T00:00:00`).getTime() + 24 * 60 * 60 * 1000;
-    setRangeLoading(true);
+    setRangeLoadingKey(requestedSymbol + ":" + requestedTimeframe);
     setError("");
     try {
       const payload = await api.getCandlesWithMeta(requestedSymbol, requestedTimeframe, undefined, { fromMs, toMs });
@@ -223,7 +223,7 @@ export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }
       if (requestId !== rangeRequestId.current) return;
       setError(cause instanceof Error ? cause.message : "Historical candles could not be loaded.");
     } finally {
-      if (requestId === rangeRequestId.current) setRangeLoading(false);
+      if (requestId === rangeRequestId.current) setRangeLoadingKey(null);
     }
   };
   const useChartHistory = () => {
