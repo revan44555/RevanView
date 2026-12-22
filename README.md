@@ -6,7 +6,7 @@
 
 Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · script editor · strategy tester · order ticket · built-in paper-trading engine, seeded with **real** market history.
 
-[![CI](https://github.com/revan44555/RevanView/actions/workflows/ci.yml/badge.svg)](https://github.com/dylanpersonguy/OpenCharts/actions/workflows/ci.yml)
+[![CI](https://github.com/revan44555/RevanView/actions/workflows/ci.yml/badge.svg)](https://github.com/revan44555/RevanView/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.12-brightgreen.svg)](https://nodejs.org)
 
