@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
+import { api } from "../../services/api.ts";
 import {
   candleEngulfingStrategy,
   fingerprintCandles,
@@ -39,6 +40,28 @@ type StrategyTesterPanelProps = {
   timeframe: string;
 };
 
+type HistoricalBacktestData = {
+  symbol: string;
+  timeframe: string;
+  fromDate: string;
+  toDate: string;
+  candles: Candle[];
+};
+
+function localDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultBacktestRange(): { from: string; to: string } {
+  const to = new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - 90);
+  return { from: localDateInputValue(from), to: localDateInputValue(to) };
+}
+
 type WorkerRequest =
   | { id: number; kind: "run"; candles: Candle[]; config: BacktestConfig }
   | { id: number; kind: "walk-forward"; candles: Candle[]; config: BacktestConfig; walkForward: WalkForwardConfig }
@@ -71,7 +94,16 @@ function equityPolyline(points: BacktestResult["equityCurve"]): string {
   }).join(" ");
 }
 
-export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
+export function StrategyTesterPanel({ candles: chartCandles, symbol, timeframe }: StrategyTesterPanelProps) {
+  const initialRange = useMemo(defaultBacktestRange, []);
+  const [fromDate, setFromDate] = useState(initialRange.from);
+  const [toDate, setToDate] = useState(initialRange.to);
+  const [historicalData, setHistoricalData] = useState<HistoricalBacktestData | null>(null);
+  const [rangeLoading, setRangeLoading] = useState(false);
+  const rangeRequestId = useRef(0);
+  const activeHistoricalData =
+    historicalData?.symbol === symbol && historicalData.timeframe === timeframe ? historicalData : null;
+  const candles = activeHistoricalData?.candles ?? chartCandles;
   const [positionSize, setPositionSize] = useState(10);
   const [feeBps, setFeeBps] = useState(5);
   const [slippageBps, setSlippageBps] = useState(2);
@@ -96,6 +128,11 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    rangeRequestId.current += 1;
+    setHistoricalData(null);
+    setError("");
+  }, [symbol, timeframe]);
   const workerRef = useRef<Worker | null>(null);
   const pendingRef = useRef<Map<number, PendingTask>>(new Map());
   const taskIdRef = useRef(0);
@@ -147,6 +184,59 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   };
 
   const candleFingerprint = useMemo(() => fingerprintCandles(candles), [candles]);
+  const loadHistoricalRange = async () => {
+    if (!fromDate || !toDate || fromDate > toDate) {
+      setError("Choose a valid start date that is not after the end date.");
+      return;
+    }
+    const requestId = ++rangeRequestId.current;
+    const requestedSymbol = symbol;
+    const requestedTimeframe = timeframe;
+    const fromMs = new Date(`${fromDate}T00:00:00`).getTime();
+    const toMs = new Date(`${toDate}T00:00:00`).getTime() + 24 * 60 * 60 * 1000;
+    setRangeLoading(true);
+    setError("");
+    try {
+      const payload = await api.getCandlesWithMeta(requestedSymbol, requestedTimeframe, undefined, { fromMs, toMs });
+      if (requestId !== rangeRequestId.current) return;
+      const orderedCandles = payload.candles.slice().sort((left, right) => left.time - right.time);
+      const uniqueCandles = orderedCandles.filter((candle, index) =>
+        index === 0 || candle.time !== orderedCandles[index - 1]!.time,
+      );
+      setHistoricalData({
+        symbol: requestedSymbol,
+        timeframe: requestedTimeframe,
+        fromDate,
+        toDate,
+        candles: uniqueCandles,
+      });
+      setResult(null);
+      setResultKey("");
+      setResultConfigKey("");
+      setWalkForwardKey("");
+      setMonteCarloKey("");
+      setActiveView("overview");
+      if (uniqueCandles.length === 0) {
+        setError("No candles were returned for this date range. Try a wider range or another timeframe.");
+      }
+    } catch (cause) {
+      if (requestId !== rangeRequestId.current) return;
+      setError(cause instanceof Error ? cause.message : "Historical candles could not be loaded.");
+    } finally {
+      if (requestId === rangeRequestId.current) setRangeLoading(false);
+    }
+  };
+  const useChartHistory = () => {
+    rangeRequestId.current += 1;
+    setHistoricalData(null);
+    setError("");
+    setResult(null);
+    setResultKey("");
+    setResultConfigKey("");
+    setWalkForwardKey("");
+    setMonteCarloKey("");
+    setActiveView("overview");
+  };
   const dataKey = [symbol, timeframe, candleFingerprint].join(":");
   const configKey = [
     candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, stopLossPct,
@@ -255,7 +345,11 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
             <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Candle engulfing</span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{symbol} · {timeframe} · {candles.length.toLocaleString()} loaded candles · $10,000 virtual capital</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Uses completed raw OHLCV candles only. Chart indicators are not used by this strategy.</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {activeHistoricalData
+              ? `Independent history · ${activeHistoricalData.fromDate} to ${activeHistoricalData.toDate}`
+              : "Uses chart-loaded history"} · Raw OHLCV candles only; chart indicators are not used.
+          </p>
         </div>
         <button
           type="button"
@@ -266,6 +360,41 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
           {busy === "backtest" ? "Running backtest…" : "Run backtest"}
         </button>
       </header>
+
+      <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-foreground">Historical data range</h3>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Fetch candles independently of the chart's visible history for {symbol} · {timeframe}.
+            </p>
+          </div>
+          <span className="rounded-md bg-secondary px-2 py-1 text-[10px] text-muted-foreground">
+            {activeHistoricalData ? "Custom date range" : "Chart history"}
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+          <label className={labelClass}>Start date
+            <input aria-label="Backtest start date" className={inputClass} type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} />
+          </label>
+          <label className={labelClass}>End date
+            <input aria-label="Backtest end date" className={inputClass} type="date" value={toDate} min={fromDate || undefined} max={localDateInputValue(new Date())} onChange={(event) => setToDate(event.target.value)} />
+          </label>
+          <button type="button" onClick={loadHistoricalRange} disabled={rangeLoading || !fromDate || !toDate || fromDate > toDate} className="min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-45">
+            {rangeLoading ? "Loading candles…" : "Load date range"}
+          </button>
+          {activeHistoricalData && (
+            <button type="button" onClick={useChartHistory} disabled={rangeLoading} className="min-h-10 rounded-lg border border-border px-3 text-xs font-medium text-foreground disabled:opacity-45">
+              Use chart data
+            </button>
+          )}
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {activeHistoricalData
+            ? `${activeHistoricalData.fromDate} – ${activeHistoricalData.toDate} · ${candles.length.toLocaleString()} candles loaded`
+            : `${candles.length.toLocaleString()} candles currently loaded in the chart`}
+        </p>
+      </section>
 
       {candles.length < minBars ? (
         <section role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
@@ -514,7 +643,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       )}
 
       <footer className="border-t border-border pt-3 text-[10px] leading-relaxed text-muted-foreground">
-        Backtests use the currently loaded chart candles and a built-in candle-engulfing price-action rule. Market entries fill at the next candle open; fees and slippage are simulated. OHLC cannot reconstruct intrabar tick order. Limit orders are one-bar IOC. Pine Script execution, parameter optimization, funding, order-book depth and live execution are not included.
+        Backtests use {activeHistoricalData ? "the independently loaded historical date range" : "the currently loaded chart candles"} and a built-in candle-engulfing price-action rule. Market entries fill at the next candle open; fees and slippage are simulated. OHLC cannot reconstruct intrabar tick order. Limit orders are one-bar IOC. Pine Script execution, parameter optimization, funding, order-book depth and live execution are not included.
       </footer>
     </div>
   );
