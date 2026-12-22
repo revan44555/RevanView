@@ -48,6 +48,17 @@ describe("runSmaBacktest", () => {
     }
   });
 
+  it("fills a stop at the adverse open when the market gaps through it", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 11]);
+    bars[6]!.open = 10;
+    bars[6]!.high = 12;
+    bars[6]!.low = 9.5;
+    const result = runSmaBacktest(bars, { ...config, stopLossPct: 0.05, feeRate: 0, slippageBps: 0 });
+    expect(result.trades[0]!.entryPrice).toBe(11);
+    expect(result.trades[0]!.exitReason).toBe("STOP_LOSS");
+    expect(result.trades[0]!.exitPrice).toBe(10);
+  });
+
   it("rejects inconsistent OHLC ranges", () => {
     const bars = candles([10, 9, 8, 9, 10, 11]);
     bars[3]!.high = 8;
