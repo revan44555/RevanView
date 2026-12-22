@@ -64,7 +64,11 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const run = () => {
     try {
       setError("");
-      const nextResult = runSmaBacktest(candles, {
+      const nextResult = runBacktest(candles, {
+        strategy,
+        rsiPeriod,
+        rsiOversold,
+        rsiOverbought,
         initialCapital: 10_000,
         fastPeriod,
         slowPeriod,
@@ -92,6 +96,17 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     ["Trades", String(currentResult.totalTrades)],
     ["Final equity", currency(currentResult.finalEquity)],
   ] : [];
+  const strategyFields: { label: string; value: number; set: (value: number) => void; min: number; max: number }[] =
+    strategy === "RSI_MEAN_REVERSION"
+      ? [
+          { label: "RSI period", value: rsiPeriod, set: setRsiPeriod, min: 2, max: 500 },
+          { label: "Oversold", value: rsiOversold, set: setRsiOversold, min: 1, max: 98 },
+          { label: "Overbought", value: rsiOverbought, set: setRsiOverbought, min: 2, max: 99 },
+        ]
+      : [
+          { label: strategy === "EMA_CROSSOVER" ? "Fast EMA" : "Fast SMA", value: fastPeriod, set: setFastPeriod, min: 2, max: 500 },
+          { label: strategy === "EMA_CROSSOVER" ? "Slow EMA" : "Slow SMA", value: slowPeriod, set: setSlowPeriod, min: 3, max: 1000 },
+        ];
 
   return (
     <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
@@ -115,17 +130,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
             <option value="RSI_MEAN_REVERSION">RSI mean reversion</option>
           </select>
         </label>
-        {(strategy === "RSI_MEAN_REVERSION"
-          ? [
-              { label: "RSI period", value: rsiPeriod, set: setRsiPeriod, min: 2, max: 500 },
-              { label: "Oversold", value: rsiOversold, set: setRsiOversold, min: 1, max: 98 },
-              { label: "Overbought", value: rsiOverbought, set: setRsiOverbought, min: 2, max: 99 },
-            ]
-          : [
-              { label: strategy === "EMA_CROSSOVER" ? "Fast EMA" : "Fast SMA", value: fastPeriod, set: setFastPeriod, min: 2, max: 500 },
-              { label: strategy === "EMA_CROSSOVER" ? "Slow EMA" : "Slow SMA", value: slowPeriod, set: setSlowPeriod, min: 3, max: 1000 },
-            ]
-        ).concat([
+        {strategyFields.concat([
           { label: "Position %", value: positionSize, set: setPositionSize, min: 1, max: 100 },
           { label: "Fee (bps)", value: feeBps, set: setFeeBps, min: 0, max: 500 },
           { label: "Slippage (bps)", value: slippageBps, set: setSlippageBps, min: 0, max: 1000 },
