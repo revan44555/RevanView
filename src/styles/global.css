@@ -346,10 +346,9 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .axin-identity { display: flex; align-items: center; gap: 8px; padding-block: 2px; }
   .axin-identity > div:first-child { flex: 0 0 auto; gap: 8px; }
-  .axin-identity > div:first-child > div:first-child > div { display: none; }
-  .axin-identity > div:first-child > div:last-child > div:last-child { display: none; }
+  .axin-identity .axin-sub { display: none; }
   .axin-identity > div:last-child { margin-top: 0; flex: 1; }
-  .axin-identity button { min-height: 30px; }
+  .axin-identity [role="group"] button { min-height: 30px; }
   .axin-canvas { padding: 4px 4px calc(2.75rem + env(safe-area-inset-bottom, 0px)); }
   .axin-chartcard { min-height: 0; }
   .axin-chartwrap { padding: 0 4px 4px; }

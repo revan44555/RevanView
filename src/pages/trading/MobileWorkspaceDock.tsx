@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Activity, ArrowUpDown, ChartNoAxesCombined, ChevronRight, Ellipsis, FlaskConical, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, ArrowUpDown, BookOpen, ChartNoAxesCombined, ChevronLeft, ChevronRight, Code2, Ellipsis, FlaskConical, Globe, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type MobileSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "backtest";
+type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "backtest";
+type ExtraSheet = "journal" | "calendar" | "script";
+type MobileSheet = CoreSheet | ExtraSheet;
 type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
 
 interface MobileWorkspaceDockProps {
@@ -18,6 +20,10 @@ interface MobileWorkspaceDockProps {
   replay?: ReactNode | null;
   /** Full-screen strategy tester, separate from the compact portfolio sheet. */
   backtest?: ReactNode | null;
+  /** Extra tools listed under "Daha", each opening as its own panel. */
+  extras?: { id: ExtraSheet; content: ReactNode }[];
+  /** Rows at the bottom of the "Daha" panel, e.g. the theme switch. */
+  settings?: ReactNode;
 }
 
 const NAV_ITEMS: MobileNavItem[] = [
@@ -37,7 +43,15 @@ const TITLES: Record<MobileSheet, string> = {
   indicators: "Göstergeler",
   news: "Haberler",
   backtest: "Strategy Tester",
+  journal: "Günlük",
+  calendar: "Takvim",
+  script: "Pine Editör",
 };
+
+const EXTRA_ICONS = { journal: BookOpen, calendar: Globe, script: Code2 };
+
+/** Full-screen page above the bottom navigation; dialogs (z-50) still open on top of it. */
+const PAGE = "fixed inset-x-0 top-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-[45] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] landscape:max-h-[calc(100dvh-2.75rem)]";
 
 export function MobileWorkspaceDock({
   activeIndicators,
@@ -48,31 +62,32 @@ export function MobileWorkspaceDock({
   news = null,
   replay = null,
   backtest = null,
+  extras = [],
+  settings,
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
   const close = () => setActiveSheet(null);
+  const inMore = activeSheet === "indicators" || activeSheet === "news" || extras.some((e) => e.id === activeSheet);
 
   return (
     <div className="md:hidden">
       {activeSheet && activeSheet !== "backtest" && (
-        <div
-          className="fixed inset-0 z-[80] flex items-end bg-black/55"
-          onClick={close}
-          data-testid="mobile-workspace-backdrop"
-        >
           <section
             id="mobile-workspace-panel"
             role="dialog"
             aria-modal="true"
             aria-label={TITLES[activeSheet]}
-            className="flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
+            className={PAGE}
           >
-            <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-1.5 w-8 rounded-full bg-muted-foreground/35" />
-                <h2 className="text-sm font-semibold">{TITLES[activeSheet]}</h2>
+            <header className="flex shrink-0 items-center justify-between border-b border-border py-1 pl-4 pr-2">
+              <div className="flex items-center gap-1">
+                {inMore && (
+                  <button type="button" aria-label="Geri" onClick={() => setActiveSheet("more")} className="-ml-3 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground">
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                )}
+                <h2 className="text-base font-semibold">{TITLES[activeSheet]}</h2>
               </div>
               <button
                 type="button"
@@ -147,7 +162,8 @@ export function MobileWorkspaceDock({
                 {([
                   { id: "indicators", label: "Göstergeler", icon: Activity, show: true },
                   { id: "news", label: "Haberler", icon: Newspaper, show: news != null },
-                ] as const)
+                  ...extras.map((e) => ({ id: e.id, label: TITLES[e.id], icon: EXTRA_ICONS[e.id], show: true })),
+                ] as { id: MobileSheet; label: string; icon: typeof List; show: boolean }[])
                   .filter((item) => item.show)
                   .map(({ id, label, icon: Icon }) => (
                     <button
@@ -161,6 +177,7 @@ export function MobileWorkspaceDock({
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </button>
                   ))}
+                {settings}
                 {replay != null && (
                   <section className="mt-2 border-t border-border/60 px-1 pt-3">
                     <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Replay</h3>
@@ -171,7 +188,7 @@ export function MobileWorkspaceDock({
             )}
 
             {activeSheet === "portfolio" && (
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                 {portfolio}
               </div>
             )}
@@ -181,29 +198,26 @@ export function MobileWorkspaceDock({
                 {news}
               </div>
             )}
+            {extras.map((extra) => activeSheet === extra.id && (
+              <div key={extra.id} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+                {extra.content}
+              </div>
+            ))}
           </section>
-        </div>
       )}
 
       {backtest != null && (
-        <div
-          className={activeSheet === "backtest" ? "fixed inset-0 z-[80] flex items-end bg-black/55" : "hidden"}
-          hidden={activeSheet !== "backtest"}
-          onClick={close}
-          data-testid="mobile-backtest-backdrop"
-        >
           <section
             id="mobile-backtest-panel"
             role="dialog"
             aria-modal={activeSheet === "backtest"}
             aria-label={TITLES.backtest}
-            className="flex h-[94dvh] max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
+            className={activeSheet === "backtest" ? PAGE : "hidden"}
+            hidden={activeSheet !== "backtest"}
           >
-            <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-1.5 w-8 rounded-full bg-muted-foreground/35" />
-                <h2 className="text-sm font-semibold">{TITLES.backtest}</h2>
+            <header className="flex shrink-0 items-center justify-between border-b border-border py-1 pl-4 pr-2">
+              <div className="flex items-center gap-1">
+                <h2 className="text-base font-semibold">{TITLES.backtest}</h2>
               </div>
               <button
                 type="button"
@@ -218,7 +232,6 @@ export function MobileWorkspaceDock({
               {backtest}
             </div>
           </section>
-        </div>
       )}
 
       <nav
@@ -226,7 +239,7 @@ export function MobileWorkspaceDock({
         className={"safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid " + (backtest != null ? "grid-cols-6" : "grid-cols-5") + " border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"}
       >
         {NAV_ITEMS.filter((item) => (item.id !== "trade" || trade != null) && (item.id !== "backtest" || backtest != null)).map(({ id, label, icon: Icon }) => {
-          const selected = id !== "chart" && (activeSheet === id || (id === "more" && (activeSheet === "indicators" || activeSheet === "news")));
+          const selected = id !== "chart" && (activeSheet === id || (id === "more" && inMore));
           const primary = id === "trade";
           return (
             <button

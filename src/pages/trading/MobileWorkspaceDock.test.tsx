@@ -94,7 +94,7 @@ describe("MobileWorkspaceDock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Backtest" }));
     const dialog = screen.getByRole("dialog", { name: "Strategy Tester" });
     expect(dialog).toHaveTextContent("Backtest workspace content");
-    expect(dialog.className).toContain("max-h-[94dvh]");
+    expect(dialog.className).toContain("top-0");
     expect(screen.getByRole("button", { name: "Backtest" })).toHaveAttribute("aria-controls", "mobile-backtest-panel");
 
     fireEvent.click(screen.getByRole("button", { name: "Increment runs" }));

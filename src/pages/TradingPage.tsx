@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
-import { StatusStrip } from "../components/axin/StatusStrip.tsx";
+import { AccountSummary } from "../components/axin/AccountSummary.tsx";
+import { ThemeToggle } from "../components/axin/ThemeToggle.tsx";
+import { useSavedTheme } from "../components/axin/use-saved-theme.ts";
 import { CommandPalette } from "../components/axin/CommandPalette.tsx";
 import { IdentityHeader } from "../components/axin/IdentityHeader.tsx";
 import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
@@ -92,7 +94,10 @@ export function TradingPage() {
     deleteJournal,
   } = useTerminal();
 
+  useSavedTheme();
+
   // ── Layout state ──
+  const [portfolioTab, setPortfolioTab] = useState<"positions" | "orders" | "history">("positions");
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [bottomTab, setBottomTab] = useState<
     "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy"
@@ -178,9 +183,6 @@ export function TradingPage() {
   return (
 
     <div className="flex flex-col h-full overflow-hidden">
-      {/* ── Top Toolbar ──────────────────────────────────── */}
-      <StatusStrip onOpenPalette={() => setPaletteOpen(true)} />
-
       <MarketClosedBanner symbolInfo={symbolInfo} />
 
       {/* ── Main Layout ──────────────────────────────────── */}
@@ -189,7 +191,7 @@ export function TradingPage() {
         <div className="flex flex-col flex-1 min-w-0">
           {/* Chart Area */}
           <div className="axin-chartcard flex flex-col flex-1 min-h-[200px] relative">
-            <IdentityHeader />
+            <IdentityHeader onOpenPalette={() => setPaletteOpen(true)} />
             <div className="axin-toolbar hidden shrink-0 md:block">      <ChartToolbar
         selectedSymbol={selectedSymbol}
         symbols={symbols}
@@ -305,6 +307,7 @@ export function TradingPage() {
               onCreateJournal={createJournal}
               onUpdateJournal={updateJournal}
               onDeleteJournal={deleteJournal}
+              accountSummary={<AccountSummary compact />}
             />
           </div>
         </div>
@@ -412,29 +415,60 @@ export function TradingPage() {
           />
         )}
         portfolio={
-          <BottomPanel
-            tab={bottomTab}
-            onTabChange={handleBottomTabChange}
-            positions={positions}
-            orders={orders}
-            candles={candles ?? []}
-            symbol={selectedSymbol}
-            timeframe={timeframe}
-            accountId={activeAccountId}
-            onModifyPosition={setModifyingPosition}
-            onModifyOrder={setModifyingOrder}
-            onSelectPositionSymbol={setSelectedSymbol}
-            onSelectOrderSymbol={setSelectedSymbol}
-            height={bottomPanelHeight}
-            isFeedConnected={isFeedConnected}
-            journalEntries={journalEntries}
-            journalLoading={journalLoading}
-            onCreateJournal={createJournal}
-            onUpdateJournal={updateJournal}
-            onDeleteJournal={deleteJournal}
-            mobileExpanded
-          />
+          <>
+            <AccountSummary />
+            <BottomPanel
+              tab={portfolioTab}
+              onTabChange={(tab) => setPortfolioTab(tab as typeof portfolioTab)}
+              only={["positions", "orders", "history"]}
+              positions={positions}
+              orders={orders}
+              candles={candles ?? []}
+              symbol={selectedSymbol}
+              timeframe={timeframe}
+              accountId={activeAccountId}
+              onModifyPosition={setModifyingPosition}
+              onModifyOrder={setModifyingOrder}
+              onSelectPositionSymbol={setSelectedSymbol}
+              onSelectOrderSymbol={setSelectedSymbol}
+              isFeedConnected={isFeedConnected}
+              journalEntries={journalEntries}
+              journalLoading={journalLoading}
+              onCreateJournal={createJournal}
+              onUpdateJournal={updateJournal}
+              onDeleteJournal={deleteJournal}
+              mobileExpanded
+            />
+          </>
         }
+        extras={(isHyperliquidMode() ? (["journal", "script"] as const) : (["journal", "calendar", "script"] as const)).map((id) => ({
+          id,
+          content: (
+            <BottomPanel
+              tab={id}
+              onTabChange={() => undefined}
+              only={[id]}
+              positions={positions}
+              orders={orders}
+              candles={candles ?? []}
+              symbol={selectedSymbol}
+              timeframe={timeframe}
+              accountId={activeAccountId}
+              onModifyPosition={setModifyingPosition}
+              onModifyOrder={setModifyingOrder}
+              onSelectPositionSymbol={setSelectedSymbol}
+              onSelectOrderSymbol={setSelectedSymbol}
+              isFeedConnected={isFeedConnected}
+              journalEntries={journalEntries}
+              journalLoading={journalLoading}
+              onCreateJournal={createJournal}
+              onUpdateJournal={updateJournal}
+              onDeleteJournal={deleteJournal}
+              mobileExpanded
+            />
+          ),
+        }))}
+        settings={<ThemeToggle label="Tema değiştir" className="min-h-14 w-full rounded-lg px-3 text-left" />}
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
         replay={REPLAY_ENABLED && activeAccountId != null ? <ReplayHUD accountId={activeAccountId} /> : null}
         backtest={<StrategyTesterPanel candles={candles ?? []} symbol={selectedSymbol} timeframe={timeframe} />}

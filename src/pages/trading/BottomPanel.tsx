@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { BookOpen, Clock, Code2, FlaskConical, Globe, History, Newspaper, TrendingUp } from "lucide-react";
 import { useAuthStore } from "../../services/store.tsx";
 import { useTradingStore } from "../../services/store.tsx";
@@ -62,6 +62,10 @@ export interface BottomPanelProps {
   isFeedConnected?: boolean;
   /** Expands the panel to fill the mobile workspace sheet. */
   mobileExpanded?: boolean;
+  /** Limits which tabs are offered; the tab bar is dropped when there is only one. */
+  only?: BottomPanelProps["tab"][];
+  /** Shown at the end of the tab bar instead of the account name. */
+  accountSummary?: ReactNode;
 }
 
 export function BottomPanel({
@@ -85,6 +89,8 @@ export function BottomPanel({
   height = 220,
   isFeedConnected = true,
   mobileExpanded = false,
+  only,
+  accountSummary,
 }: BottomPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
   const cancelOrder = useCancelOrder();
@@ -213,17 +219,17 @@ export function BottomPanel({
     { key: "strategy", label: "Strateji Testi", icon: FlaskConical },
   ];
   // The calendar and news tabs are sample data; a live broker must not show it.
-  const visibleTabs = isHyperliquidMode()
-    ? tabs.filter((t) => t.key !== "calendar" && t.key !== "news")
-    : tabs;
+  const visibleTabs = tabs.filter(
+    (t) => (!only || only.includes(t.key)) && !(isHyperliquidMode() && (t.key === "calendar" || t.key === "news")),
+  );
 
   return (
     <div
-      className={`border-t border-border flex flex-col shrink-0 bg-card ${mobileExpanded ? "max-h-[calc(82dvh-52px)] !max-h-[calc(82dvh-52px)] !h-[calc(82dvh-52px)]" : "max-h-[150px] md:max-h-none"}`}
+      className={`border-t border-border flex flex-col shrink-0 bg-card ${mobileExpanded ? "min-h-0 flex-1 !h-auto" : "max-h-[150px] md:max-h-none"}`}
       style={{ height }}
     >
       {/* Tab bar */}
-      <div className="flex items-center gap-0.5 px-2 py-1 border-b border-border bg-secondary text-xs overflow-x-auto no-scrollbar">
+      <div className={cn("flex items-center gap-0.5 px-2 py-1 border-b border-border bg-secondary text-xs overflow-x-auto no-scrollbar", only?.length === 1 && "hidden")}>
         {visibleTabs.map((t) => (
           <button
             key={t.key}
@@ -263,7 +269,9 @@ export function BottomPanel({
           </div>
         )}
 
-        {activeAccount &&
+        {accountSummary && <div className="ml-auto">{accountSummary}</div>}
+
+        {!accountSummary && activeAccount &&
           (tab === "positions" || tab === "orders" || tab === "history") &&
           !(tab === "positions" && openPositions.length > 0) && (
             <span className="ml-auto text-[10px] text-muted-foreground font-mono px-2">
