@@ -466,6 +466,19 @@ function fillOrder(order: Order, price: number): void {
   openPosition(order.symbolName, order.side, order.quantity, price, order.takeProfit, order.stopLoss);
 }
 
+/** Reject the order (and throw) when the account cannot carry it at `price`. */
+function requireMargin(order: Order, price: number): void {
+  const required = marginFor(order.symbolName, order.quantity, price);
+  if (required <= account.freeMargin) return;
+  order.status = "REJECTED";
+  order.updatedAt = new Date().toISOString();
+  publishOrder("OrderRejected", order);
+  throw new EngineError(
+    "INSUFFICIENT_MARGIN",
+    `Order needs ${required.toFixed(2)} margin, only ${account.freeMargin.toFixed(2)} free`,
+  );
+}
+
 export function placeOrder(input: PlaceOrderArgs): Order {
   const symbol = requireSymbol(input.symbol);
   const qty = requireQuantity(input.quantity);
@@ -510,16 +523,7 @@ export function placeOrder(input: PlaceOrderArgs): Order {
   publishOrder("OrderPlaced", order);
 
   if (orderType === "MARKET") {
-    const required = marginFor(symbol.name, qty, market);
-    if (required > account.freeMargin) {
-      order.status = "REJECTED";
-      order.updatedAt = new Date().toISOString();
-      publishOrder("OrderRejected", order);
-      throw new EngineError(
-        "INSUFFICIENT_MARGIN",
-        `Order needs ${required.toFixed(2)} margin, only ${account.freeMargin.toFixed(2)} free`,
-      );
-    }
+    requireMargin(order, market);
     fillOrder(order, market);
     settle();
     return { ...order };
@@ -530,6 +534,7 @@ export function placeOrder(input: PlaceOrderArgs): Order {
   if (limit != null && (side === "BUY" ? market <= limit : market >= limit)) {
     // Marketable on arrival — fill straight away at the better of the two.
     const fillPrice = side === "BUY" ? Math.min(market, limit) : Math.max(market, limit);
+    requireMargin(order, fillPrice);
     fillOrder(order, fillPrice);
     settle();
   }
@@ -546,20 +551,29 @@ export function modifyOrder(orderId: string, mods: OrderModifications): Order {
   const symbol = requireSymbol(order.symbolName);
   const market = lastPrice.get(order.symbolName) ?? order.price ?? order.stopPrice ?? 0;
 
-  if (mods.quantity !== undefined) order.quantity = requireQuantity(mods.quantity);
-  if (mods.price !== undefined && order.type === "LIMIT") {
-    order.price = toTick(requirePrice(mods.price, "Limit price"), symbol.tickSize);
-  }
+  // Work out every new value and validate it before touching the order, so a
+  // rejected modification leaves it exactly as it was.
+  const quantity = mods.quantity !== undefined ? requireQuantity(mods.quantity) : order.quantity;
+  const price =
+    mods.price !== undefined && order.type === "LIMIT"
+      ? toTick(requirePrice(mods.price, "Limit price"), symbol.tickSize)
+      : order.price;
+  let stopPrice = order.stopPrice;
   if (mods.stopPrice !== undefined && order.type === "STOP") {
-    order.stopPrice = toTick(requirePrice(mods.stopPrice, "Stop price"), symbol.tickSize);
+    stopPrice = toTick(requirePrice(mods.stopPrice, "Stop price"), symbol.tickSize);
+    if (order.side === "BUY" ? stopPrice <= market : stopPrice >= market) {
+      throw new EngineError(
+        "INVALID_STOP_PRICE",
+        `A ${order.side} stop must be ${order.side === "BUY" ? "above" : "below"} the market (${market})`,
+      );
+    }
   }
 
-  const reference = order.price ?? order.stopPrice ?? market;
+  const reference = price ?? stopPrice ?? market;
   const takeProfit = mods.takeProfit !== undefined ? mods.takeProfit : order.takeProfit;
   const stopLoss = mods.stopLoss !== undefined ? mods.stopLoss : order.stopLoss;
   validateProtection(order.side, reference, takeProfit, stopLoss);
-  order.takeProfit = takeProfit;
-  order.stopLoss = stopLoss;
+  Object.assign(order, { quantity, price, stopPrice, takeProfit, stopLoss });
 
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderModified", order);
@@ -627,6 +641,7 @@ function fillTriggered(symbolName: string, price: number): boolean {
           : Math.max(price, order.price)
         : price;
     fillOrder(order, fillPrice);
+    settle(); // so the next order in this tick sees the margin just used
     filledAny = true;
   }
   return filledAny;

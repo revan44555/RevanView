@@ -805,7 +805,8 @@ describe("subscribe", () => {
       ["order.canceled", "6"],
       ["order.rejected", "7"],
     ]);
-    expect((events[0] as { entity?: { status: string } }).entity?.status).toBe("PENDING");
+    // The socket payload carries no order type, so no (possibly mislabeled) entity is attached.
+    expect((events[0] as { entity?: unknown }).entity).toBeUndefined();
 
     events.length = 0;
     const state = (positions: PosSpec[], equity: number) => ({ user: ADDR, clearinghouseStates: [["", chs(positions, equity)]] });

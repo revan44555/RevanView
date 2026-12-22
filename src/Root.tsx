@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { createDemoAdapter } from "./adapter/demo.ts";
 import { OpenChartsProvider } from "./adapter/provider.tsx";
 import type { OpenChartsAdapter } from "./adapter/types.ts";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { chooseAdapter } from "./adapterChoice.ts";
 import { Terminal } from "./terminal/Terminal.tsx";
 
@@ -58,7 +59,7 @@ function LiveExampleOrDemo() {
       });
   }, [loadExample]);
 
-  if (!adapter) return null;
+  if (!adapter) return <Loading />;
   return (
     <OpenChartsProvider adapter={adapter}>
       <Terminal />
@@ -69,9 +70,11 @@ function LiveExampleOrDemo() {
 export function Root() {
   if (choice === "hyperliquid") {
     return (
-      <Suspense fallback={<Loading />}>
-        <HyperliquidApp />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<Loading />}>
+          <HyperliquidApp />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   return <LiveExampleOrDemo />;

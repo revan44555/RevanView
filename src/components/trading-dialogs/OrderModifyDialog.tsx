@@ -31,12 +31,9 @@ interface OrderModifyDialogProps {
  */
 export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModifyDialogProps) {
   const { unitLabelCap, isFutures } = useInstrumentLabels();
-  const [price, setPrice] = useState(() =>
-    order?.price != null
-      ? String(order.price)
-      : order?.stopPrice != null
-        ? String(order.stopPrice)
-        : "",
+  const [price, setPrice] = useState(() => (order?.price != null ? String(order.price) : ""));
+  const [stopPrice, setStopPrice] = useState(() =>
+    order?.stopPrice != null ? String(order.stopPrice) : "",
   );
   const [quantity, setQuantity] = useState(() => (order ? String(order.quantity) : ""));
   const [tp, setTp] = useState(() => (order?.takeProfit != null ? String(order.takeProfit) : ""));
@@ -50,6 +47,7 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
     try {
       const modifications: {
         price?: number;
+        stopPrice?: number;
         quantity?: number;
         takeProfit?: number | null;
         stopLoss?: number | null;
@@ -59,7 +57,11 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
       const newTp = tp ? parseFloat(tp) : null;
       const newSl = sl ? parseFloat(sl) : null;
 
-      if (!isNaN(newPrice) && newPrice > 0) modifications.price = newPrice;
+      const newStop = parseFloat(stopPrice);
+      if (!isNaN(newPrice) && newPrice > 0 && newPrice !== order.price)
+        modifications.price = newPrice;
+      if (!isNaN(newStop) && newStop > 0 && newStop !== order.stopPrice)
+        modifications.stopPrice = newStop;
       if (!isNaN(newQty) && newQty > 0 && newQty !== order.quantity)
         modifications.quantity = newQty;
       if (tp !== "" && newTp !== order.takeProfit) modifications.takeProfit = newTp;
@@ -112,18 +114,12 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
           </div>
 
           <div className="px-5 py-4 space-y-3">
-            <div>
-              <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                Price
-              </label>
-              <input
-                type="number"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full mt-1 text-sm font-mono"
-                step="0.00001"
-              />
-            </div>
+            {order.stopPrice != null && (
+              <PriceField label="Trigger Price" value={stopPrice} onChange={setStopPrice} />
+            )}
+            {(order.stopPrice == null || order.price != null) && (
+              <PriceField label="Price" value={price} onChange={setPrice} />
+            )}
             <div>
               <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
                 Quantity ({unitLabelCap})
@@ -193,5 +189,20 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
         </div>
       </div>
     </>
+  );
+}
+
+function PriceField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block text-[10px] text-muted-foreground uppercase tracking-wider">
+      {label}
+      <input
+        type="number"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full mt-1 text-sm font-mono"
+        step="0.00001"
+      />
+    </label>
   );
 }

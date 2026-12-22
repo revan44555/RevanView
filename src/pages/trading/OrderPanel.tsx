@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
+import { setPanelQuantity } from "../../lib/panel-quantity.ts";
 import {
   Minus,
   Plus,
@@ -93,6 +94,7 @@ function GenericOrderPanel({
     }
     return "0.1";
   });
+  useEffect(() => setPanelQuantity(quantity), [quantity]);
   const [price, setPrice] = useState("");
   const [stopPrice, setStopPrice] = useState("");
   const [takeProfit, setTakeProfit] = useState("");

@@ -838,6 +838,7 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
   function onOrderUpdates(l: Live, events: OrderUpdatesWsEvent): void {
     if (l.dead) return;
     let touchedTrigger = false;
+    let needsDetails = false;
     for (const u of events) {
       const type = orderEventType(u.status);
       if (!type) continue;
@@ -846,12 +847,28 @@ export function createHyperliquidTrading(opts: HyperliquidTradingOptions): Hyper
       l.seenStatus.add(dedupe);
       if (l.seenStatus.size > 2000) l.seenStatus = new Set([...l.seenStatus].slice(-1000));
       const label = type === "order.placed" ? "PENDING" : type === "order.filled" ? "FILLED" : type === "order.rejected" ? "REJECTED" : "CANCELED";
-      emitOrder(l, type, u.order, label);
-      if (type === "order.placed") l.openOids.set(u.order.oid, u.order as unknown as FrontendOpenOrder);
-      else l.openOids.delete(u.order.oid);
+      // The socket payload has no orderType/trigger fields: on its own a stop would read as a
+      // limit order. Merge it over what REST told us, or let REST announce a new order.
+      const known = l.openOids.get(u.order.oid);
+      const order = { ...known, ...u.order } as unknown as FrontendOpenOrder;
+      if (type === "order.placed") {
+        if (order.orderType === undefined) {
+          // Announce it without an entity (the UI refetches) and fetch the real details.
+          emit({ type, accountId: l.address, orderId: String(order.oid) });
+          needsDetails = true;
+        } else {
+          emitOrder(l, type, order, label);
+        }
+        l.openOids.set(order.oid, order);
+      } else {
+        if (order.orderType === undefined) emit({ type, accountId: l.address, orderId: String(order.oid) });
+        else emitOrder(l, type, order, label);
+        l.openOids.delete(order.oid);
+      }
       if ((u.order as { reduceOnly?: boolean }).reduceOnly) touchedTrigger = true;
     }
     if (touchedTrigger) scheduleSync(l);
+    if (needsDetails) void pollOrders(l, true);
   }
 
   /** Reconcile the open-order set by REST: covers reconnect gaps and the polling fallback. */

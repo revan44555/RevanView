@@ -124,7 +124,7 @@ function useBoot(adapter: OpenChartsAdapter, attempt: number): BootState {
 function DefaultFallback() {
   return (
     <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-      Loading OpenCharts…
+      Loading RevanView…
     </div>
   );
 }

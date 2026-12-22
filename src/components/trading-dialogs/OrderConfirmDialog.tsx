@@ -146,7 +146,7 @@ export function OrderConfirmDialog({
             ) : (
               <>
                 {marginRequired !== null && (
-                  <Row label="Margin Required" value={formatCurrency(marginRequired)} />
+                  <Row label={symbolInfo?.maxLeverage ? `Margin (at max ${symbolInfo.maxLeverage}x)` : "Margin Required"} value={formatCurrency(marginRequired)} />
                 )}
                 {commission !== null && (
                   <Row label="Commission" value={formatCurrency(commission)} />
