@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fingerprintCandles, runBacktest } from "./engine.ts";
 import { runWalkForward } from "./walkForward.ts";
+import { runMonteCarlo } from "./monteCarlo.ts";
 import type { Candle } from "../schemas.ts";
 import { readFileSync } from "node:fs";
 import { candleEngulfingStrategy } from "./strategies/candleEngulfing.ts";
@@ -387,5 +388,48 @@ describe("runWalkForward", () => {
     };
     runWalkForward(bars, config, { trainBars: 2, testBars: 2 }, strategy);
     expect(bars).toEqual(before);
+  });
+});
+
+
+describe("runMonteCarlo", () => {
+  function backtestWithTrades() {
+    const bars = candles([10, 11, 12, 11, 10, 9, 10]);
+    const strategy: BacktestStrategy = {
+      id: "alternating-test",
+      name: "Alternating test strategy",
+      lookbackBars: 1,
+      getSignal: (history) => history[0]!.close === 10 ? "LONG" :
+        history[0]!.close === 12 ? "SHORT" :
+        history[0]!.close === 9 ? "LONG" : null,
+    };
+    return runBacktest(bars, { ...config, feeRate: 0 }, strategy);
+  }
+
+  it("is deterministic for a fixed seed and returns ordered distribution statistics", () => {
+    const result = backtestWithTrades();
+    const first = runMonteCarlo(result, { simulations: 250, seed: 42 });
+    const second = runMonteCarlo(result, { simulations: 250, seed: 42 });
+    expect(first).toEqual(second);
+    expect(first.paths).toHaveLength(250);
+    expect(first.endingEquity.p5).toBeLessThanOrEqual(first.endingEquity.median);
+    expect(first.endingEquity.median).toBeLessThanOrEqual(first.endingEquity.p95);
+    expect(first.maxDrawdownPct.p5).toBeLessThanOrEqual(first.maxDrawdownPct.p95);
+    expect(first.probabilityOfLossPct).toBeGreaterThanOrEqual(0);
+    expect(first.probabilityOfLossPct).toBeLessThanOrEqual(1);
+  });
+
+  it("rejects invalid simulation settings and a backtest without closed trades", () => {
+    const result = backtestWithTrades();
+    expect(() => runMonteCarlo(result, { simulations: 99 })).toThrow(/simulations/);
+    expect(() => runMonteCarlo(result, { sampleSize: 0 })).toThrow(/sampleSize/);
+    expect(() => runMonteCarlo(result, { seed: -1 })).toThrow(/seed/);
+    const empty = runBacktest(candles([10, 11, 12]), config, {
+      id: "no-signals",
+      name: "No signals",
+      lookbackBars: 1,
+      getSignal: () => null,
+    });
+    expect(() => runMonteCarlo(empty)).toThrow(/at least one closed/);
   });
 });
