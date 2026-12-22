@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background: #14110c">
   <head>
     <meta charset="UTF-8" />
     <!--
@@ -18,8 +18,6 @@
       content="RevanView — an open-source trading terminal with advanced charting, drawing tools, watchlist and a built-in paper-trading engine."
     />
     <meta name="theme-color" content="#14110C" />
-    <!-- Dark page from the first paint, so no white edges show before the app styles load. -->
-    <style>html, body { margin: 0; background: #14110c; }</style>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -32,7 +30,7 @@
     <meta property="og:type" content="website" />
     <title>RevanView — Open-Source Trading Terminal</title>
   </head>
-  <body>
+  <body style="margin: 0; background: #14110c">
     <noscript>RevanView needs JavaScript to run. It is a non-custodial trading interface and cannot work without it.</noscript>
     <div id="root">
       <!-- Static fallback: React replaces it on start. If the main bundle fails to load
