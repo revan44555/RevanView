@@ -132,7 +132,8 @@ console.log(evaluation.outOfSample);
 Each fold uses the preceding `trainBars` as warm-up history and begins
 execution only at the first test candle. Folds advance by `stepBars` (default:
 `testBars`); overlapping test periods are rejected to prevent counting the
-same out-of-sample candles more than once. A final shorter test fold is allowed.
+same out-of-sample candles more than once. A final shorter test fold is allowed,
+and a 1,000-fold limit prevents accidental excessive workloads.
 Each fold starts with the configured initial capital and closes any remaining
 position at that fold's final candle, so fold returns are independent rather
 than compounded. The aggregate reports combined out-of-sample trade metrics,
