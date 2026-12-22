@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { candleEngulfingStrategy, fingerprintCandles, runBacktest, runWalkForward, type BacktestResult, type WalkForwardResult } from "../../services/backtest/index.ts";
+import { candleEngulfingStrategy, fingerprintCandles, runBacktest, runWalkForward, runMonteCarlo, type BacktestResult, type WalkForwardResult, type MonteCarloResult } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -71,6 +71,8 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [walkForwardResult, setWalkForwardResult] = useState<WalkForwardResult | null>(null);
   const [walkForwardKey, setWalkForwardKey] = useState("");
+  const [monteCarloResult, setMonteCarloResult] = useState<MonteCarloResult | null>(null);
+  const [monteCarloKey, setMonteCarloKey] = useState("");
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
@@ -79,6 +81,8 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const walkForwardConfigKey = [dataKey, configKey, trainBars, testBars].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
   const currentWalkForwardResult = walkForwardKey === walkForwardConfigKey ? walkForwardResult : null;
+  const monteCarloConfigKey = [dataKey, configKey, "1000", "12345"].join(":");
+  const currentMonteCarloResult = monteCarloKey === monteCarloConfigKey ? monteCarloResult : null;
 
   const run = () => {
     try {
@@ -121,6 +125,19 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     }
   };
 
+  const runMonteCarloEvaluation = () => {
+    if (!currentResult) return;
+    try {
+      setError("");
+      const evaluation = runMonteCarlo(currentResult, { simulations: 1_000, seed: 12_345 });
+      setMonteCarloResult(evaluation);
+      setMonteCarloKey(monteCarloConfigKey);
+    } catch (cause) {
+      setMonteCarloResult(null);
+      setError(cause instanceof Error ? cause.message : "Monte Carlo analysis could not be completed.");
+    }
+  };
+
   const metrics = currentResult ? [
     ["Net profit", currency(currentResult.netProfit)],
     ["Win rate", (currentResult.winRate * 100).toFixed(1) + "%"],
@@ -152,6 +169,9 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
           </button>
           <button onClick={runWalkForwardEvaluation} disabled={candles.length <= trainBars} className="rounded border border-border px-3 py-1.5 font-medium disabled:opacity-40">
             Run OOS validation
+          </button>
+          <button onClick={runMonteCarloEvaluation} disabled={!currentResult} className="rounded border border-border px-3 py-1.5 font-medium disabled:opacity-40">
+            Run Monte Carlo
           </button>
         </div>
       </div>
@@ -193,6 +213,32 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
       {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Run the candle-engulfing price-action simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
 
+      {currentMonteCarloResult && (
+        <section className="rounded border border-border p-2" aria-label="Monte Carlo trade bootstrap results">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">Monte Carlo · Trade bootstrap</span>
+            <span className="text-[10px] text-muted-foreground">{currentMonteCarloResult.simulations.toLocaleString()} simulations · seed {currentMonteCarloResult.seed} · {currentMonteCarloResult.sampleSize} trades / path</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ["Ending equity · median", currency(currentMonteCarloResult.endingEquity.median)],
+              ["Ending equity · 5th pct", currency(currentMonteCarloResult.endingEquity.p5)],
+              ["Ending equity · 95th pct", currency(currentMonteCarloResult.endingEquity.p95)],
+              ["Ending equity · mean", currency(currentMonteCarloResult.endingEquity.mean)],
+              ["Max DD · median", (currentMonteCarloResult.maxDrawdownPct.median * 100).toFixed(2) + "%"],
+              ["Max DD · 95th pct", (currentMonteCarloResult.maxDrawdownPct.p95 * 100).toFixed(2) + "%"],
+              ["Probability of loss", (currentMonteCarloResult.probabilityOfLossPct * 100).toFixed(1) + "%"],
+              ["Probability DD > 20%", (currentMonteCarloResult.probabilityOfDrawdownOver20Pct * 100).toFixed(1) + "%"],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded border border-border px-2 py-1.5">
+                <div className="text-[10px] text-muted-foreground">{label}</div>
+                <div className="font-mono font-semibold">{value}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-muted-foreground">Trade outcomes are sampled with replacement and compounded using the configured position fraction. This is a close-to-close trade-sequence bootstrap; it does not model intratrade drawdown, changing market regimes, serial dependence, or altered live execution.</p>
+        </section>
+      )}
       {currentWalkForwardResult && (
         <section className="rounded border border-border p-2" aria-label="Walk-forward out-of-sample results">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
