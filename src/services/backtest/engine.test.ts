@@ -95,7 +95,6 @@ describe("runBacktest candle price-action strategy", () => {
     expect(() => runBacktest(unsorted, config, candleEngulfingStrategy)).toThrow(/strictly increasing/);
   });
 
-
   it("uses stop-first execution when stop and target are both touched in one candle", () => {
     const bars = engulfingBars();
     bars[4] = { ...bars[4]!, open: 10, high: 10.6, low: 9.4, close: 10.1 };
@@ -158,6 +157,78 @@ describe("runBacktest candle price-action strategy", () => {
     bars[6] = { ...bars[6]!, open: 10.5, high: 10.7, low: 10.3, close: 10.6 };
     const result = runBacktest(bars, { ...config, feeRate: 0 }, candleEngulfingStrategy);
     expect(result.maxDrawdown).toBeCloseTo(2_000 / 11_000, 8);
+  });
+
+  it("includes an adverse excursion before a target-only intrabar exit in drawdown", () => {
+    const strategy: BacktestStrategy = {
+      id: "green-bar-entry",
+      name: "Green bar entry",
+      lookbackBars: 1,
+      getSignal: (history) => history[0]!.close > history[0]!.open ? "LONG" : null,
+    };
+    const bars = candles([100, 108]);
+    bars[0] = { ...bars[0]!, open: 99, high: 101, low: 98, close: 100 };
+    bars[1] = { ...bars[1]!, open: 100, high: 111, low: 95, close: 108 };
+    const result = runBacktest(bars, {
+      ...config,
+      feeRate: 0,
+      stopLossPct: 0.1,
+      takeProfitPct: 0.1,
+    }, strategy);
+    expect(result.trades[0]!.exitReason).toBe("TAKE_PROFIT");
+    expect(result.trades[0]!.exitPrice).toBe(110);
+    expect(result.maxDrawdown).toBeCloseTo(0.025, 8);
+    expect(result.finalEquity).toBeCloseTo(10_500, 8);
+  });
+
+  it("records a gap loss at a signal exit before opening the reverse position", () => {
+    const strategy: BacktestStrategy = {
+      id: "reverse-on-candle-color",
+      name: "Reverse on candle color",
+      lookbackBars: 1,
+      getSignal: (history) => {
+        const bar = history[0]!;
+        return bar.close > bar.open ? "LONG" : bar.close < bar.open ? "SHORT" : null;
+      },
+    };
+    const bars = candles([101, 99, 80]);
+    bars[0] = { ...bars[0]!, open: 100, high: 101, low: 99, close: 101 };
+    bars[1] = { ...bars[1]!, open: 100, high: 101, low: 99, close: 99 };
+    bars[2] = { ...bars[2]!, open: 80, high: 81, low: 79, close: 80 };
+    const result = runBacktest(bars, { ...config, feeRate: 0, allowShort: true }, strategy);
+    expect(result.trades[0]!.exitReason).toBe("SIGNAL");
+    expect(result.trades[0]!.exitPrice).toBe(80);
+    expect(result.maxDrawdown).toBeGreaterThanOrEqual(0.104);
+  });
+
+  it("reports separate gross and net profit factors and trade-level statistics", () => {
+    const strategy: BacktestStrategy = {
+      id: "green-bar-entry",
+      name: "Green bar entry",
+      lookbackBars: 1,
+      getSignal: (history) => history[0]!.close > history[0]!.open ? "LONG" : null,
+    };
+    const bars = candles([100, 108]);
+    bars[0] = { ...bars[0]!, open: 99, high: 101, low: 98, close: 100 };
+    bars[1] = { ...bars[1]!, open: 100, high: 111, low: 95, close: 108 };
+    const result = runBacktest(bars, {
+      ...config,
+      feeRate: 0.001,
+      takeProfitPct: 0.1,
+    }, strategy);
+    const trade = result.trades[0]!;
+    expect(result.grossProfit).toBeCloseTo(trade.grossPnl, 8);
+    expect(result.grossLoss).toBe(0);
+    expect(result.grossProfitFactor).toBe(Infinity);
+    expect(result.netProfitFactor).toBe(Infinity);
+    expect(result.profitFactor).toBe(result.netProfitFactor);
+    expect(result.totalFees).toBeCloseTo(trade.fees, 8);
+    expect(result.averageWin).toBeCloseTo(trade.netPnl, 8);
+    expect(result.averageLoss).toBe(0);
+    expect(result.expectancy).toBeCloseTo(trade.netPnl, 8);
+    expect(result.longTrades).toBe(1);
+    expect(result.shortTrades).toBe(0);
+    expect(result.exposurePct).toBe(1);
   });
 
   it("reconciles final equity with the sum of closed net trade P&L", () => {
