@@ -185,8 +185,14 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
         position.entryPrice * (isLong ? 1 + config.takeProfitPct : 1 - config.takeProfitPct);
       const stopHit = stop !== null && (isLong ? candle.low <= stop : candle.high >= stop);
       const targetHit = target !== null && (isLong ? candle.high >= target : candle.low <= target);
-      if (stopHit) closePosition(candle, stop!, "STOP_LOSS");
-      else if (targetHit) closePosition(candle, target!, "TAKE_PROFIT");
+      // Stop-market orders gap at the open when price has already crossed the
+      // stop. Profit-taking limits receive the open price when it is better.
+      const stopFill = stop === null ? candle.open :
+        (isLong ? Math.min(stop, candle.open) : Math.max(stop, candle.open));
+      const targetFill = target === null ? candle.open :
+        (isLong ? Math.max(target, candle.open) : Math.min(target, candle.open));
+      if (stopHit) closePosition(candle, stopFill, "STOP_LOSS");
+      else if (targetHit) closePosition(candle, targetFill, "TAKE_PROFIT");
     }
 
     const unrealized = position
