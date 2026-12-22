@@ -174,6 +174,7 @@ describe("resting orders", () => {
     });
     expect(order.status).toBe("FILLED");
     expect(engine.getPositions()[0]?.entryPrice).toBe(50_000);
+    expect(engine.getFills()[0]?.commission).toBe(25);
   });
 
   it("rejects a buy stop placed below the market", () => {
