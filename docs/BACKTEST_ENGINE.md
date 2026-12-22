@@ -24,7 +24,11 @@ const result = runSmaBacktest(candles, {
 
 Signals are calculated from completed candles and filled at the next candle's
 open to avoid look-ahead bias. The result contains an individual trade ledger,
-equity curve, net P&L, win rate, profit factor, and maximum drawdown. The UI lets
+equity curve, net P&L, win rate, profit factor, and conservative OHLC-based
+intrabar maximum drawdown. Intrabar drawdown assumes the favorable extreme occurs
+before the adverse extreme when OHLC ordering is unknown. The UI fingerprints
+all candle OHLCV fields and invalidates results when any input candle or strategy
+parameter changes. The UI lets
 the user configure moving-average periods, position size, commission, slippage,
 stop-loss, take-profit, and whether short entries are allowed.
 
@@ -34,6 +38,7 @@ stop-loss, take-profit, and whether short entries are allowed.
 - There is no multi-symbol portfolio allocator, parameter optimizer, walk-forward
   runner, or tick-level fill model yet.
 - Stop/target collisions in one OHLC candle use the conservative stop-first rule.
+- Intrabar drawdown is an OHLC estimate, not tick-level path reconstruction.
 - The engine is a research/simulation tool, not a guarantee of live execution.
 
 ## Paper-trading risk model
