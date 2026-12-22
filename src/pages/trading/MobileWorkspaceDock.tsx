@@ -47,6 +47,7 @@ export function MobileWorkspaceDock({
   portfolio,
   news = null,
   replay = null,
+  backtest = null,
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
