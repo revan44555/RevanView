@@ -217,3 +217,16 @@ account synchronization, server-side enforcement, or a production trading ledger
 
 Order Flow, DOM, Footprint, Heatmap, and mandatory order-book features are
 intentionally excluded.
+
+
+## Strategy Tester interface and execution isolation
+
+The Strategy Tester is available as a dedicated mobile workspace as well as the desktop bottom-panel tab. On phones it opens from the bottom navigation and uses a near-full-height sheet; the portfolio tabs are no longer the only route to the tester. Trade history and walk-forward fold results use compact cards on narrow screens and tables on wider screens.
+
+Backtest, walk-forward, and Monte Carlo calculations run in a Vite module Web Worker. This keeps the main UI thread available while the simulation is processing. The chart candle fingerprint is memoized by candle-array identity to avoid recalculating it on every React render. The worker is terminated when the tester unmounts.
+
+The volume participation limit is optional and disabled by default. This is deliberate: some adapters or historical datasets provide zero/missing volume even when their OHLC data is usable. If a user enables a volume cap, an execution candle with zero volume cannot fill an entry. The Strategy Tester reports zero/missing-volume coverage so this behavior is visible rather than appearing as an unexplained no-trade result.
+
+The tester still runs only against the candles currently supplied by the chart workspace. It does not independently download an arbitrary date range or guarantee that the chart has loaded the full historical period requested by a user. The UI displays the loaded candle count and reports insufficient history; a separate historical-data range/cache workflow remains future work.
+
+Worker isolation improves responsiveness but does not change the simulation model. The engine remains candle-based, with no tick-level fills, order-book queue, funding, or Pine Script runtime. Web Workers are not a security boundary and do not make client-side backtests tamper-proof.
