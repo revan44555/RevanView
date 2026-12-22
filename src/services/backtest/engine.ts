@@ -161,24 +161,24 @@ export function runBacktest(candles: Candle[], config: BacktestConfig): Backtest
     const candle = candles[i]!;
     // Use only completed bars through i - 1; execute the resulting signal
     // at this candle's open so no current-bar close leaks into the fill.
-    let crossUp = false;
-    let crossDown = false;
+    let bullishEngulfingSignal = false;
+    let bearishEngulfingSignal = false;
     const previous = candles[i - 2]!;
     const completed = candles[i - 1]!;
     // Two-candle engulfing is a price-action strategy rule, not a chart indicator.
-    crossUp = previous.close < previous.open && completed.close > completed.open &&
+    bullishEngulfingSignal = previous.close < previous.open && completed.close > completed.open &&
       completed.open <= previous.close && completed.close >= previous.open;
-    crossDown = previous.close > previous.open && completed.close < completed.open &&
+    bearishEngulfingSignal = previous.close > previous.open && completed.close < completed.open &&
       completed.open >= previous.close && completed.close <= previous.open;
 
     // A confirmed opposite candle pattern is known before this candle opens:
     // close at the open, then reverse immediately when shorting is enabled.
     const signalExit = position &&
-      ((position.side === "LONG" && crossDown) || (position.side === "SHORT" && crossUp));
+      ((position.side === "LONG" && bearishEngulfingSignal) || (position.side === "SHORT" && bullishEngulfingSignal));
     if (signalExit) closePosition(candle, candle.open, "SIGNAL");
 
-    if (!position && (crossUp || (config.allowShort && crossDown))) {
-      const side = crossUp ? "LONG" : "SHORT";
+    if (!position && (bullishEngulfingSignal || (config.allowShort && bearishEngulfingSignal))) {
+      const side = bullishEngulfingSignal ? "LONG" : "SHORT";
       const entrySide = side === "LONG" ? "BUY" : "SELL";
       const entryPrice = slipped(candle.open, entrySide, config.slippageBps);
       const notional = equity * config.positionSize;
