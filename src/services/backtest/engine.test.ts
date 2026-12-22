@@ -122,9 +122,9 @@ describe("runBacktest candle price-action strategy", () => {
     const strategy: BacktestStrategy = {
       id: "test-green-candle",
       name: "Green candle test",
-      warmupBars: 1,
-      getSignal: (history, completedIndex) =>
-        history[completedIndex]!.close > history[completedIndex]!.open ? "LONG" : null,
+      lookbackBars: 1,
+      getSignal: (history) =>
+        history.length === 1 && history[0]!.close > history[0]!.open ? "LONG" : null,
     };
     const bars = candles([10, 11, 12]);
     bars[0] = { ...bars[0]!, open: 9, close: 10, high: 10.2, low: 8.8 };
