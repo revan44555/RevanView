@@ -40,6 +40,26 @@ function formatCandleTime(value: number): string {
   return new Date(milliseconds).toLocaleString();
 }
 
+function formatDuration(value: number): string {
+  const seconds = Math.abs(value) >= 1_000_000_000_000 ? value / 1000 : value;
+  if (seconds < 60) return `${seconds.toFixed(0)}s`;
+  if (seconds < 3_600) return `${(seconds / 60).toFixed(1)}m`;
+  if (seconds < 86_400) return `${(seconds / 3_600).toFixed(1)}h`;
+  return `${(seconds / 86_400).toFixed(1)}d`;
+}
+
+function equityPolyline(points: BacktestResult["equityCurve"]): string {
+  if (points.length === 0) return "";
+  const min = points.reduce((value, point) => Math.min(value, point.equity), points[0]!.equity);
+  const max = points.reduce((value, point) => Math.max(value, point.equity), points[0]!.equity);
+  const range = max - min || 1;
+  return points.map((point, index) => {
+    const x = points.length === 1 ? 500 : (index / (points.length - 1)) * 1000;
+    const y = 178 - ((point.equity - min) / range) * 150;
+    return `${x},${y}`;
+  }).join(" ");
+}
+
 export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTesterPanelProps) {
   const [positionSize, setPositionSize] = useState(10);
   const [feeBps, setFeeBps] = useState(5);
@@ -79,12 +99,20 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const metrics = currentResult ? [
     ["Net profit", currency(currentResult.netProfit)],
     ["Win rate", (currentResult.winRate * 100).toFixed(1) + "%"],
-    ["Profit factor", Number.isFinite(currentResult.profitFactor) ? currentResult.profitFactor.toFixed(2) : "∞"],
+    ["Net profit factor", Number.isFinite(currentResult.netProfitFactor) ? currentResult.netProfitFactor.toFixed(2) : "∞"],
+    ["Gross profit factor", Number.isFinite(currentResult.grossProfitFactor) ? currentResult.grossProfitFactor.toFixed(2) : "∞"],
     ["Max drawdown", (currentResult.maxDrawdown * 100).toFixed(2) + "%"],
     ["Trades", String(currentResult.totalTrades)],
     ["Final equity", currency(currentResult.finalEquity)],
+    ["Total fees", currency(currentResult.totalFees)],
+    ["Average win", currency(currentResult.averageWin)],
+    ["Average loss", currency(currentResult.averageLoss)],
+    ["Expectancy / trade", currency(currentResult.expectancy)],
+    ["Average duration", formatDuration(currentResult.averageTradeDuration)],
+    ["Long / Short", `${currentResult.longTrades} / ${currentResult.shortTrades}`],
+    ["Exposure", (currentResult.exposurePct * 100).toFixed(1) + "%"],
+    ["Max win / loss streak", `${currentResult.maxConsecutiveWins} / ${currentResult.maxConsecutiveLosses}`],
   ] : [];
-
 
   return (
     <div className="flex h-full min-h-[180px] flex-col gap-3 overflow-auto p-3 text-xs">
@@ -125,7 +153,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
 
       {currentResult && (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
             {metrics.map(([label, value]) => (
               <div key={label} className="rounded border border-border px-2 py-1.5">
                 <div className="text-[10px] text-muted-foreground">{label}</div>
@@ -133,11 +161,21 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               </div>
             ))}
           </div>
+          <section aria-label="Backtest equity curve" className="rounded border border-border p-2">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-[10px] font-semibold">Equity curve</span>
+              <span className="font-mono text-[10px] text-muted-foreground">{currency(currentResult.initialCapital)} → {currency(currentResult.finalEquity)}</span>
+            </div>
+            <svg viewBox="0 0 1000 200" role="img" aria-label="Backtest equity over time" className="h-32 w-full overflow-visible text-primary">
+              <line x1="0" y1="178" x2="1000" y2="178" stroke="currentColor" strokeOpacity="0.18" strokeDasharray="4 6" />
+              <polyline points={equityPolyline(currentResult.equityCurve)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+          </section>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-[10px]">
               <thead className="text-muted-foreground">
                 <tr className="border-b border-border text-left">
-                  <th className="py-1">Side</th><th>Entry</th><th>Exit</th><th>Entry price</th><th>Exit price</th><th>Net P&L</th><th>Reason</th>
+                  <th className="py-1">Side</th><th>Entry</th><th>Exit</th><th>Entry price</th><th>Exit price</th><th>Gross P&L</th><th>Fees</th><th>Net P&L</th><th>Reason</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,6 +186,8 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
                     <td>{formatCandleTime(trade.exitTime)}</td>
                     <td className="font-mono">{trade.entryPrice.toFixed(4)}</td>
                     <td className="font-mono">{trade.exitPrice.toFixed(4)}</td>
+                    <td className={trade.grossPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.grossPnl)}</td>
+                    <td className="font-mono">{currency(trade.fees)}</td>
                     <td className={trade.netPnl >= 0 ? "font-mono text-success" : "font-mono text-destructive"}>{currency(trade.netPnl)}</td>
                     <td>{trade.exitReason.replaceAll("_", " ")}</td>
                   </tr>
@@ -155,10 +195,9 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               </tbody>
             </table>
           </div>
-          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Signals come from a two-candle engulfing price-action rule inside the backtest engine. Chart indicators are separate and are never imported, called, or used by Backtest. Pine Script execution, optimization, and tick-level fills are not included.</div>
+          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. Signals use a two-candle engulfing price-action rule inside the independent backtest engine. Chart indicators are not imported, called, or used by Backtest. OHLC drawdown is an estimate because candles do not reveal tick order. Pine Script execution, parameter optimization, and tick-level fills are not included.</div>
         </>
       )}
     </div>
   );
 }
-
