@@ -31,8 +31,9 @@ function quantile(sorted: number[], percentile: number): number {
 
 /**
  * Trade-level bootstrap with replacement. Each sampled trade compounds its
- * observed position return (trade.returnPct * configured positionSize).
- * This estimates close-to-close trade-sequence risk; it cannot recreate
+ * observed position return (trade.returnPct * configured positionSize and
+ * actual filled fraction). This estimates close-to-close trade-sequence risk;
+ * it cannot recreate
  * intratrade OHLC drawdown, market regime dependence, or execution changes.
  */
 export function runMonteCarlo(
@@ -81,7 +82,11 @@ export function runMonteCarlo(
     let maxDrawdownPct = 0;
     for (let tradeIndex = 0; tradeIndex < sampleSize; tradeIndex += 1) {
       const sampledTrade = backtest.trades[Math.floor(random() * backtest.trades.length)]!;
-      const accountReturn = sampledTrade.returnPct * backtest.config.positionSize;
+      // returnPct is measured against the actually filled notional. Scale the
+      // configured account allocation by the fraction of the requested order
+      // that was filled; BacktestTrade.filledPct is a 0..1 ratio.
+      const filledFraction = Math.min(1, Math.max(0, sampledTrade.filledPct ?? 1));
+      const accountReturn = sampledTrade.returnPct * backtest.config.positionSize * filledFraction;
       equity *= 1 + accountReturn;
       peak = Math.max(peak, equity);
       if (peak > 0) maxDrawdownPct = Math.max(maxDrawdownPct, (peak - equity) / peak);
