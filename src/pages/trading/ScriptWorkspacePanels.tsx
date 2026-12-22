@@ -44,7 +44,10 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [takeProfitPct, setTakeProfitPct] = useState(4);
   const [allowShort, setAllowShort] = useState(false);
   const [result, setResult] = useState<BacktestResult | null>(null);
+  const [resultKey, setResultKey] = useState("");
   const [error, setError] = useState("");
+  const dataKey = `${symbol}:${timeframe}:${candles.length}:${candles[0]?.time ?? ""}:${candles.at(-1)?.time ?? ""}:${candles.at(-1)?.close ?? ""}`;
+  const currentResult = resultKey === dataKey ? result : null;
 
   const run = () => {
     try {
@@ -60,19 +63,20 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
         allowShort,
       }));
+      setResultKey(dataKey);
     } catch (cause) {
       setResult(null);
       setError(cause instanceof Error ? cause.message : "Backtest could not be completed.");
     }
   };
 
-  const metrics = result ? [
-    ["Net profit", currency(result.netProfit)],
-    ["Win rate", (result.winRate * 100).toFixed(1) + "%"],
-    ["Profit factor", Number.isFinite(result.profitFactor) ? result.profitFactor.toFixed(2) : "∞"],
-    ["Max drawdown", (result.maxDrawdown * 100).toFixed(2) + "%"],
-    ["Trades", String(result.totalTrades)],
-    ["Final equity", currency(result.finalEquity)],
+  const metrics = currentResult ? [
+    ["Net profit", currency(currentResult.netProfit)],
+    ["Win rate", (currentResult.winRate * 100).toFixed(1) + "%"],
+    ["Profit factor", Number.isFinite(currentResult.profitFactor) ? currentResult.profitFactor.toFixed(2) : "∞"],
+    ["Max drawdown", (currentResult.maxDrawdown * 100).toFixed(2) + "%"],
+    ["Trades", String(currentResult.totalTrades)],
+    ["Final equity", currency(currentResult.finalEquity)],
   ] : [];
 
   return (
@@ -110,10 +114,11 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
         </label>
       </div>
 
+      {result && !currentResult && !error && <div className="text-[10px] text-muted-foreground">Chart data changed. Run the backtest again to refresh these results.</div>}
       {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
-      {!result && !error && <div className="text-[10px] text-muted-foreground">Set parameters and run the historical simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
+      {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Set parameters and run the historical simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
 
-      {result && (
+      {currentResult && (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
             {metrics.map(([label, value]) => (
@@ -131,7 +136,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
                 </tr>
               </thead>
               <tbody>
-                {result.trades.slice(-20).reverse().map((trade, index) => (
+                {currentResult.trades.slice(-20).reverse().map((trade, index) => (
                   <tr key={trade.entryTime + "-" + index} className="border-b border-border/50">
                     <td className={trade.side === "LONG" ? "py-1 text-buy" : "py-1 text-sell"}>{trade.side}</td>
                     <td>{new Date(trade.entryTime * 1000).toLocaleString()}</td>
@@ -145,7 +150,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               </tbody>
             </table>
           </div>
-          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {result.totalTrades} trades. SMA crossover only; no Pine Script execution, optimization, or tick-level fills.</div>
+          <div className="text-[10px] text-muted-foreground">Showing the latest 20 of {currentResult.totalTrades} trades. SMA crossover only; no Pine Script execution, optimization, or tick-level fills.</div>
         </>
       )}
     </div>
