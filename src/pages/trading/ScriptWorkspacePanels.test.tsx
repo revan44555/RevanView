@@ -9,9 +9,9 @@ vi.mock("../../services/api.ts", () => ({
 }));
 
 const historicalCandles: Candle[] = [
-  { time: 1_735_689_600, open: 100, high: 102, low: 99, close: 101, volume: 10 },
-  { time: 1_735_776_000, open: 101, high: 103, low: 100, close: 102, volume: 12 },
-  { time: 1_735_862_400, open: 102, high: 104, low: 101, close: 103, volume: 14 },
+  { time: 1_735_689_600, timestamp: 1_735_689_600, open: 100, high: 102, low: 99, close: 101, volume: 10 },
+  { time: 1_735_776_000, timestamp: 1_735_776_000, open: 101, high: 103, low: 100, close: 102, volume: 12 },
+  { time: 1_735_862_400, timestamp: 1_735_862_400, open: 102, high: 104, low: 101, close: 103, volume: 14 },
 ];
 
 describe("StrategyTesterPanel historical range", () => {
