@@ -188,6 +188,7 @@ export function MobileWorkspaceDock({
       {backtest != null && (
         <div
           className={activeSheet === "backtest" ? "fixed inset-0 z-[80] flex items-end bg-black/55" : "hidden"}
+          hidden={activeSheet !== "backtest"}
           onClick={close}
           data-testid="mobile-backtest-backdrop"
         >
