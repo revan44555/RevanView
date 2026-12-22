@@ -82,11 +82,11 @@ export function fingerprintCandles(candles: Candle[]): string {
 function validate(candles: Candle[], config: BacktestConfig, strategy: BacktestStrategy): void {
   if (!strategy || typeof strategy.id !== "string" || !strategy.id.trim() ||
       typeof strategy.name !== "string" || !strategy.name.trim() ||
-      !Number.isInteger(strategy.warmupBars) || strategy.warmupBars < 1 ||
+      !Number.isInteger(strategy.lookbackBars) || strategy.lookbackBars < 1 ||
       typeof strategy.getSignal !== "function") {
     throw new Error("A valid independent backtest strategy is required.");
   }
-  if (candles.length <= strategy.warmupBars) throw new Error("Not enough candles for the selected backtest strategy.");
+  if (candles.length <= strategy.lookbackBars) throw new Error("Not enough candles for the selected backtest strategy.");
   if (!Number.isFinite(config.initialCapital) || config.initialCapital <= 0) {
     throw new Error("Initial capital must be positive.");
   }
@@ -123,7 +123,7 @@ function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
 }
 
 /**
- * Deterministic candle-pattern backtest (bullish/bearish engulfing).
+ * Deterministic strategy-driven backtest with isolated signal evaluation.
  * Signals are calculated on candle close and orders fill at the NEXT candle open,
  * preventing look-ahead bias. Stops/targets use OHLC ranges and assume the
  * adverse stop executes first when both levels are touched in one candle.
@@ -134,7 +134,7 @@ export function runBacktest(
   strategy: BacktestStrategy = candleEngulfingStrategy,
 ): BacktestResult {
   validate(candles, config, strategy);
-  const firstSignalIndex = strategy.warmupBars;
+  const firstSignalIndex = strategy.lookbackBars;
   const trades: BacktestTrade[] = [];
   const equityCurve: BacktestResult["equityCurve"] = [];
   let equity = config.initialCapital;
@@ -176,19 +176,21 @@ export function runBacktest(
     const candle = candles[i]!;
     // Use only completed bars through i - 1; execute the resulting signal
     // at this candle's open so no current-bar close leaks into the fill.
-    // The strategy sees only completed raw OHLCV candles. It has no chart-indicator API.
-    const signal = strategy.getSignal(candles, i - 1);
-    const bullishEngulfingSignal = signal === "LONG";
-    const bearishEngulfingSignal = signal === "SHORT";
+    // Give the strategy only its bounded, completed-candle window. Future bars
+    // are not accessible to strategy code, preventing look-ahead by construction.
+    const completedHistory = candles.slice(i - strategy.lookbackBars, i);
+    const signal = strategy.getSignal(completedHistory);
+    const longSignal = signal === "LONG";
+    const shortSignal = signal === "SHORT";
 
-    // A confirmed opposite candle pattern is known before this candle opens:
+    // A confirmed opposite strategy signal is known before this candle opens:
     // close at the open, then reverse immediately when shorting is enabled.
     const signalExit = position &&
-      ((position.side === "LONG" && bearishEngulfingSignal) || (position.side === "SHORT" && bullishEngulfingSignal));
+      ((position.side === "LONG" && shortSignal) || (position.side === "SHORT" && longSignal));
     if (signalExit) closePosition(candle, candle.open, "SIGNAL");
 
-    if (!position && (bullishEngulfingSignal || (config.allowShort && bearishEngulfingSignal))) {
-      const side = bullishEngulfingSignal ? "LONG" : "SHORT";
+    if (!position && (longSignal || (config.allowShort && shortSignal))) {
+      const side = longSignal ? "LONG" : "SHORT";
       const entrySide = side === "LONG" ? "BUY" : "SELL";
       const entryPrice = slipped(candle.open, entrySide, config.slippageBps);
       const notional = equity * config.positionSize;
