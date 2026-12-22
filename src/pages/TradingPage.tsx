@@ -10,7 +10,7 @@ import { safeStorage } from "../lib/safe-storage.ts";
 import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
 import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
-import { BottomPanel } from "./trading/BottomPanel.tsx";
+import { BottomPanel } from "./trading/BottomPanel.tsx";\nimport { StrategyTesterPanel } from "./trading/ScriptWorkspacePanels.tsx";
 import { ChartWorkspace } from "./trading/ChartWorkspace.tsx";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
