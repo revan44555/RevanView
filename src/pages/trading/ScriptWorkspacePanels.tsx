@@ -44,6 +44,10 @@ type WorkerRequest =
   | { id: number; kind: "walk-forward"; candles: Candle[]; config: BacktestConfig; walkForward: WalkForwardConfig }
   | { id: number; kind: "monte-carlo"; result: BacktestResult };
 
+type WorkerTask =
+  | { kind: "run"; candles: Candle[]; config: BacktestConfig }
+  | { kind: "walk-forward"; candles: Candle[]; config: BacktestConfig; walkForward: WalkForwardConfig }
+  | { kind: "monte-carlo"; result: BacktestResult };
 type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string };
 type PendingTask = { resolve: (value: unknown) => void; reject: (reason: Error) => void };
 
@@ -129,7 +133,7 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     };
   }, []);
 
-  const execute = <T,>(request: Omit<WorkerRequest, "id">): Promise<T> => {
+  const execute = <T,>(request: WorkerTask): Promise<T> => {
     const worker = workerRef.current;
     if (!worker) return Promise.reject(new Error("Backtest worker is not ready yet."));
     const id = ++taskIdRef.current;
