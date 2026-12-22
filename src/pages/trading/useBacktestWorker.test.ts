@@ -81,21 +81,26 @@ describe("useBacktestWorker", () => {
   it("cleans up the pending task when postMessage throws", async () => {
     const onError = vi.fn();
     const { result, unmount } = renderHook(() => useBacktestWorker(onError));
-    let task!: Promise<string>;
+    let firstTask!: Promise<string>;
     act(() => {
-      task = result.current<string>({
+      firstTask = result.current<string>({
         kind: "monte-carlo",
         result: {} as BacktestResult,
       });
     });
 
     const worker = MockWorker.instances[0]!;
+    act(() => {
+      worker.onmessage?.({
+        data: { id: 1, ok: true, result: "first completed" },
+      } as MessageEvent);
+    });
+    await expect(firstTask).resolves.toBe("first completed");
+
     worker.postMessage.mockImplementationOnce(() => {
       throw new DOMException("could not clone payload", "DataCloneError");
     });
 
-    // The first request above was already posted, so issue a second request
-    // to exercise synchronous structured-clone failure.
     let failedTask!: Promise<string>;
     act(() => {
       failedTask = result.current<string>({
@@ -106,14 +111,8 @@ describe("useBacktestWorker", () => {
 
     await expect(failedTask).rejects.toThrow("could not clone payload");
     expect(onError).toHaveBeenCalledWith("could not clone payload");
-
-    act(() => {
-      worker.onmessage?.({
-        data: { id: 1, ok: true, result: "first completed" },
-      } as MessageEvent);
-    });
-    await expect(task).resolves.toBe("first completed");
     unmount();
+    expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
 });
