@@ -8,20 +8,22 @@ for the active chart symbol and timeframe.
 
 Chart indicators are a separate chart-analysis feature, like indicators in
 TradingView. They are calculated and rendered only by the chart-indicator system.
-The Backtest engine must never import, invoke, reuse, or depend on chart indicator
-implementations or indicator outputs. Indicator names and indicator parameter
-controls do not belong in Strategy Tester.
+The Backtest engine and its strategies must never import, invoke, reuse, or depend
+on chart-indicator implementations or indicator outputs. Indicator names and
+indicator parameter controls do not belong in Strategy Tester.
 
-The built-in Backtest example uses a two-candle bullish/bearish engulfing
-price-action rule implemented locally inside the backtest engine. This is a
-strategy rule based on candle OHLC data, not an indicator. Execution, fees,
-slippage, risk controls, trade ledger, and performance metrics remain independent
-of the chart-indicator subsystem.
+The Backtest execution engine is strategy-agnostic. It accepts a
+`BacktestStrategy` implementation through a small interface that receives only
+completed raw OHLCV candles and returns `LONG`, `SHORT`, or no signal. The
+built-in example is a two-candle bullish/bearish engulfing price-action rule in
+`src/services/backtest/strategies/candleEngulfing.ts`. It is a strategy rule,
+not a chart indicator. Execution, fees, slippage, risk controls, trade ledger,
+and performance metrics remain independent of the chart-indicator subsystem.
 
 ## API
 
 ```ts
-import { runBacktest } from "@/services/backtest";
+import { candleEngulfingStrategy, runBacktest } from "@/services/backtest";
 
 const result = runBacktest(candles, {
   initialCapital: 10_000,
@@ -31,14 +33,14 @@ const result = runBacktest(candles, {
   stopLossPct: 0.02,
   takeProfitPct: 0.04,
   allowShort: false,
-});
+}, candleEngulfingStrategy);
 ```
 
 Signals are confirmed using completed candles and orders fill at the next candle's
-open to avoid look-ahead bias. The result contains a trade ledger, equity curve,
-net P&L, win rate, profit factor, and conservative OHLC-based intrabar maximum
-drawdown. The UI fingerprints all candle OHLCV fields and invalidates results
-when any input candle or backtest parameter changes.
+open to avoid look-ahead bias. The result contains the strategy identity, trade
+ledger, equity curve, net P&L, win rate, profit factor, and conservative
+OHLC-based intrabar maximum drawdown. The UI fingerprints all candle OHLCV fields
+and invalidates results when any input candle or backtest parameter changes.
 
 ## Current limitations
 
