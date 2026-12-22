@@ -672,7 +672,10 @@ export function modifyOrder(orderId: string, mods: OrderModifications): Order {
   const previous = { quantity: order.quantity, price: order.price, stopPrice: order.stopPrice };
   const previousReservation = reservedMarginForOrder(order);
   Object.assign(order, { quantity, price, stopPrice, takeProfit, stopLoss });
-  if (marginFor(order.symbolName, quantity, reference) > account.freeMargin + previousReservation) {
+  const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
+  const modifiedRequirement = marginFor(order.symbolName, quantity, reference) +
+    feeFor(order.symbolName, quantity, reference, feeRate);
+  if (modifiedRequirement > account.freeMargin + previousReservation) {
     Object.assign(order, previous);
     throw new EngineError("INSUFFICIENT_MARGIN", "Modified order exceeds available free margin");
   }
