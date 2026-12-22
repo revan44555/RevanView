@@ -24,7 +24,6 @@ of the chart-indicator subsystem.
 import { runBacktest } from "@/services/backtest";
 
 const result = runBacktest(candles, {
-  strategy: "CANDLE_ENGULFING",
   initialCapital: 10_000,
   positionSize: 0.1,
   feeRate: 0.0005,
