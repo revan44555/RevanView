@@ -40,8 +40,7 @@ function formatCandleTime(value: number): string {
   return new Date(milliseconds).toLocaleString();
 }
 
-function formatDuration(value: number): string {
-  const seconds = Math.abs(value) >= 1_000_000_000_000 ? value / 1000 : value;
+function formatDuration(seconds: number): string {
   if (seconds < 60) return `${seconds.toFixed(0)}s`;
   if (seconds < 3_600) return `${(seconds / 60).toFixed(1)}m`;
   if (seconds < 86_400) return `${(seconds / 3_600).toFixed(1)}h`;
