@@ -1,7 +1,8 @@
 # Backtest engine
 
 RevanView now has a deterministic, browser-side SMA-crossover backtest core at
-`src/services/backtest/engine.ts`.
+`src/services/backtest/engine.ts`, connected to the bottom-panel Strategy Tester
+for the active chart symbol and timeframe.
 
 ## API
 
@@ -23,7 +24,9 @@ const result = runSmaBacktest(candles, {
 
 Signals are calculated from completed candles and filled at the next candle's
 open to avoid look-ahead bias. The result contains an individual trade ledger,
-equity curve, net P&L, win rate, profit factor, and maximum drawdown.
+equity curve, net P&L, win rate, profit factor, and maximum drawdown. The UI lets
+the user configure moving-average periods, position size, commission, slippage,
+stop-loss, take-profit, and whether short entries are allowed.
 
 ## Current limitations
 
