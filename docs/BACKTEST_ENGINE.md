@@ -92,7 +92,10 @@ intrabar drawdown.
 - The built-in example is a single engulfing price-action strategy, not a Pine
   Script interpreter.
 - There is no multi-symbol portfolio allocator, parameter optimizer,
-  walk-forward runner, Monte Carlo analysis, or tick-level fill model yet.
+  Monte Carlo analysis, or tick-level fill model yet. A rolling
+  out-of-sample walk-forward evaluation runner is available; it evaluates the
+  supplied fixed strategy across sequential test windows but does not fit or
+  optimize strategy parameters.
 - The engine supports one open position at a time and market-style next-open
   signal execution; it does not yet simulate resting limit orders, partial
   fills, volume participation, or a separate bid/ask spread model.
@@ -101,6 +104,44 @@ intrabar drawdown.
   perpetual-futures simulator.
 - The current execution model is a research/simulation tool, not a guarantee
   of live execution.
+
+
+## Walk-forward out-of-sample evaluation
+
+The independent Backtest module exports `runWalkForward` for chronological
+rolling-window evaluation:
+
+```ts
+import { candleEngulfingStrategy, runWalkForward } from "@/services/backtest";
+
+const evaluation = runWalkForward(
+  candles,
+  {
+    initialCapital: 10_000,
+    positionSize: 0.1,
+    feeRate: 0.0005,
+    slippageBps: 2,
+  },
+  { trainBars: 500, testBars: 100 },
+  candleEngulfingStrategy,
+);
+
+console.log(evaluation.outOfSample);
+```
+
+Each fold uses the preceding `trainBars` as warm-up history and begins
+execution only at the first test candle. Folds advance by `stepBars` (default:
+`testBars`); overlapping test periods are rejected to prevent counting the
+same out-of-sample candles more than once. A final shorter test fold is allowed.
+Each fold starts with the configured initial capital and closes any remaining
+position at that fold's final candle, so fold returns are independent rather
+than compounded. The aggregate reports combined out-of-sample trade metrics,
+average fold return, and worst fold drawdown.
+
+This runner evaluates the exact strategy instance supplied by the caller. It
+does not train, refit, select, or optimize strategy parameters inside the
+training window. The training window is historical signal warm-up only; do not
+interpret this API as automated model fitting or parameter optimization.
 
 ## Paper-trading risk model
 
