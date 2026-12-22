@@ -111,6 +111,7 @@ export const PositionSchema = z.object({
   // margin is computed from symbol contractSize + account leverage at REST time.
   // WS-sourced positions use 0 and are corrected on the next REST sync.
   margin: z.number().default(0),
+  entryCommission: z.number().optional(),
   // contractSize is included so UI components (e.g. PositionModifyDialog) can
   // compute correct per-instrument P&L estimates without hardcoding 100000.
   contractSize: z.number().optional(),
