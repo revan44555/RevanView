@@ -59,13 +59,6 @@ function formatCandleTime(value: number): string {
   return new Date(milliseconds).toLocaleString();
 }
 
-function formatDuration(seconds: number): string {
-  if (seconds < 60) return seconds.toFixed(0) + "s";
-  if (seconds < 3_600) return (seconds / 60).toFixed(1) + "m";
-  if (seconds < 86_400) return (seconds / 3_600).toFixed(1) + "h";
-  return (seconds / 86_400).toFixed(1) + "d";
-}
-
 function equityPolyline(points: BacktestResult["equityCurve"]): string {
   if (points.length === 0) return "";
   const min = points.reduce((value, point) => Math.min(value, point.equity), points[0]!.equity);
