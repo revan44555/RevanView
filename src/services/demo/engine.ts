@@ -252,7 +252,10 @@ function marginFor(symbol: string, qty: number, price: number): number {
 
 function reservedMarginForOrder(order: Order): number {
   const reference = order.price ?? order.stopPrice ?? lastPrice.get(order.symbolName) ?? 0;
-  return reference > 0 ? marginFor(order.symbolName, order.quantity, reference) : 0;
+  if (!(reference > 0)) return 0;
+  const rate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
+  return marginFor(order.symbolName, order.quantity, reference) +
+    feeFor(order.symbolName, order.quantity, reference, rate);
 }
 
 function pendingMargin(): number {
@@ -553,7 +556,9 @@ function fillOrder(order: Order, price: number, maker = false): void {
 
 /** Reject the order (and throw) when the account cannot carry it at `price`. */
 function requireMargin(order: Order, price: number): void {
-  const required = marginFor(order.symbolName, order.quantity, price);
+  const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
+  const required = marginFor(order.symbolName, order.quantity, price) +
+    feeFor(order.symbolName, order.quantity, price, feeRate);
   if (required <= account.freeMargin + reservedMarginForOrder(order)) return;
   order.status = "REJECTED";
   order.updatedAt = new Date().toISOString();
@@ -726,7 +731,9 @@ function fillTriggered(symbolName: string, price: number): boolean {
   const triggered = triggeredOrders(symbolName, price);
   let filledAny = false;
   for (const order of triggered) {
-    const required = marginFor(symbolName, order.quantity, price);
+    const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
+    const required = marginFor(symbolName, order.quantity, price) +
+      feeFor(symbolName, order.quantity, price, feeRate);
     if (required > account.freeMargin + reservedMarginForOrder(order)) {
       // Not enough margin at trigger time — reject rather than fill into a
       // negative-equity position, matching broker behaviour.
