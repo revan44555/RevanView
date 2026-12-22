@@ -159,11 +159,12 @@ describe("runBacktest candle price-action strategy", () => {
       lookbackBars: 1,
       getSignal: (history) => history[0]!.close < history[0]!.open ? "SHORT" : null,
     };
-    const bars = candles([99, 100]);
+    const bars = candles([99, 100, 92]);
     bars[0] = { ...bars[0]!, time: 1_700_000_000_000, open: 100, high: 101, low: 98, close: 99 };
-    bars[1] = {
-      ...bars[1]!,
-      time: 1_700_000_060_000,
+    bars[1] = { ...bars[1]!, time: 1_700_000_060_000, open: 100, high: 101, low: 99, close: 100 };
+    bars[2] = {
+      ...bars[2]!,
+      time: 1_700_000_120_000,
       open: 100,
       high: 101,
       low: 89,
