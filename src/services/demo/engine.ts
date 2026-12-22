@@ -416,9 +416,14 @@ function recordClose(
  * Close all or part of a position at `exitPrice`. Returns the realized P&L.
  * Does NOT settle — callers batch that so a burst of closes emits once.
  */
-function closeAt(pos: Position, qty: number, exitPrice: number): number {
+function closeAt(
+  pos: Position,
+  qty: number,
+  exitPrice: number,
+  exitFeeRate = TAKER_FEE_RATE,
+): number {
   const idx = positions.indexOf(pos);
-  const exitCommission = feeFor(pos.symbolName, qty, exitPrice, TAKER_FEE_RATE);
+  const exitCommission = feeFor(pos.symbolName, qty, exitPrice, exitFeeRate);
   const entryCommission = money((pos.entryCommission ?? 0) * (qty / pos.quantity));
   const grossPnl = pnlOf({ ...pos, quantity: qty }, exitPrice);
   const realized = money(grossPnl - exitCommission - entryCommission);
@@ -808,13 +813,15 @@ function fillTriggered(symbolName: string, price: number): boolean {
  * fills at its own price even if the tick gapped past it; a stop-loss becomes
  * a market order and fills at the tick, which may be worse than the level.
  */
-function stopExit(pos: Position, price: number): number | null {
+function stopExit(pos: Position, price: number): { price: number; feeRate: number } | null {
   const isLong = pos.side === "LONG";
   if (pos.takeProfit != null && (isLong ? price >= pos.takeProfit : price <= pos.takeProfit)) {
-    return pos.takeProfit;
+    // The take-profit is modeled as a resting limit order and therefore earns
+    // maker fees. Stop-loss remains a market exit and pays taker fees.
+    return { price: pos.takeProfit, feeRate: MAKER_FEE_RATE };
   }
   if (pos.stopLoss != null && (isLong ? price <= pos.stopLoss : price >= pos.stopLoss)) {
-    return price;
+    return { price, feeRate: TAKER_FEE_RATE };
   }
   return null;
 }
@@ -830,7 +837,7 @@ export function mark(symbol: string, price: number): void {
   for (const pos of positions.filter((p) => p.symbolName === symbol)) {
     const exit = stopExit(pos, price);
     if (exit != null) {
-      closeAt(pos, pos.quantity, exit);
+      closeAt(pos, pos.quantity, exit.price, exit.feeRate);
       changed = true;
       continue;
     }
