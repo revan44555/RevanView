@@ -61,8 +61,8 @@ test.describe("trading a HIP-3 Forex market (xyz:EUR)", () => {
   test("take profit and stop loss are grouped (normalTpsl) and carry the builder", async ({ page, hl }) => {
     await readyOnEur(page, hl);
     await setSize(page, "10");
-    await page.getByLabel("Take profit").fill("1.2");
-    await page.getByLabel("Stop loss").fill("1.1");
+    await page.getByRole("textbox", { name: "Take profit", exact: true }).fill("1.2");
+    await page.getByRole("textbox", { name: "Stop loss", exact: true }).fill("1.1");
     await submitOrder(page, "Buy");
 
     await expect.poll(() => hl.fake.orderActions().length).toBe(1);
