@@ -40,6 +40,12 @@ describe("runSmaBacktest", () => {
     }
   });
 
+  it("rejects inconsistent OHLC ranges", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11]);
+    bars[3]!.high = 8;
+    expect(() => runSmaBacktest(bars, config)).toThrow(/valid OHLC/);
+  });
+
   it("rejects unsorted or malformed OHLC input", () => {
     const bars = candles([10, 9, 8, 9, 10, 11]);
     bars[2]!.time = bars[1]!.time;
