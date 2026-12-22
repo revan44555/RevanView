@@ -500,6 +500,35 @@ describe("Backtest entry order execution", () => {
   });
 });
 
+describe("Monte Carlo partial-fill sizing", () => {
+  it("scales simulated account returns by the actual filled fraction", () => {
+    const bars: Candle[] = [
+      { time: 1, open: 99, high: 101, low: 98, close: 100, volume: 100 },
+      { time: 2, open: 100, high: 103, low: 98, close: 102, volume: 2 },
+    ];
+    const strategy: BacktestStrategy = {
+      id: "mc-partial-fill",
+      name: "Monte Carlo partial fill fixture",
+      lookbackBars: 1,
+      getSignal: (history) => history[0]!.close > history[0]!.open ? "LONG" : null,
+    };
+    const baseConfig = { ...config, feeRate: 0, slippageBps: 0, positionSize: 0.5 };
+    const fullFill = runBacktest(bars, baseConfig, strategy);
+    const partialFill = runBacktest(
+      bars,
+      { ...baseConfig, maxVolumeParticipationPct: 10 },
+      strategy,
+    );
+    expect(fullFill.trades[0]!.filledPct).toBeCloseTo(1, 8);
+    expect(partialFill.trades[0]!.filledPct).toBeCloseTo(0.004, 8);
+
+    const fullSimulation = runMonteCarlo(fullFill, { simulations: 100, sampleSize: 1, seed: 7 });
+    const partialSimulation = runMonteCarlo(partialFill, { simulations: 100, sampleSize: 1, seed: 7 });
+    expect(fullSimulation.endingEquity.median).toBeCloseTo(10_100, 6);
+    expect(partialSimulation.endingEquity.median).toBeCloseTo(10_000.4, 6);
+  });
+});
+
 describe("volume availability defaults", () => {
   it("does not block an entry on a zero-volume bar unless volume participation is explicitly enforced", () => {
     const bars = candles([10, 9, 8, 9, 10, 11, 12]);
