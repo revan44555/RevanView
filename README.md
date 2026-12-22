@@ -138,10 +138,8 @@ toolbar and removable individually or in bulk from the chart context menu.
   symbol and scoped to the account. Entries persist in `localStorage`.
 
 ### 💵 Built-in paper trading
-- $100,000 starting balance, 100× leverage, no commission or swap.
-- **Market, limit and stop orders** with a real lifecycle: market fills at the
-  current price, limit and stop orders rest as `PENDING` and trigger when a tick
-  crosses them (limits get price improvement, stops take the slippage).
+- $100,000 starting balance, 100× demo leverage, maker/taker commission and simulated execution costs.
+- **Market, limit and stop orders** with a real lifecycle: market and stop fills include adverse spread/slippage, limit orders can receive price improvement, and resting orders reserve margin plus fee allowance until fill or cancel.
 - Orders are validated before they reach the book — size, price, stop placement
   and free margin — and rejections explain themselves.
 - Positions are **marked to market on every tick** with running P&L.
@@ -512,8 +510,7 @@ margin maths and rounding are covered in
   the replay picker on a day with no data.
 - **React runs in `StrictMode`**, so chart effects mount twice in development —
   every series, primitive and subscription needs a working cleanup path.
-- **The demo engine is in-memory.** Anything you want to survive a reload has to
-  be written to `localStorage` (or a backend you wire up yourself).
+- **The demo engine persists locally in the current browser profile.** This is not server-synced, multi-device storage or a production trading ledger.
 
 ## Refreshing the bundled market data
 
