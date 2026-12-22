@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runSmaBacktest } from "./engine.ts";
+import { fingerprintCandles, runSmaBacktest } from "./engine.ts";
 import type { Candle } from "../schemas.ts";
 
 function candles(closes: number[]): Candle[] {
@@ -21,6 +21,19 @@ const config = {
   feeRate: 0.001,
   slippageBps: 0,
 };
+
+describe("fingerprintCandles", () => {
+  it("is stable for identical input and changes when any OHLCV field changes", () => {
+    const base = candles([10, 11, 12]);
+    const fingerprint = fingerprintCandles(base);
+    expect(fingerprintCandles(base)).toBe(fingerprint);
+    for (const field of ["time", "open", "high", "low", "close", "volume"] as const) {
+      const changed = base.map((candle) => ({ ...candle }));
+      changed[1]![field] += 1;
+      expect(fingerprintCandles(changed)).not.toBe(fingerprint);
+    }
+  });
+});
 
 describe("runSmaBacktest", () => {
   it("executes a close-confirmed crossover at the following candle open", () => {
