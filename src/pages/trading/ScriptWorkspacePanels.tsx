@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeStorage } from "../../lib/safe-storage.ts";
-import { candleEngulfingStrategy, fingerprintCandles, runBacktest, type BacktestResult } from "../../services/backtest/index.ts";
+import { candleEngulfingStrategy, fingerprintCandles, runBacktest, runWalkForward, type BacktestResult, type WalkForwardResult } from "../../services/backtest/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 
 export function ScriptEditorPanel() {
@@ -66,13 +66,19 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
   const [stopLossPct, setStopLossPct] = useState(2);
   const [takeProfitPct, setTakeProfitPct] = useState(4);
   const [allowShort, setAllowShort] = useState(false);
+  const [trainBars, setTrainBars] = useState(500);
+  const [testBars, setTestBars] = useState(100);
   const [result, setResult] = useState<BacktestResult | null>(null);
+  const [walkForwardResult, setWalkForwardResult] = useState<WalkForwardResult | null>(null);
+  const [walkForwardKey, setWalkForwardKey] = useState("");
   const [resultKey, setResultKey] = useState("");
   const [resultConfigKey, setResultConfigKey] = useState("");
   const [error, setError] = useState("");
   const dataKey = `${symbol}:${timeframe}:${fingerprintCandles(candles)}`;
   const configKey = [candleEngulfingStrategy.id, positionSize, feeBps, slippageBps, stopLossPct, takeProfitPct, allowShort].join(":");
+  const walkForwardConfigKey = [dataKey, configKey, trainBars, testBars].join(":");
   const currentResult = resultKey === dataKey && resultConfigKey === configKey ? result : null;
+  const currentWalkForwardResult = walkForwardKey === walkForwardConfigKey ? walkForwardResult : null;
 
   const run = () => {
     try {
@@ -92,6 +98,26 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
     } catch (cause) {
       setResult(null);
       setError(cause instanceof Error ? cause.message : "Backtest could not be completed.");
+    }
+  };
+
+  const runWalkForwardEvaluation = () => {
+    try {
+      setError("");
+      const evaluation = runWalkForward(candles, {
+        initialCapital: 10_000,
+        positionSize: positionSize / 100,
+        feeRate: feeBps / 10_000,
+        slippageBps,
+        stopLossPct: stopLossPct > 0 ? stopLossPct / 100 : undefined,
+        takeProfitPct: takeProfitPct > 0 ? takeProfitPct / 100 : undefined,
+        allowShort,
+      }, { trainBars, testBars }, candleEngulfingStrategy);
+      setWalkForwardResult(evaluation);
+      setWalkForwardKey(walkForwardConfigKey);
+    } catch (cause) {
+      setWalkForwardResult(null);
+      setError(cause instanceof Error ? cause.message : "Walk-forward evaluation could not be completed.");
     }
   };
 
@@ -120,9 +146,14 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
           <div className="font-semibold">{candleEngulfingStrategy.name} backtest</div>
           <div className="text-[10px] text-muted-foreground">{symbol} · {timeframe} · {candles.length} candles · next-bar-open fills</div>
         </div>
-        <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
-          Run backtest
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={run} disabled={candles.length === 0} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-40">
+            Run backtest
+          </button>
+          <button onClick={runWalkForwardEvaluation} disabled={candles.length <= trainBars} className="rounded border border-border px-3 py-1.5 font-medium disabled:opacity-40">
+            Run OOS validation
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
@@ -140,6 +171,18 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
               className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
           </label>
         ))}
+        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+          OOS train bars
+          <input type="number" min={1} max={100000} value={trainBars}
+            onChange={(event) => setTrainBars(Math.max(1, Number(event.target.value) || 1))}
+            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
+        </label>
+        <label className="flex flex-col gap-1 text-[10px] text-muted-foreground">
+          OOS test bars
+          <input type="number" min={1} max={100000} value={testBars}
+            onChange={(event) => setTestBars(Math.max(1, Number(event.target.value) || 1))}
+            className="h-7 w-full rounded border border-border bg-background px-2 font-mono text-xs text-foreground" />
+        </label>
         <label className="flex items-end gap-2 text-[10px] text-muted-foreground">
           <input type="checkbox" checked={allowShort} onChange={(event) => setAllowShort(event.target.checked)} />
           Allow shorts
@@ -150,6 +193,51 @@ export function StrategyTesterPanel({ candles, symbol, timeframe }: StrategyTest
       {error && <div role="alert" className="rounded border border-destructive/40 px-2 py-1.5 text-destructive">{error}</div>}
       {!currentResult && !error && <div className="text-[10px] text-muted-foreground">Run the candle-engulfing price-action simulation. Initial capital: $10,000. Fees and slippage are applied to simulated fills.</div>}
 
+      {currentWalkForwardResult && (
+        <section className="rounded border border-border p-2" aria-label="Walk-forward out-of-sample results">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">Walk-forward · Out-of-sample</span>
+            <span className="text-[10px] text-muted-foreground">{currentWalkForwardResult.outOfSample.foldCount} chronological folds · {trainBars} warm-up / {testBars} test bars</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ["OOS net P&L", currency(currentWalkForwardResult.outOfSample.netProfit)],
+              ["OOS win rate", (currentWalkForwardResult.outOfSample.winRate * 100).toFixed(1) + "%"],
+              ["OOS net PF", Number.isFinite(currentWalkForwardResult.outOfSample.netProfitFactor) ? currentWalkForwardResult.outOfSample.netProfitFactor.toFixed(2) : "∞"],
+              ["OOS trades", String(currentWalkForwardResult.outOfSample.totalTrades)],
+              ["Avg fold return", (currentWalkForwardResult.outOfSample.averageFoldReturnPct * 100).toFixed(2) + "%"],
+              ["Worst fold DD", (currentWalkForwardResult.outOfSample.worstFoldDrawdown * 100).toFixed(2) + "%"],
+              ["OOS fees", currency(currentWalkForwardResult.outOfSample.totalFees)],
+              ["Avg net / trade", currency(currentWalkForwardResult.outOfSample.averageTradeNetPnl)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded border border-border px-2 py-1.5">
+                <div className="text-[10px] text-muted-foreground">{label}</div>
+                <div className="font-mono font-semibold">{value}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[460px] text-[10px]">
+              <thead className="text-muted-foreground">
+                <tr className="border-b border-border text-left"><th className="py-1">Fold</th><th>Test start</th><th>Test end</th><th>Trades</th><th>Net P&L</th><th>Max DD</th></tr>
+              </thead>
+              <tbody>
+                {currentWalkForwardResult.folds.map((fold) => (
+                  <tr key={fold.index} className="border-b border-border/50">
+                    <td className="py-1">{fold.index}</td>
+                    <td>{formatCandleTime(fold.testStartTime)}</td>
+                    <td>{formatCandleTime(fold.testEndTime)}</td>
+                    <td>{fold.result.totalTrades}</td>
+                    <td className="font-mono">{currency(fold.result.netProfit)}</td>
+                    <td className="font-mono">{(fold.result.maxDrawdown * 100).toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[10px] text-muted-foreground">Each fold starts with the configured initial capital and closes any open position at its final test candle. The strategy is fixed across folds; the warm-up window supplies signal history and does not train or optimize parameters.</p>
+        </section>
+      )}
       {currentResult && (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
