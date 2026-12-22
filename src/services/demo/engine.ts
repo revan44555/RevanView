@@ -15,8 +15,8 @@ import { getDemoSymbol } from "./instruments.ts";
  *                 market price that triggered them, i.e. with slippage).
  *
  * Positions are marked to market on every tick and stop-loss / take-profit are
- * evaluated there. State is ephemeral (memory only) — a refresh starts a fresh
- * session.
+ * evaluated there. Demo state is persisted locally in the current browser
+ * profile; it is not synchronized across devices or backed by a server.
  */
 
 const STARTING_BALANCE = 100_000;
@@ -593,12 +593,11 @@ function fillOrder(order: Order, price: number, maker = false): void {
 }
 
 /** Reject the order (and throw) when the account cannot carry it at `price`. */
-function requireMargin(order: Order, price: number, includeExistingReservation = false): void {
-  const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
+function requireMargin(order: Order, price: number, maker = order.type === "LIMIT"): void {
+  const feeRate = maker ? MAKER_FEE_RATE : TAKER_FEE_RATE;
   const required = marginFor(order.symbolName, order.quantity, price) +
     feeFor(order.symbolName, order.quantity, price, feeRate);
-  const available = account.freeMargin + (includeExistingReservation ? reservedMarginForOrder(order) : 0);
-  if (required <= available) return;
+  if (required <= account.freeMargin) return;
   order.status = "REJECTED";
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderRejected", order);
@@ -666,8 +665,8 @@ export function placeOrder(input: PlaceOrderArgs): Order {
   if (limit != null && (side === "BUY" ? market <= limit : market >= limit)) {
     // Marketable on arrival — fill straight away at the better of the two.
     const fillPrice = side === "BUY" ? Math.min(market, limit) : Math.max(market, limit);
-    requireMargin(order, fillPrice);
-    fillOrder(order, fillPrice, true);
+    requireMargin(order, fillPrice, false);
+    fillOrder(order, fillPrice);
     settle();
   } else {
     settle();
