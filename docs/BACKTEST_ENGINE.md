@@ -1,8 +1,9 @@
 # Backtest engine
 
 RevanView has a deterministic, browser-side backtest execution core at
-`src/services/backtest/engine.ts`, connected to the bottom-panel Strategy Tester
-for the active chart symbol and timeframe.
+`src/services/backtest/engine.ts`, connected to the Strategy Tester for the active symbol and timeframe. The tester
+can use chart-loaded candles or request an independent historical date range
+through the adapter market-data contract.
 
 ## Strict module boundary
 
@@ -227,6 +228,6 @@ Backtest, walk-forward, and Monte Carlo calculations run in a Vite module Web Wo
 
 The volume participation limit is optional and disabled by default. This is deliberate: some adapters or historical datasets provide zero/missing volume even when their OHLC data is usable. If a user enables a volume cap, an execution candle with zero volume cannot fill an entry. The Strategy Tester reports zero/missing-volume coverage so this behavior is visible rather than appearing as an unexplained no-trade result.
 
-The tester still runs only against the candles currently supplied by the chart workspace. It does not independently download an arbitrary date range or guarantee that the chart has loaded the full historical period requested by a user. The UI displays the loaded candle count and reports insufficient history; a separate historical-data range/cache workflow remains future work.
+The tester defaults to the candles currently supplied by the chart workspace. Users can also select an inclusive calendar-date range and load its candles independently through api.getCandlesWithMeta, which forwards epoch-millisecond fromMs and exclusive toMs bounds to the active adapter. The loaded range is scoped to the selected symbol and timeframe, sorted chronologically, and duplicate timestamps are removed before fingerprinting and simulation. Changing symbol or timeframe invalidates an in-flight range request; switching back to chart history clears the custom selection. The adapter contract requires historical data providers to honor the requested bounds. The UI reports the actual returned candle count and handles empty ranges; it cannot manufacture history that the configured provider does not supply. Persistent multi-range caching and provider-specific coverage/backfill metadata are not yet exposed by the generic adapter facade.
 
 Worker isolation improves responsiveness but does not change the simulation model. The engine remains candle-based, with no tick-level fills, order-book queue, funding, or Pine Script runtime. Web Workers are not a security boundary and do not make client-side backtests tamper-proof.
