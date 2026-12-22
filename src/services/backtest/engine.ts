@@ -1,4 +1,8 @@
 import type { Candle } from "../schemas.ts";
+import { candleEngulfingStrategy } from "./strategies/candleEngulfing.ts";
+import type { BacktestStrategy } from "./strategies/types.ts";
+
+export type { BacktestStrategy } from "./strategies/types.ts";
 
 export type BacktestConfig = {
   initialCapital: number;
@@ -39,6 +43,7 @@ export type BacktestResult = {
   winRate: number;
   profitFactor: number;
   maxDrawdown: number;
+  strategy: { id: string; name: string };
 };
 
 type Position = {
@@ -74,8 +79,14 @@ export function fingerprintCandles(candles: Candle[]): string {
   return `${candles.length}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`;
 }
 
-function validate(candles: Candle[], config: BacktestConfig): void {
-  if (candles.length < 3) throw new Error("Not enough candles for the candle-engulfing strategy.");
+function validate(candles: Candle[], config: BacktestConfig, strategy: BacktestStrategy): void {
+  if (!strategy || typeof strategy.id !== "string" || !strategy.id.trim() ||
+      typeof strategy.name !== "string" || !strategy.name.trim() ||
+      !Number.isInteger(strategy.warmupBars) || strategy.warmupBars < 1 ||
+      typeof strategy.getSignal !== "function") {
+    throw new Error("A valid independent backtest strategy is required.");
+  }
+  if (candles.length <= strategy.warmupBars) throw new Error("Not enough candles for the selected backtest strategy.");
   if (!Number.isFinite(config.initialCapital) || config.initialCapital <= 0) {
     throw new Error("Initial capital must be positive.");
   }
@@ -117,9 +128,13 @@ function slipped(price: number, side: "BUY" | "SELL", bps: number): number {
  * preventing look-ahead bias. Stops/targets use OHLC ranges and assume the
  * adverse stop executes first when both levels are touched in one candle.
  */
-export function runBacktest(candles: Candle[], config: BacktestConfig): BacktestResult {
-  validate(candles, config);
-  const firstSignalIndex = 2;
+export function runBacktest(
+  candles: Candle[],
+  config: BacktestConfig,
+  strategy: BacktestStrategy = candleEngulfingStrategy,
+): BacktestResult {
+  validate(candles, config, strategy);
+  const firstSignalIndex = strategy.warmupBars;
   const trades: BacktestTrade[] = [];
   const equityCurve: BacktestResult["equityCurve"] = [];
   let equity = config.initialCapital;
@@ -161,15 +176,10 @@ export function runBacktest(candles: Candle[], config: BacktestConfig): Backtest
     const candle = candles[i]!;
     // Use only completed bars through i - 1; execute the resulting signal
     // at this candle's open so no current-bar close leaks into the fill.
-    let bullishEngulfingSignal = false;
-    let bearishEngulfingSignal = false;
-    const previous = candles[i - 2]!;
-    const completed = candles[i - 1]!;
-    // Two-candle engulfing is a price-action strategy rule, not a chart indicator.
-    bullishEngulfingSignal = previous.close < previous.open && completed.close > completed.open &&
-      completed.open <= previous.close && completed.close >= previous.open;
-    bearishEngulfingSignal = previous.close > previous.open && completed.close < completed.open &&
-      completed.open >= previous.close && completed.close <= previous.open;
+    // The strategy sees only completed raw OHLCV candles. It has no chart-indicator API.
+    const signal = strategy.getSignal(candles, i - 1);
+    const bullishEngulfingSignal = signal === "LONG";
+    const bearishEngulfingSignal = signal === "SHORT";
 
     // A confirmed opposite candle pattern is known before this candle opens:
     // close at the open, then reverse immediately when shorting is enabled.
@@ -247,6 +257,7 @@ export function runBacktest(candles: Candle[], config: BacktestConfig): Backtest
 
   return {
     config: { ...config },
+    strategy: { id: strategy.id, name: strategy.name },
     trades,
     equityCurve,
     initialCapital: config.initialCapital,
