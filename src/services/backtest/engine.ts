@@ -144,12 +144,14 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
     position = null;
   };
 
-  for (let i = config.slowPeriod; i < candles.length; i += 1) {
+  for (let i = config.slowPeriod + 1; i < candles.length; i += 1) {
     const candle = candles[i]!;
-    const previousFast = sma(closes, i - 1, config.fastPeriod);
-    const previousSlow = sma(closes, i - 1, config.slowPeriod);
-    const currentFast = sma(closes, i, config.fastPeriod);
-    const currentSlow = sma(closes, i, config.slowPeriod);
+    // Use only completed bars through i - 1; execute the resulting signal
+    // at this candle's open so no current-bar close leaks into the fill.
+    const previousFast = sma(closes, i - 2, config.fastPeriod);
+    const previousSlow = sma(closes, i - 2, config.slowPeriod);
+    const currentFast = sma(closes, i - 1, config.fastPeriod);
+    const currentSlow = sma(closes, i - 1, config.slowPeriod);
     const crossUp = previousFast <= previousSlow && currentFast > currentSlow;
     const crossDown = previousFast >= previousSlow && currentFast < currentSlow;
 
