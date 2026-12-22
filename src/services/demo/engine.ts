@@ -1,4 +1,5 @@
 import { uid } from "../../lib/uid.ts";
+import { AccountSchema, ClosedPositionSchema, FillSchema, OrderSchema, PositionSchema } from "../schemas.ts";
 import type { Account, ClosedPosition, Fill, Order, Position, Symbol } from "../schemas.ts";
 import { DEMO_CHANNELS, publish } from "./bus.ts";
 import { getDemoSymbol } from "./instruments.ts";
@@ -63,6 +64,7 @@ const MAKER_FEE_RATE = 0.0002;
 const MARKET_SPREAD_BPS = 2;
 const MARKET_SLIPPAGE_BPS = 3;
 const MAINTENANCE_MARGIN_RATE = 0.005;
+let lastPersistedAt = 0;
 
 type PersistedDemoState = {
   version: 1;
@@ -81,6 +83,7 @@ function persistDemoState(): void {
       version: 1, account, positions, orders, closed, fills,
       lastPrice: [...lastPrice.entries()],
     } satisfies PersistedDemoState));
+    lastPersistedAt = Date.now();
   } catch (error) {
     console.warn("[demo] Could not persist paper-trading state:", error);
   }
@@ -92,14 +95,32 @@ function restoreDemoState(): void {
     const raw = localStorage.getItem(DEMO_STORAGE_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw) as Partial<PersistedDemoState>;
-    if (saved.version !== 1 || !saved.account || !Array.isArray(saved.positions) ||
+    if (saved.version !== 1 || !Array.isArray(saved.positions) ||
         !Array.isArray(saved.orders) || !Array.isArray(saved.closed) ||
         !Array.isArray(saved.fills) || !Array.isArray(saved.lastPrice)) return;
-    Object.assign(account, saved.account);
-    positions.push(...saved.positions);
-    orders.push(...saved.orders);
-    closed.push(...saved.closed);
-    fills.push(...saved.fills);
+    const parsedAccount = AccountSchema.safeParse(saved.account);
+    if (!parsedAccount.success) return;
+    const restoredPositions = saved.positions.flatMap((item) => {
+      const parsed = PositionSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const restoredOrders = saved.orders.flatMap((item) => {
+      const parsed = OrderSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const restoredClosed = saved.closed.flatMap((item) => {
+      const parsed = ClosedPositionSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    });
+    const restoredFills = saved.fills.flatMap((item) => {
+      const parsed = FillSchema.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    });
+    Object.assign(account, parsedAccount.data);
+    positions.push(...restoredPositions);
+    orders.push(...restoredOrders);
+    closed.push(...restoredClosed);
+    fills.push(...restoredFills);
     for (const entry of saved.lastPrice) {
       if (Array.isArray(entry) && typeof entry[0] === "string" &&
           typeof entry[1] === "number" && Number.isFinite(entry[1])) lastPrice.set(entry[0], entry[1]);
@@ -478,6 +499,7 @@ export function modifyPosition(
     quantity: pos.quantity,
     averagePrice: pos.entryPrice,
   });
+  persistDemoState();
   return { ...pos };
 }
 
@@ -832,6 +854,10 @@ export function mark(symbol: string, price: number): void {
       settle();
     }
   }
+  if ((positions.length > 0 || orders.length > 0 || closed.length > 0 || fills.length > 0) &&
+      Date.now() - lastPersistedAt >= 5_000) {
+    persistDemoState();
+  }
 }
 
 /** Test seam: reset every engine mutable so suites start from a clean account. */
@@ -845,6 +871,7 @@ export function __resetForTests(): void {
   account.equity = STARTING_BALANCE;
   account.margin = 0;
   account.freeMargin = STARTING_BALANCE;
+  lastPersistedAt = 0;
   if (typeof localStorage !== "undefined") localStorage.removeItem(DEMO_STORAGE_KEY);
 }
 
