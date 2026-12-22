@@ -131,7 +131,7 @@ toolbar and removable individually or in bulk from the chart context menu.
 
 ### 🧩 Script workspace
 - **Pine-style editor** in the bottom panel with a locally saved draft. The editor does not execute Pine Script yet.
-- **Strategy Tester** runs the built-in SMA-crossover backtest against the active chart history, with configurable position sizing, commission, slippage, stop-loss, take-profit and optional short entries. Results include net profit, win rate, profit factor, max drawdown and a trade ledger.
+- **Strategy Tester** runs an independent candle-price-action backtest against the active chart history, with configurable position sizing, commission, slippage, stop-loss, take-profit and optional short entries. Chart indicators are a separate chart-only feature and are never used by Backtest. Results include net profit, win rate, profit factor, max drawdown and a trade ledger.
 
 ### 📓 Trade journal
 - Log entries per trade with notes, tags, an emotion and a rating, filterable by
