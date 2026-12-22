@@ -105,7 +105,7 @@ describe("HlSocket", () => {
       constructor(url: string) {
         attempts += 1;
         if (attempts === 1) throw new Error("socket constructor unavailable");
-        return new FakeWebSocket(url) as unknown as FlakySocket;
+        return new FakeWebSocket(url);
       }
     } as unknown as typeof WebSocket;
     const s = make({ webSocketImpl: FlakySocket, backoffBaseMs: 1000 });
