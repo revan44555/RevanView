@@ -1,8 +1,22 @@
 # Backtest engine
 
-RevanView now has a deterministic, browser-side strategy backtest core at
+RevanView has a deterministic, browser-side backtest execution core at
 `src/services/backtest/engine.ts`, connected to the bottom-panel Strategy Tester
 for the active chart symbol and timeframe.
+
+## Strict module boundary
+
+Chart indicators are a separate chart-analysis feature, like indicators in
+TradingView. They are calculated and rendered only by the chart-indicator system.
+The Backtest engine must never import, invoke, reuse, or depend on chart indicator
+implementations or indicator outputs. Indicator names and indicator parameter
+controls do not belong in Strategy Tester.
+
+The built-in Backtest example uses a two-candle bullish/bearish engulfing
+price-action rule implemented locally inside the backtest engine. This is a
+strategy rule based on candle OHLC data, not an indicator. Execution, fees,
+slippage, risk controls, trade ledger, and performance metrics remain independent
+of the chart-indicator subsystem.
 
 ## API
 
@@ -10,10 +24,8 @@ for the active chart symbol and timeframe.
 import { runBacktest } from "@/services/backtest";
 
 const result = runBacktest(candles, {
-  strategy: "EMA_CROSSOVER", // SMA_CROSSOVER | EMA_CROSSOVER | RSI_MEAN_REVERSION
+  strategy: "CANDLE_ENGULFING",
   initialCapital: 10_000,
-  fastPeriod: 9,
-  slowPeriod: 21,
   positionSize: 0.1,
   feeRate: 0.0005,
   slippageBps: 2,
@@ -21,25 +33,17 @@ const result = runBacktest(candles, {
   takeProfitPct: 0.04,
   allowShort: false,
 });
-
-// RSI_MEAN_REVERSION uses rsiPeriod, rsiOversold, and rsiOverbought
-// instead of fastPeriod/slowPeriod (defaults: 14, 30, and 70).
 ```
 
-Signals are calculated from completed candles and filled at the next candle's
-open to avoid look-ahead bias. The result contains an individual trade ledger,
-equity curve, net P&L, win rate, profit factor, and conservative OHLC-based
-intrabar maximum drawdown. Intrabar drawdown assumes the favorable extreme occurs
-before the adverse extreme when OHLC ordering is unknown. The UI fingerprints
-all candle OHLCV fields and invalidates results when any input candle or strategy
-parameter changes. The Strategy Tester supports three built-in signal models, each calculated
-inside the backtest engine: SMA crossover, EMA crossover, and RSI mean reversion.
-The UI lets the user select a strategy and configure its periods/thresholds,
-position size, commission, slippage, stop-loss, take-profit, and short entries.
+Signals are confirmed using completed candles and orders fill at the next candle's
+open to avoid look-ahead bias. The result contains a trade ledger, equity curve,
+net P&L, win rate, profit factor, and conservative OHLC-based intrabar maximum
+drawdown. The UI fingerprints all candle OHLCV fields and invalidates results
+when any input candle or backtest parameter changes.
 
 ## Current limitations
 
-- Built-in strategies are limited to SMA crossover, EMA crossover, and RSI mean reversion; this is not a Pine Script interpreter.
+- The built-in example is a single engulfing price-action strategy, not a Pine Script interpreter.
 - There is no multi-symbol portfolio allocator, parameter optimizer, walk-forward
   runner, or tick-level fill model yet.
 - Stop/target collisions in one OHLC candle use the conservative stop-first rule.
@@ -54,5 +58,4 @@ costs, and checks maintenance margin for liquidation. Local persistence is not
 account synchronization, server-side enforcement, or a production trading ledger.
 
 Order Flow, DOM, Footprint, Heatmap, and mandatory order-book features are
-intentionally excluded. RevanView remains focused on TradingView-style charting
-and technical analysis.
+intentionally excluded.
