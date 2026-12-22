@@ -90,6 +90,26 @@ describe("runSmaBacktest", () => {
     expect(result.trades[0]!.exitReason).toBe("STOP_LOSS");
   });
 
+
+  it("runs an EMA crossover using signals calculated by the backtest engine", () => {
+    const bars = candles([10, 9, 8, 9, 10, 11, 12, 11, 10, 9, 8, 9, 10, 11, 12]);
+    const result = runSmaBacktest(bars, { ...config, strategy: "EMA_CROSSOVER" });
+    expect(result.totalTrades).toBeGreaterThan(0);
+    expect(result.trades[0]!.entryTime).toBeGreaterThan(0);
+  });
+
+  it("runs RSI mean reversion and validates its thresholds", () => {
+    const bars = candles([100, 99, 98, 97, 96, 95, 94, 95, 96, 97, 98, 99, 100, 101]);
+    const result = runSmaBacktest(bars, {
+      ...config, strategy: "RSI_MEAN_REVERSION", rsiPeriod: 3, rsiOversold: 30, rsiOverbought: 70,
+    });
+    expect(result.totalTrades).toBeGreaterThan(0);
+    expect(result.trades[0]!.side).toBe("LONG");
+    expect(() => runSmaBacktest(bars, {
+      ...config, strategy: "RSI_MEAN_REVERSION", rsiPeriod: 3, rsiOversold: 80, rsiOverbought: 70,
+    })).toThrow(/RSI requires/);
+  });
+
   it("rejects inconsistent OHLC ranges", () => {
     const bars = candles([10, 9, 8, 9, 10, 11]);
     bars[3]!.high = 8;
