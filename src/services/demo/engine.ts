@@ -104,6 +104,7 @@ function restoreDemoState(): void {
       if (Array.isArray(entry) && typeof entry[0] === "string" &&
           typeof entry[1] === "number" && Number.isFinite(entry[1])) lastPrice.set(entry[0], entry[1]);
     }
+    recomputeEquity();
   } catch (error) {
     console.warn("[demo] Ignoring invalid persisted paper-trading state:", error);
   }
@@ -249,12 +250,16 @@ function marginFor(symbol: string, qty: number, price: number): number {
   return notional(symbol, qty, price) / DEFAULT_LEVERAGE;
 }
 
-function pendingMargin(excludeOrderId?: string): number {
-  return orders.reduce((total, order) => {
-    if (order.status !== "PENDING" || order.id === excludeOrderId) return total;
-    const reference = order.price ?? order.stopPrice ?? lastPrice.get(order.symbolName) ?? 0;
-    return reference > 0 ? total + marginFor(order.symbolName, order.quantity, reference) : total;
-  }, 0);
+function reservedMarginForOrder(order: Order): number {
+  const reference = order.price ?? order.stopPrice ?? lastPrice.get(order.symbolName) ?? 0;
+  return reference > 0 ? marginFor(order.symbolName, order.quantity, reference) : 0;
+}
+
+function pendingMargin(): number {
+  return orders.reduce(
+    (total, order) => total + (order.status === "PENDING" ? reservedMarginForOrder(order) : 0),
+    0,
+  );
 }
 
 function marketFillPrice(side: "BUY" | "SELL", price: number): number {
@@ -549,7 +554,7 @@ function fillOrder(order: Order, price: number, maker = false): void {
 /** Reject the order (and throw) when the account cannot carry it at `price`. */
 function requireMargin(order: Order, price: number): void {
   const required = marginFor(order.symbolName, order.quantity, price);
-  if (required <= account.freeMargin + pendingMargin(order.id)) return;
+  if (required <= account.freeMargin + reservedMarginForOrder(order)) return;
   order.status = "REJECTED";
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderRejected", order);
@@ -659,7 +664,13 @@ export function modifyOrder(orderId: string, mods: OrderModifications): Order {
   const takeProfit = mods.takeProfit !== undefined ? mods.takeProfit : order.takeProfit;
   const stopLoss = mods.stopLoss !== undefined ? mods.stopLoss : order.stopLoss;
   validateProtection(order.side, reference, takeProfit, stopLoss);
+  const previous = { quantity: order.quantity, price: order.price, stopPrice: order.stopPrice };
+  const previousReservation = reservedMarginForOrder(order);
   Object.assign(order, { quantity, price, stopPrice, takeProfit, stopLoss });
+  if (marginFor(order.symbolName, quantity, reference) > account.freeMargin + previousReservation) {
+    Object.assign(order, previous);
+    throw new EngineError("INSUFFICIENT_MARGIN", "Modified order exceeds available free margin");
+  }
 
   order.updatedAt = new Date().toISOString();
   persistDemoState();
@@ -692,6 +703,8 @@ export function cancelAllOrders(): { success: boolean } {
     order.updatedAt = new Date().toISOString();
     publishOrder("OrderCanceled", order);
   }
+  persistDemoState();
+  settle();
   return { success: true };
 }
 
@@ -714,7 +727,7 @@ function fillTriggered(symbolName: string, price: number): boolean {
   let filledAny = false;
   for (const order of triggered) {
     const required = marginFor(symbolName, order.quantity, price);
-    if (required > account.freeMargin + pendingMargin(order.id)) {
+    if (required > account.freeMargin + reservedMarginForOrder(order)) {
       // Not enough margin at trigger time — reject rather than fill into a
       // negative-equity position, matching broker behaviour.
       order.status = "REJECTED";
