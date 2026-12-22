@@ -83,10 +83,15 @@ export function fingerprintCandles(candles: Candle[]): string {
 }
 
 function validate(candles: Candle[], config: BacktestConfig): void {
-  if (!Array.isArray(candles) || candles.length < config.slowPeriod + 2) {
-    throw new Error("Not enough candles for the selected slow moving-average period.");
-  }
   const strategy = config.strategy ?? "SMA_CROSSOVER";
+  const minimumCandles = strategy === "RSI_MEAN_REVERSION"
+    ? (config.rsiPeriod ?? 14) + 2
+    : config.slowPeriod + 2;
+  if (!Array.isArray(candles) || candles.length < minimumCandles) {
+    throw new Error(strategy === "RSI_MEAN_REVERSION"
+      ? "Not enough candles for the selected RSI period."
+      : "Not enough candles for the selected slow moving-average period.");
+  }
   if (strategy !== "RSI_MEAN_REVERSION" &&
       (!Number.isInteger(config.fastPeriod) || !Number.isInteger(config.slowPeriod) ||
        config.fastPeriod < 2 || config.slowPeriod <= config.fastPeriod)) {
