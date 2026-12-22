@@ -59,10 +59,9 @@ import { makeHistoryLoader, type LoadMoreState } from "./chart-history.ts";
 import { ChartLegendHeader, DrawingOverlays, ObjectTreeOverlay } from "./ChartPanelOverlays.tsx";
 import { attachPlugins, detachPlugins } from "./chart-plugin-overlays.ts";
 import { addOrderOverlay, addPositionOverlay, clearPriceLines, type OverlayOpts, type SlTpMap } from "./chart-price-overlays.ts";
-import { buildReplayMarker, type ReplayTradeEvent } from "./chart-replay-markers.ts";
+import { buildReplayMarker } from "./chart-replay-markers.ts";
 import {
   formatCountdown,
-  getCandleBucketTime,
   getMinMove,
 } from "./utils.ts";
 import {
