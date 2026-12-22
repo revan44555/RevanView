@@ -164,8 +164,8 @@ export function NewsOverlay({
         title="News overlay settings"
       >
         <Newspaper className="h-3 w-3" />
-        News
-        <Settings2 className="h-2.5 w-2.5 ml-0.5 opacity-60" />
+        <span className="sr-only md:not-sr-only">News</span>
+        <Settings2 className="hidden h-2.5 w-2.5 ml-0.5 opacity-60 md:block" />
       </button>
 
       {/* News configuration dialog (draggable by its header) */}

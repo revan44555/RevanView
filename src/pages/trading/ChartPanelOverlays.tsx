@@ -106,15 +106,15 @@ export function ChartLegendHeader({
   showCountdown: boolean;
 }) {
   return (
-    <div className="absolute left-12 right-20 top-2 z-10 max-w-[calc(100%-8.25rem)] pointer-events-none select-none md:left-14 md:right-auto md:max-w-none">
+    <div className="absolute left-16 right-20 top-2 z-10 max-w-[calc(100%-9.25rem)] pointer-events-none select-none md:left-14 md:right-auto md:max-w-none">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono leading-none mb-1 md:text-[11px]">
-        <span className="text-foreground font-bold text-xs tracking-tight md:text-[13px]">
+        <span className="hidden text-foreground font-bold text-xs tracking-tight md:inline md:text-[13px]">
           {selectedSymbol}
         </span>
-        <span className="text-muted-foreground font-medium">{timeframe}</span>
+        <span className="hidden text-muted-foreground font-medium md:inline">{timeframe}</span>
         {legend && showOhlcLegend && <OhlcvLegendRow legend={legend} pipDigits={pipDigits} />}
         {countdown && showCountdown && (
-          <span className="text-muted-foreground/60 flex items-center gap-0.5">
+          <span className="hidden text-muted-foreground/60 items-center gap-0.5 md:flex">
             <Clock className="h-2.5 w-2.5 opacity-50" />
             {countdown}
           </span>

@@ -179,7 +179,7 @@ export function TradingPage() {
           {/* Chart Area */}
           <div className="axin-chartcard flex flex-col flex-1 min-h-[200px] relative">
             <IdentityHeader />
-            <div className="axin-toolbar shrink-0">      <ChartToolbar
+            <div className="axin-toolbar hidden shrink-0 md:block">      <ChartToolbar
         selectedSymbol={selectedSymbol}
         symbols={symbols}
         onSymbolChange={setSelectedSymbol}
