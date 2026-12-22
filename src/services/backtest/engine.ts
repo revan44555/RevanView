@@ -351,7 +351,11 @@ export function runBacktest(
     averageLoss: losses.length ? netLossFromLosers / losses.length : 0,
     expectancy: trades.length ? trades.reduce((sum, trade) => sum + trade.netPnl, 0) / trades.length : 0,
     averageTradeDuration: trades.length
-      ? trades.reduce((sum, trade) => sum + (trade.exitTime - trade.entryTime), 0) / trades.length
+      ? trades.reduce((sum, trade) => {
+        const timestampScale = Math.abs(trade.entryTime) >= 1_000_000_000_000 ||
+          Math.abs(trade.exitTime) >= 1_000_000_000_000 ? 1_000 : 1;
+        return sum + (trade.exitTime - trade.entryTime) / timestampScale;
+      }, 0) / trades.length
       : 0,
     maxConsecutiveWins,
     maxConsecutiveLosses,
