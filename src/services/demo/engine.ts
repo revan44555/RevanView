@@ -322,6 +322,7 @@ function openPosition(
   price: number,
   tp?: number | null,
   sl?: number | null,
+  entryCommission = 0,
 ): Position {
   const isLong = side === "BUY";
   const pos: Position = {
@@ -334,6 +335,7 @@ function openPosition(
     currentPrice: price,
     unrealizedPnl: 0,
     margin: money(marginFor(symbol, qty, price)),
+    entryCommission,
     contractSize: getDemoSymbol(symbol)?.contractSize ?? 1,
     openedAt: new Date().toISOString(),
     takeProfit: tp ?? null,
@@ -387,10 +389,14 @@ function recordClose(pos: Position, qty: number, exitPrice: number, realized: nu
  */
 function closeAt(pos: Position, qty: number, exitPrice: number): number {
   const idx = positions.indexOf(pos);
-  const commission = feeFor(pos.symbolName, qty, exitPrice, TAKER_FEE_RATE);
-  const realized = money(pnlOf({ ...pos, quantity: qty }, exitPrice) - commission);
-  account.balance = money(account.balance + realized);
-  recordClose(pos, qty, exitPrice, realized, commission);
+  const exitCommission = feeFor(pos.symbolName, qty, exitPrice, TAKER_FEE_RATE);
+  const entryCommission = money((pos.entryCommission ?? 0) * (qty / pos.quantity));
+  const grossPnl = pnlOf({ ...pos, quantity: qty }, exitPrice);
+  const realized = money(grossPnl - exitCommission - entryCommission);
+  // Entry commission was already debited at fill time; only book the exit-side
+  // cash movement here, while the closed-trade ledger includes both fees.
+  account.balance = money(account.balance + grossPnl - exitCommission);
+  recordClose(pos, qty, exitPrice, realized, money(exitCommission + entryCommission));
 
   if (qty >= pos.quantity) {
     if (idx >= 0) positions.splice(idx, 1);
@@ -404,6 +410,7 @@ function closeAt(pos: Position, qty: number, exitPrice: number): number {
     // close keeps reserving margin for units that are no longer held.
     const remaining = pos.quantity - qty;
     pos.margin = money(pos.margin * (remaining / pos.quantity));
+    pos.entryCommission = money((pos.entryCommission ?? 0) - entryCommission);
     pos.quantity = remaining;
     publish(DEMO_CHANNELS.positions, {
       eventType: "PositionUpdated",
@@ -550,16 +557,17 @@ function fillOrder(order: Order, price: number, maker = false): void {
   order.avgFillPrice = price;
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderFilled", order);
-  openPosition(order.symbolName, order.side, order.quantity, price, order.takeProfit, order.stopLoss);
+  openPosition(order.symbolName, order.side, order.quantity, price, order.takeProfit, order.stopLoss, commission);
   persistDemoState();
 }
 
 /** Reject the order (and throw) when the account cannot carry it at `price`. */
-function requireMargin(order: Order, price: number): void {
+function requireMargin(order: Order, price: number, includeExistingReservation = false): void {
   const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
   const required = marginFor(order.symbolName, order.quantity, price) +
     feeFor(order.symbolName, order.quantity, price, feeRate);
-  if (required <= account.freeMargin + reservedMarginForOrder(order)) return;
+  const available = account.freeMargin + (includeExistingReservation ? reservedMarginForOrder(order) : 0);
+  if (required <= available) return;
   order.status = "REJECTED";
   order.updatedAt = new Date().toISOString();
   publishOrder("OrderRejected", order);
