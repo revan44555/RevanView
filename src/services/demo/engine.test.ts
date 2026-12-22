@@ -173,6 +173,35 @@ describe("paper-trading risk controls", () => {
     }
   });
 
+  it("ignores malformed persisted JSON without crashing or overwriting it", async () => {
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const values = new Map<string, string>([["revanview:paper-trading:v1", "{invalid json"]]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+      clear: () => values.clear(),
+    };
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+
+    try {
+      vi.resetModules();
+      const restoredEngine = await import("./engine.ts");
+      expect(restoredEngine.getAccount().balance).toBe(100_000);
+      expect(restoredEngine.getPositions()).toHaveLength(0);
+      expect(storage.getItem("revanview:paper-trading:v1")).toBe("{invalid json");
+      expect(warning).toHaveBeenCalledWith(
+        "[demo] Ignoring invalid persisted paper-trading state:",
+        expect.any(SyntaxError),
+      );
+    } finally {
+      warning.mockRestore();
+      if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+
   it("liquidates positions when equity falls below maintenance margin", () => {
     placeOrder({
       accountId: getAccount().id,
