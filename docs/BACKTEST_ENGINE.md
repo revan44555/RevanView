@@ -13,8 +13,8 @@ on chart-indicator implementations or indicator outputs. Indicator names and
 indicator parameter controls do not belong in Strategy Tester.
 
 The Backtest execution engine is strategy-agnostic. It accepts a
-`BacktestStrategy` implementation through a small interface that receives only
-completed raw OHLCV candles and returns `LONG`, `SHORT`, or no signal. The
+`BacktestStrategy` implementation through a small interface that receives only a bounded window of completed raw OHLCV candles (never future bars)
+and returns `LONG`, `SHORT`, or no signal. The
 built-in example is a two-candle bullish/bearish engulfing price-action rule in
 `src/services/backtest/strategies/candleEngulfing.ts`. It is a strategy rule,
 not a chart indicator. Execution, fees, slippage, risk controls, trade ledger,
