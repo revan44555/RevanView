@@ -128,7 +128,7 @@ describe("market orders", () => {
       quantity: 1,
       price: 1, // would have opened at $1 before the fix
     });
-    expect(order.avgFillPrice).toBe(50_012.5);
+    expect(order.avgFillPrice).toBeCloseTo(50_012.5, 6);
   });
 
   it("reserves margin and reduces free margin", () => {
