@@ -28,7 +28,7 @@ export function OrdersTable({
   if (orders.length === 0) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        No pending orders
+        Bekleyen emir yok
       </div>
     );
   }
@@ -37,15 +37,15 @@ export function OrdersTable({
     <table className="w-full text-[11px]">
       <thead className="sticky top-0 bg-card z-10">
         <tr>
-          <th>Symbol</th>
-          <th>Side</th>
-          <th>Type</th>
-          <th>Qty</th>
-          <th>Price</th>
+          <th>Sembol</th>
+          <th>Yön</th>
+          <th>Tip</th>
+          <th>Miktar</th>
+          <th>Fiyat</th>
           <th>SL</th>
           <th>TP</th>
-          <th>Status</th>
-          <th>Time</th>
+          <th>Durum</th>
+          <th>Zaman</th>
           <th></th>
         </tr>
       </thead>

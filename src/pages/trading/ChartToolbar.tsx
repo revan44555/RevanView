@@ -135,7 +135,7 @@ export function ChartToolbar({
                   <Search className="h-4 w-4 text-muted-foreground shrink-0" />
                   <input
                     autoFocus
-                    placeholder="Search symbols..."
+                    placeholder="Sembol ara..."
                     value={symbolFilter}
                     onChange={(e) => setSymbolFilter(e.target.value)}
                     className="flex-1 bg-transparent text-base outline-none"
@@ -189,7 +189,7 @@ export function ChartToolbar({
             <div className="hidden md:block absolute top-full left-0 z-50 mt-1 w-64 bg-card border border-border rounded-lg shadow-xl overflow-hidden">
               <input
                 autoFocus
-                placeholder="Search symbols..."
+                placeholder="Sembol ara..."
                 value={symbolFilter}
                 onChange={(e) => setSymbolFilter(e.target.value)}
                 className="w-full px-3 py-2 text-sm border-b border-border bg-card"
@@ -223,7 +223,7 @@ export function ChartToolbar({
 
 
       {/* Timeframe Selector — locked to 1m while a replay session is active */}
-      <div className="hidden md:flex items-center gap-0.5 ml-1 shrink-0">
+      <div className="hidden md:flex items-center ml-1 shrink-0">
         {TIMEFRAMES.map((tf) => (
           <button
             key={tf}
@@ -232,7 +232,7 @@ export function ChartToolbar({
             aria-pressed={tf === timeframe}
             title={isReplaying ? "Timeframe is fixed to 1m during replay" : `Change timeframe to ${tf}`}
             className={cn(
-              "min-h-9 min-w-9 rounded-md px-2 py-1.5 text-xs font-medium transition-all md:min-h-0 md:min-w-0 md:py-1",
+              "min-h-9 min-w-9 rounded-md px-2 py-1.5 text-xs font-medium transition-all md:min-h-0 md:min-w-0 md:px-1.5 md:py-1",
               tf === timeframe
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "hover:bg-secondary/80 text-muted-foreground hover:text-foreground",
@@ -268,6 +268,7 @@ export function ChartToolbar({
         <div className="relative hidden md:block">
           <button
             onClick={onToggleIndicatorMenu}
+            aria-label="Göstergeler"
             className={cn(
               "flex items-center gap-1 px-2 py-1 rounded text-xs",
               activeIndicators.length > 0
@@ -276,7 +277,7 @@ export function ChartToolbar({
             )}
           >
             <BarChart3 className="h-3 w-3" />
-            Indicators
+            <span className="hidden 2xl:inline">Göstergeler</span>
             {activeIndicators.length > 0 && (
               <span className="bg-primary text-primary-foreground rounded-full px-1 text-[9px]">
                 {activeIndicators.length}

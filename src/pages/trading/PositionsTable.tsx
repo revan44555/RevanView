@@ -46,7 +46,7 @@ export function PositionsTable({
   if (positions.length === 0) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        No open positions
+        Açık pozisyon yok
       </div>
     );
   }
@@ -75,18 +75,18 @@ export function PositionsTable({
     <table className="w-full text-[11px]">
       <thead className="sticky top-0 bg-card z-10">
         <tr>
-          <th>Symbol</th>
-          <th>Side</th>
-          <th>Qty</th>
-          <th>Entry</th>
-          <th>Current</th>
+          <th>Sembol</th>
+          <th>Yön</th>
+          <th>Miktar</th>
+          <th>Giriş</th>
+          <th>Güncel</th>
           <th>P&L</th>
           {showLiq && <th>Liq.</th>}
           {showFunding && <th title="Funding since the position opened, as reported by Hyperliquid">Funding</th>}
           {showMargin && <th>Margin</th>}
           <th>SL</th>
           <th>TP</th>
-          <th>Time</th>
+          <th>Zaman</th>
           <th></th>
         </tr>
       </thead>

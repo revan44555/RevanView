@@ -190,27 +190,27 @@ export function BottomPanel({
   }[] = [
     {
       key: "positions",
-      label: "Positions",
+      label: "Pozisyonlar",
       icon: TrendingUp,
       count: openPositions.length,
     },
     {
       key: "orders",
-      label: "Orders",
+      label: "Emirler",
       icon: Clock,
       count: pendingOrders.length,
     },
-    { key: "history", label: "Trade History", icon: History },
+    { key: "history", label: "Geçmiş", icon: History },
     {
       key: "journal",
-      label: "Journal",
+      label: "Günlük",
       icon: BookOpen,
       count: journalEntries.length,
     },
-    { key: "calendar", label: "Calendar", icon: Globe },
-    { key: "news", label: "News", icon: Newspaper },
-    { key: "script", label: "Pine Editor", icon: Code2 },
-    { key: "strategy", label: "Strategy Tester", icon: FlaskConical },
+    { key: "calendar", label: "Takvim", icon: Globe },
+    { key: "news", label: "Haberler", icon: Newspaper },
+    { key: "script", label: "Pine Editör", icon: Code2 },
+    { key: "strategy", label: "Strateji Testi", icon: FlaskConical },
   ];
   // The calendar and news tabs are sample data; a live broker must not show it.
   const visibleTabs = isHyperliquidMode()
@@ -236,7 +236,7 @@ export function BottomPanel({
             )}
           >
             <t.icon className="h-3 w-3" />
-            <span className="hidden md:inline">{t.label}</span>
+            <span>{t.label}</span>
             {t.count !== undefined && t.count > 0 && (
               <span className="bg-primary text-primary-foreground rounded-full px-1.5 text-[9px]">
                 {t.count}
@@ -258,7 +258,7 @@ export function BottomPanel({
               className="text-[10px] h-5"
               disabled={closeAllPositions.isPending || isDemo || !isFeedConnected}
             >
-              Close All
+              Tümünü Kapat
             </Button>
           </div>
         )}

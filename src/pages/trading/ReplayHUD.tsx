@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Play, Pause, Square } from "lucide-react";
-import { cn, toLocalDateString } from "../../lib/utils.ts";
+import { toLocalDateString } from "../../lib/utils.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { api } from "../../services/api.ts";
 import { safeSession } from "../../lib/safe-storage.ts";
@@ -65,7 +65,7 @@ export function ReplayHUD({ accountId }: { accountId: string }) {
           value={sessionDate}
           onChange={(e) => handleDateChange(e.target.value)}
           max={toLocalDateString()}
-          className="text-[11px] bg-transparent border border-border rounded px-1 py-0 text-foreground w-[7.5rem] tabular-nums"
+          className="text-[11px] bg-transparent border border-border rounded px-1 py-0 text-foreground w-[9.75rem] md:w-[7.5rem] tabular-nums"
         />
       ) : (
         replayCursorTimestamp != null && (
@@ -111,23 +111,17 @@ export function ReplayHUD({ accountId }: { accountId: string }) {
         </button>
       )}
 
-      <div className="flex items-center gap-0.5">
+      <select
+        aria-label="Tekrar hızı"
+        value={replaySpeed}
+        disabled={!isReplaying}
+        onChange={(e) => handleSpeed(Number(e.target.value) as Speed)}
+        className="rounded border border-border bg-card px-1 text-[11px] text-foreground disabled:opacity-40"
+      >
         {SPEED_OPTIONS.map((s) => (
-          <button
-            key={s}
-            onClick={() => handleSpeed(s)}
-            disabled={!isReplaying}
-            className={cn(
-              "px-1 py-0.5 rounded text-[10px] font-medium transition-all",
-              replaySpeed === s
-                ? "bg-orange-500 text-white"
-                : "text-muted-foreground hover:bg-orange-500/20 hover:text-orange-500 disabled:opacity-40 disabled:cursor-default",
-            )}
-          >
-            {s}x
-          </button>
+          <option key={s} value={s}>{s}x</option>
         ))}
-      </div>
+      </select>
     </div>
   );
 }

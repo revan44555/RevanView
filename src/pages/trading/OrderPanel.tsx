@@ -207,7 +207,7 @@ function GenericOrderPanel({
     <div className="flex flex-col h-full" data-testid="order-form">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-secondary">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          New Order
+          Yeni Emir
         </h3>
         <div className="flex items-center gap-2">
           <button
@@ -233,7 +233,7 @@ function GenericOrderPanel({
             title="One-click trading: skip confirmation for market orders"
           >
             <Zap className="h-2.5 w-2.5" />
-            1-Click
+            Tek Tık
           </button>
           <span className="text-xs font-semibold">{symbol}</span>
         </div>
@@ -249,7 +249,7 @@ function GenericOrderPanel({
             className="text-xs"
           >
             <TrendingDown className="h-3 w-3 mr-1" />
-            SELL {tick ? formatNumber(tick.bid, digits) : ""}
+            SAT {tick ? formatNumber(tick.bid, digits) : ""}
           </Button>
           <Button
             variant={side === "BUY" ? "buy" : "outline"}
@@ -258,14 +258,14 @@ function GenericOrderPanel({
             className="text-xs"
           >
             <TrendingUp className="h-3 w-3 mr-1" />
-            BUY {tick ? formatNumber(tick.ask, digits) : ""}
+            AL {tick ? formatNumber(tick.ask, digits) : ""}
           </Button>
         </div>
 
         {/* Order Type */}
         <div>
           <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-            Order Type
+            Emir Tipi
           </label>
           <div className="grid grid-cols-3 gap-1 mt-1">
             {(["MARKET", "LIMIT", "STOP"] as const).map((t) => (
@@ -279,7 +279,7 @@ function GenericOrderPanel({
                     : "hover:bg-secondary",
                 )}
               >
-                {t.replace("_", " ")}
+                {{ MARKET: "PİYASA", LIMIT: "LİMİT", STOP: "STOP" }[t]}
               </button>
             ))}
           </div>
@@ -288,7 +288,7 @@ function GenericOrderPanel({
         {/* Quantity */}
         <div>
           <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-            Volume (lots)
+            Miktar (lot)
           </label>
           <div className="flex items-center gap-1 mt-1">
             <button
@@ -333,7 +333,7 @@ function GenericOrderPanel({
         {orderType === "LIMIT" && (
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              Price
+              Fiyat
             </label>
             <input
               type="number"
@@ -349,7 +349,7 @@ function GenericOrderPanel({
         {orderType === "STOP" && (
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              Stop Price
+              Tetik Fiyatı
             </label>
             <input
               type="number"
@@ -365,7 +365,7 @@ function GenericOrderPanel({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              Take Profit
+              Kâr Al
             </label>
             <input
               type="number"
@@ -377,7 +377,7 @@ function GenericOrderPanel({
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              Stop Loss
+              Zarar Durdur
             </label>
             <input
               type="number"
@@ -414,7 +414,7 @@ function GenericOrderPanel({
               <div className="flex items-center gap-1 mb-1">
                 <AlertTriangle className={cn("h-3 w-3", riskColor)} />
                 <span className="font-semibold text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Risk Analysis
+                  Risk Analizi
                 </span>
               </div>
               <div className="flex justify-between">
@@ -462,11 +462,11 @@ function GenericOrderPanel({
         {symbolInfo && tick && (
           <div className="bg-secondary rounded p-2 text-[10px] space-y-1">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Contract Size</span>
+              <span className="text-muted-foreground">Kontrat Büyüklüğü</span>
               <span>{symbolInfo.contractSize?.toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Margin Required</span>
+              <span className="text-muted-foreground">Gereken Teminat</span>
               <span>
                 {formatCurrency(
                   (parseFloat(quantity) || 0) *
@@ -477,7 +477,7 @@ function GenericOrderPanel({
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Commission</span>
+              <span className="text-muted-foreground">Komisyon</span>
               <span>
                 {formatCurrency((symbolInfo.commission ?? 0) * (parseFloat(quantity) || 0))}
               </span>
@@ -504,12 +504,12 @@ function GenericOrderPanel({
           disabled={!accountId || placeOrder.isPending || isDemo || !isFeedConnected}
         >
           {isDemo
-            ? "Demo — Trading Disabled"
+            ? "Demo: işlem kapalı"
             : !isFeedConnected
-              ? "Disconnected — Trading Disabled"
+              ? "Bağlantı yok: işlem kapalı"
               : placeOrder.isPending
-                ? "Placing…"
-                : `${side === "BUY" ? "Buy" : "Sell"} ${quantity} ${symbol}`}
+                ? "Gönderiliyor…"
+                : `${quantity} ${symbol} ${side === "BUY" ? "AL" : "SAT"}`}
         </Button>
 
         {placeOrder.isError && (

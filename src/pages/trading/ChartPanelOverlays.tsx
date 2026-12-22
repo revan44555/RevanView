@@ -33,9 +33,10 @@ function OhlcvCell({
 }) {
   return (
     <>
-      <span className="text-muted-foreground/70">{label}</span>
+      <span className={cn("text-muted-foreground/70", !bold && "hidden sm:inline")}>{label}</span>
       <span
         className={cn(
+          !bold && "hidden sm:inline",
           up ? "text-[#0ecb81]" : "text-[#f6465d]",
           bold ? "font-semibold" : "font-medium",
         )}
@@ -106,7 +107,7 @@ export function ChartLegendHeader({
   showCountdown: boolean;
 }) {
   return (
-    <div className="absolute left-16 right-20 top-2 z-10 max-w-[calc(100%-9.25rem)] pointer-events-none select-none md:left-14 md:right-auto md:max-w-none">
+    <div className="absolute left-16 right-20 top-2 z-10 max-w-[calc(100%-9.25rem)] pointer-events-none select-none md:left-14">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono leading-none mb-1 md:text-[11px]">
         <span className="hidden text-foreground font-bold text-xs tracking-tight md:inline md:text-[13px]">
           {selectedSymbol}

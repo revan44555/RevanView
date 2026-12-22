@@ -293,7 +293,12 @@ export function TradingPage() {
               onModifyOrder={setModifyingOrder}
               onSelectPositionSymbol={setSelectedSymbol}
               onSelectOrderSymbol={setSelectedSymbol}
-              height={bottomPanelHeight}
+              height={
+                (bottomTab === "positions" && !positions.some((p) => p.quantity > 0)) ||
+                (bottomTab === "orders" && !orders.some((o) => o.status === "PENDING" || o.status === "NEW"))
+                  ? 100
+                  : bottomPanelHeight
+              }
               isFeedConnected={isFeedConnected}
               journalEntries={journalEntries}
               journalLoading={journalLoading}
@@ -310,7 +315,7 @@ export function TradingPage() {
             {rightPanel === "order" && (
               <>
               {/* Markets stay visible above the ticket when the screen is tall enough */}
-              <div className="hidden h-[34%] min-h-40 shrink-0 flex-col overflow-hidden border-b border-border [@media(min-height:760px)]:flex">
+              <div className="hidden h-[30%] min-h-32 shrink-0 flex-col overflow-hidden border-b border-border [@media(min-height:640px)]:flex">
                 <WatchlistPanel
                   symbols={symbols}
                   ticks={ticks}

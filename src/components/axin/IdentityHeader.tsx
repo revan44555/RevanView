@@ -7,7 +7,7 @@ export function IdentityHeader() {
   const { selectedSymbol, symbolInfo, tick, timeframe, setTimeframe, pipDigits } = useTerminal();
   const mid = tick ? (tick.bid + tick.ask) / 2 : undefined;
   return (
-    <div className="shrink-0 px-3 py-2 md:px-4">
+    <div className="axin-identity shrink-0 px-3 py-2 md:px-4">
       <div className="flex items-end justify-between gap-3 md:gap-4">
         <div className="min-w-0">
           <h1 className="text-lg font-semibold leading-none tracking-tight md:text-xl">{selectedSymbol}</h1>

@@ -54,8 +54,8 @@ test.describe("trading a HIP-3 Forex market (xyz:EUR)", () => {
     expect(Number(fill?.builderFee)).toBeCloseTo((Number(fill?.px) * Number(fill?.sz) * BUILDER_FEE) / 100_000, 6);
 
     // The position appears in the UI.
-    await expect(page.getByRole("tab", { name: /Positions/ }).or(page.getByText("Positions", { exact: true })).first()).toBeVisible();
-    await expect(page.getByText("No open positions")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /Pozisyonlar/ }).or(page.getByText("Pozisyonlar", { exact: true })).first()).toBeVisible();
+    await expect(page.getByText("Açık pozisyon yok")).toHaveCount(0);
   });
 
   test("take profit and stop loss are grouped (normalTpsl) and carry the builder", async ({ page, hl }) => {
@@ -94,7 +94,7 @@ test.describe("trading a HIP-3 Forex market (xyz:EUR)", () => {
     expect(orders).toHaveLength(2);
     expect(orders[1]?.orders[0]).toMatchObject({ a: EUR_ASSET_ID, b: false, r: true });
     expectBuilderOnEveryOrder(hl);
-    await expect(page.getByText("No open positions")).toBeVisible();
+    await expect(page.getByText("Açık pozisyon yok")).toBeVisible();
   });
 
   test("below-minimum orders are stopped in the ticket and never reach the exchange", async ({ page, hl }) => {

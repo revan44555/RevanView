@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useCallback, useMemo } from "react";
 import { Star } from "lucide-react";
 import { usePlaceOrder } from "../../services/queries.ts";
 import { formatNumber, cn } from "../../lib/utils.ts";
+import { WatchTrend } from "./WatchTrend.tsx";
 import { getPipDigits } from "./utils.ts";
 import { toast } from "../../services/toast.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
@@ -100,10 +101,10 @@ function GenericWatchlistPanel({
     <div className="flex flex-col h-full">
       <div className="px-3 py-2 border-b border-border bg-secondary">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-          Watchlist
+          Piyasalar
         </h3>
         <input
-          placeholder="Search..."
+          placeholder="Ara..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           className="w-full text-xs"
@@ -117,7 +118,7 @@ function GenericWatchlistPanel({
             !selectedCat ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
           )}
         >
-          All
+          Tümü
         </button>
         <button
           onClick={() => setSelectedCat("★")}
@@ -196,8 +197,9 @@ function GenericWatchlistPanel({
                 <div className="font-semibold">{s.name}</div>
                 <div className="text-[10px] text-muted-foreground">{s.category}</div>
               </button>
+              <WatchTrend symbol={s.name} price={t ? (t.bid + t.ask) / 2 : undefined} />
               {t ? (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center justify-end gap-1 w-20 shrink-0">
                   <div className="text-right font-mono">
                     <div className="text-buy">{formatNumber(t.bid, getPipDigits(s as { tickSize?: number | string }, s.name))}</div>
                     <div className="text-sell">{formatNumber(t.ask, getPipDigits(s as { tickSize?: number | string }, s.name))}</div>

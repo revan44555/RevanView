@@ -16,7 +16,8 @@ export function getPipDigits(
       : 0;
     // Use the higher of tick-derived or symbol-name-derived so forex pairs
     // (tickSize=0.0001) still show 5 decimal places instead of 4.
-    return Math.max(tickDecimals, symbolDecimals, 2);
+    const isForex = !symbolName || /^(EUR|GBP|USD|JPY|CHF|AUD|NZD|CAD)\/?(EUR|GBP|USD|JPY|CHF|AUD|NZD|CAD)$/i.test(symbolName);
+    return Math.max(tickDecimals, isForex ? symbolDecimals : 0, 2);
   }
   return symbolDecimals;
 }

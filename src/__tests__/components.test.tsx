@@ -57,8 +57,8 @@ describe("OrderPanel", () => {
   it("renders the current bid and ask on the side buttons", () => {
     renderOrderPanel();
     // Prices are rendered through Intl, i.e. "50,005.00000".
-    expect(screen.getByRole("button", { name: /BUY\s+50,005/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /SELL\s+49,995/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /AL\s+50,005/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /SAT\s+49,995/ })).toBeInTheDocument();
   });
 
   it("refuses a limit order with no price and says why", async () => {
@@ -66,8 +66,8 @@ describe("OrderPanel", () => {
     const onConfirmOrder = vi.fn();
     renderOrderPanel({ onConfirmOrder });
 
-    await user.click(screen.getByRole("button", { name: "LIMIT" }));
-    await user.click(screen.getByRole("button", { name: /Buy .* BTCUSD/i }));
+    await user.click(screen.getByRole("button", { name: "LİMİT" }));
+    await user.click(screen.getByRole("button", { name: /BTCUSD AL$/ }));
 
     await waitFor(() => {
       expect(toasts.list.some((t) => /Missing Price/i.test(t.title))).toBe(true);
@@ -81,7 +81,7 @@ describe("OrderPanel", () => {
     renderOrderPanel({ onConfirmOrder });
 
     await user.click(screen.getByRole("button", { name: "STOP" }));
-    await user.click(screen.getByRole("button", { name: /Buy .* BTCUSD/i }));
+    await user.click(screen.getByRole("button", { name: /BTCUSD AL$/ }));
 
     await waitFor(() => {
       expect(toasts.list.some((t) => /Stop Price/i.test(t.title))).toBe(true);
@@ -97,7 +97,7 @@ describe("OrderPanel", () => {
     const qty = screen.getByDisplayValue("0.1");
     await user.clear(qty);
     await user.type(qty, "0");
-    await user.click(screen.getByRole("button", { name: /Buy .* BTCUSD/i }));
+    await user.click(screen.getByRole("button", { name: /BTCUSD AL$/ }));
 
     await waitFor(() => {
       expect(toasts.list.some((t) => /Invalid Quantity/i.test(t.title))).toBe(true);
@@ -110,7 +110,7 @@ describe("OrderPanel", () => {
     const onConfirmOrder = vi.fn();
     renderOrderPanel({ onConfirmOrder });
 
-    await user.click(screen.getByRole("button", { name: /Buy .* BTCUSD/i }));
+    await user.click(screen.getByRole("button", { name: /BTCUSD AL$/ }));
 
     await waitFor(() => expect(onConfirmOrder).toHaveBeenCalledTimes(1));
     const order = onConfirmOrder.mock.calls[0]![0];
@@ -120,14 +120,14 @@ describe("OrderPanel", () => {
 
   it("disables the submit button when no account is selected", () => {
     renderOrderPanel({ accountId: null });
-    expect(screen.getByRole("button", { name: /Buy .* BTCUSD/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /BTCUSD AL$/ })).toBeDisabled();
   });
 
   it("blocks trading while the feed is down", () => {
     renderOrderPanel({ isFeedConnected: false });
     // The panel swaps the ticket for a disconnected banner rather than
     // offering a button that would fail.
-    expect(screen.queryByRole("button", { name: /Buy .* BTCUSD/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /BTCUSD AL$/ })).toBeNull();
   });
 
   it("applies a volume preset to the quantity field", async () => {
@@ -167,7 +167,7 @@ describe("PositionsTable", () => {
 
   it("shows the empty state with no positions", () => {
     render(<PositionsTable positions={[]} onClose={vi.fn()} />);
-    expect(screen.getByText(/No open positions/i)).toBeInTheDocument();
+    expect(screen.getByText(/Açık pozisyon yok/)).toBeInTheDocument();
   });
 
   it("closes a position through the callback", async () => {

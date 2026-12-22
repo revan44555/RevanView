@@ -19,13 +19,13 @@ export async function waitForTerminal(page: Page): Promise<void> {
 export async function openSymbolPicker(page: Page): Promise<void> {
   // The toolbar's symbol button is labelled with the current symbol (BTCUSD is the pre-load placeholder).
   await page.getByRole("button", { name: /^(BTCUSD|BTC|ETH|xyz:[A-Z0-9]+)$/ }).filter({ visible: true }).first().click();
-  await expect(page.getByPlaceholder("Search symbols...").filter({ visible: true })).toBeVisible();
+  await expect(page.getByPlaceholder("Sembol ara...").filter({ visible: true })).toBeVisible();
 }
 
 export async function selectSymbol(page: Page, symbol: string): Promise<void> {
   await openSymbolPicker(page);
   await visibleButton(page, new RegExp(`^${symbol.replace(/[:.]/g, "\\$&")}\\b`)).click();
-  await expect(page.getByPlaceholder("Search symbols...").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Sembol ara...").filter({ visible: true })).toHaveCount(0);
 }
 
 /** Connect the fake wallet and walk the setup dialog to the end (agent + builder fee approved). */
