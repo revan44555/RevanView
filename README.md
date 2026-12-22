@@ -850,8 +850,11 @@ and Vitest.
 
 ## Known limitations
 
-- **Account state is ephemeral** — positions, orders and balance reset on reload.
-  Drawings, chart preferences and templates persist via `localStorage`.
+- **Paper-account persistence is browser-local** — balance, positions, orders,
+  fills and closed trades are restored from versioned `localStorage` state in
+  the same browser profile. This is not server-synced, multi-device storage or
+  a production trading ledger. The bundled demo engine still models one
+  account; it is not a multi-account wallet.
 - **Timeline is normalized** — bundled history is shifted so the latest bar is
   "now", and the tick replay loops when it reaches the end of the 1m series.
   OHLC values are real; the timestamps are remapped to feel live.
@@ -886,7 +889,6 @@ Good places to start:
 
 - **Indicators and drawing tools** — the two most self-contained additions; see
   [Building on OpenCharts](#building-on-opencharts).
-- **Persistence for the paper account**, so a session survives a reload.
 - **Data adapters** for other exchanges or brokers, written against the
   `OpenChartsAdapter` contract — [`examples/binance-adapter/`](examples/binance-adapter/)
   is the template, and the conformance suite tells you when it is right.
