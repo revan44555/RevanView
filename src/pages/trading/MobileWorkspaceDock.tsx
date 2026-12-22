@@ -15,11 +15,14 @@ interface MobileWorkspaceDockProps {
   portfolio: ReactNode;
   news?: ReactNode | null;
   /** Session replay controls; on phones they live in the "Daha" sheet instead of the chart toolbar. */
-  replay?: ReactNode | null;\n  /** Full-screen strategy tester, separate from the compact portfolio sheet. */\n  backtest?: ReactNode | null;
+  replay?: ReactNode | null;
+  /** Full-screen strategy tester, separate from the compact portfolio sheet. */
+  backtest?: ReactNode | null;
 }
 
 const NAV_ITEMS: MobileNavItem[] = [
-  { id: "chart", label: "Grafik", icon: ChartNoAxesCombined },\n  { id: "backtest", label: "Backtest", icon: FlaskConical },
+  { id: "chart", label: "Grafik", icon: ChartNoAxesCombined },
+  { id: "backtest", label: "Backtest", icon: FlaskConical },
   { id: "watchlist", label: "Piyasalar", icon: List },
   { id: "trade", label: "İşlem", icon: ArrowUpDown },
   { id: "portfolio", label: "Pozisyonlar", icon: Wallet },
@@ -32,7 +35,8 @@ const TITLES: Record<MobileSheet, string> = {
   portfolio: "Pozisyonlar ve emirler",
   more: "Daha fazla",
   indicators: "Göstergeler",
-  news: "Haberler",\n  backtest: "Strategy Tester",
+  news: "Haberler",
+  backtest: "Strategy Tester",
 };
 
 export function MobileWorkspaceDock({
@@ -165,7 +169,13 @@ export function MobileWorkspaceDock({
               </div>
             )}
 
-            {activeSheet === "backtest" && backtest != null && (\n              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">\n                {backtest}\n              </div>\n            )}\n\n            {activeSheet === "portfolio" && (
+            {activeSheet === "backtest" && backtest != null && (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+                {backtest}
+              </div>
+            )}
+
+            {activeSheet === "portfolio" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {portfolio}
               </div>
