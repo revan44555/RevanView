@@ -1,10 +1,13 @@
-import { BarChart3, ChevronDown, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, BarChart3, ChevronDown, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   REPLAY_ENABLED,
   TIMEFRAMES,
+  type DrawingLine,
+  type DrawingTool,
+  type MagnetMode,
   type Timeframe,
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
