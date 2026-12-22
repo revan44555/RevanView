@@ -195,11 +195,28 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
       else if (targetHit) closePosition(candle, targetFill, "TAKE_PROFIT");
     }
 
-    const unrealized = position
-      ? (candle.close - position.entryPrice) * position.quantity * (position.side === "LONG" ? 1 : -1)
-      : 0;
-    const markedEquity = equity + unrealized;
-    peak = Math.max(peak, markedEquity);
+    const markAt = (rawPrice: number): number => {
+      if (!position) return equity;
+      const isLong = position.side === "LONG";
+      const exitPrice = slipped(rawPrice, isLong ? "SELL" : "BUY", config.slippageBps);
+      const unrealized = (exitPrice - position.entryPrice) * position.quantity * (isLong ? 1 : -1);
+      const estimatedExitFee = exitPrice * position.quantity * config.feeRate;
+      return equity + unrealized - estimatedExitFee;
+    };
+
+    const markedEquity = markAt(candle.close);
+    if (position) {
+      // OHLC does not reveal whether the high or low came first. Use the
+      // favorable extreme to update the peak, then the adverse extreme to
+      // measure a conservative worst-case intrabar drawdown.
+      const isLong = position.side === "LONG";
+      const favorableMark = markAt(isLong ? candle.high : candle.low);
+      const adverseMark = markAt(isLong ? candle.low : candle.high);
+      peak = Math.max(peak, favorableMark, markedEquity);
+      if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - adverseMark) / peak);
+    } else {
+      peak = Math.max(peak, markedEquity);
+    }
     if (peak > 0) maxDrawdown = Math.max(maxDrawdown, (peak - markedEquity) / peak);
     equityCurve.push({ time: candle.time, equity: markedEquity });
   }
