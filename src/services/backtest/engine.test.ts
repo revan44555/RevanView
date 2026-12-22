@@ -52,10 +52,11 @@ describe("runBacktest candle price-action strategy", () => {
   });
 
   it("reverses on bearish engulfing patterns when shorting is enabled", () => {
-    const bars = engulfingBars();
-    bars[4] = { ...bars[4]!, open: 10, close: 8, high: 10.2, low: 7.8 };
-    bars[5] = { ...bars[5]!, open: 8.5, close: 10.5, high: 10.7, low: 8.3 };
-    bars[6] = { ...bars[6]!, open: 10.5, close: 8, high: 10.7, low: 7.8 };
+    const bars = candles([10, 9, 8, 9, 10, 11, 12, 13]);
+    bars[2] = { ...bars[2]!, open: 9, close: 8, high: 9.2, low: 7.8 };
+    bars[3] = { ...bars[3]!, open: 7.5, close: 9.5, high: 9.7, low: 7.3 };
+    bars[4] = { ...bars[4]!, open: 8, close: 10, high: 10.2, low: 7.8 };
+    bars[5] = { ...bars[5]!, open: 10.5, close: 7.5, high: 10.7, low: 7.3 };
     const result = runBacktest(bars, { ...config, allowShort: true });
     expect(result.trades.length).toBeGreaterThan(1);
     expect(result.trades[0]!.side).toBe("LONG");
@@ -73,13 +74,13 @@ describe("runBacktest candle price-action strategy", () => {
 
   it("fills a stop at the adverse open when the market gaps through it", () => {
     const bars = engulfingBars();
-    bars[4]!.open = 8.5;
-    bars[4]!.high = 10;
-    bars[4]!.low = 8.3;
-    bars[4]!.close = 9.5;
+    bars[5]!.open = 9.2;
+    bars[5]!.high = 9.8;
+    bars[5]!.low = 8.8;
+    bars[5]!.close = 9.4;
     const result = runBacktest(bars, { ...config, stopLossPct: 0.05, feeRate: 0 });
     expect(result.trades[0]!.exitReason).toBe("STOP_LOSS");
-    expect(result.trades[0]!.exitPrice).toBeLessThan(result.trades[0]!.entryPrice);
+    expect(result.trades[0]!.exitPrice).toBe(9.2);
   });
 
   it("rejects inconsistent OHLC ranges and unsorted timestamps", () => {
