@@ -6,7 +6,6 @@ import {
   fingerprintCandles,
   type BacktestConfig,
   type BacktestResult,
-  type WalkForwardConfig,
   type WalkForwardResult,
   type MonteCarloResult,
 } from "../../services/backtest/index.ts";
