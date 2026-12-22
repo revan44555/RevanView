@@ -91,11 +91,10 @@ intrabar drawdown.
 
 - The built-in example is a single engulfing price-action strategy, not a Pine
   Script interpreter.
-- There is no multi-symbol portfolio allocator, parameter optimizer,
-  Monte Carlo analysis, or tick-level fill model yet. A rolling
-  out-of-sample walk-forward evaluation runner is available; it evaluates the
-  supplied fixed strategy across sequential test windows but does not fit or
-  optimize strategy parameters.
+- There is no multi-symbol portfolio allocator, parameter optimizer, or
+  tick-level fill model yet. Rolling out-of-sample walk-forward evaluation and
+  trade-level Monte Carlo bootstrap analysis are available; neither fits or
+  optimizes strategy parameters.
 - The engine supports one open position at a time and market-style next-open
   signal execution; it does not yet simulate resting limit orders, partial
   fills, volume participation, or a separate bid/ask spread model.
@@ -143,6 +142,42 @@ This runner evaluates the exact strategy instance supplied by the caller. It
 does not train, refit, select, or optimize strategy parameters inside the
 training window. The training window is historical signal warm-up only; do not
 interpret this API as automated model fitting or parameter optimization.
+
+
+## Monte Carlo trade-sequence analysis
+
+The independent Backtest module exports `runMonteCarlo` to estimate how
+different sequences of the observed closed trades could affect account equity:
+
+```ts
+import { runBacktest, runMonteCarlo, candleEngulfingStrategy } from "@/services/backtest";
+
+const backtest = runBacktest(candles, config, candleEngulfingStrategy);
+const distribution = runMonteCarlo(backtest, {
+  simulations: 1_000,
+  sampleSize: backtest.trades.length,
+  seed: 12_345,
+});
+
+console.log(distribution.endingEquity, distribution.maxDrawdownPct);
+```
+
+Each simulation samples closed trades with replacement. The sampled trade return
+is compounded using `trade.returnPct * positionSize`, preserving the configured
+fractional position sizing. The seed makes the output reproducible. The result
+reports ending-equity percentiles, close-to-close maximum-drawdown percentiles,
+the simulated probability of finishing below initial capital, and the
+probability of drawdown exceeding 20%. The runner accepts 100–10,000
+simulations and limits each path to 100,000 sampled trades.
+
+This is a trade-sequence bootstrap, not a market-path simulator. It assumes
+observed trade outcomes are representative and independent when resampled.
+It does not preserve serial correlation or regime dependence, model
+intratrade OHLC drawdown, change spreads/slippage/fees, or model liquidation.
+Maximum drawdown is measured at sampled trade closes only and will generally
+understate intratrade risk. Results are sensitivity estimates, not forecasts
+or guarantees. A meaningful sample requires enough representative closed
+trades; very small samples can produce misleadingly narrow distributions.
 
 ## Paper-trading risk model
 
