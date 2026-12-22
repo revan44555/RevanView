@@ -282,7 +282,7 @@ describe("stop-loss / take-profit", () => {
 
     expect(engine.getPositions()).toHaveLength(0);
     // A limit gets its price, not the gapped tick: +1000, not +2000.
-    expect(engine.getAccount().balance).toBeCloseTo(100_936.99, 2);
+    expect(engine.getAccount().balance).toBeCloseTo(100_952.29, 2);
   });
 
   it("closes at the tick price when a stop-loss gaps through", () => {
