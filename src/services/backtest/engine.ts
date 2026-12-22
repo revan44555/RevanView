@@ -1,7 +1,5 @@
 import type { Candle } from "../schemas.ts";
 
-export type BacktestStrategy = "CANDLE_ENGULFING";
-
 export type BacktestConfig = {
   initialCapital: number;
   /** Fraction of current equity allocated to each entry, e.g. 0.1 = 10%. */
