@@ -47,7 +47,7 @@ describe("paper-trading risk controls", () => {
       symbol: "BTCUSD",
       side: "BUY",
       type: "MARKET",
-      quantity: 98_000,
+      quantity: 94_000,
     });
     expect(getPositions()).toHaveLength(1);
     mark("BTCUSD", 99);
