@@ -157,18 +157,13 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
     const crossUp = previousFast <= previousSlow && currentFast > currentSlow;
     const crossDown = previousFast >= previousSlow && currentFast < currentSlow;
 
-    if (position) {
-      const isLong = position.side === "LONG";
-      const stop = config.stopLossPct === undefined ? null :
-        position.entryPrice * (isLong ? 1 - config.stopLossPct : 1 + config.stopLossPct);
-      const target = config.takeProfitPct === undefined ? null :
-        position.entryPrice * (isLong ? 1 + config.takeProfitPct : 1 - config.takeProfitPct);
-      const stopHit = stop !== null && (isLong ? candle.low <= stop : candle.high >= stop);
-      const targetHit = target !== null && (isLong ? candle.high >= target : candle.low <= target);
-      if (stopHit) closePosition(candle, stop!, "STOP_LOSS");
-      else if (targetHit) closePosition(candle, target!, "TAKE_PROFIT");
-      else if ((isLong && crossDown) || (!isLong && crossUp)) closePosition(candle, candle.open, "SIGNAL");
-    } else if (crossUp || (config.allowShort && crossDown)) {
+    // A confirmed opposite crossover is known before this candle opens:
+    // close at the open, then reverse immediately when shorting is enabled.
+    const signalExit = position &&
+      ((position.side === "LONG" && crossDown) || (position.side === "SHORT" && crossUp));
+    if (signalExit) closePosition(candle, candle.open, "SIGNAL");
+
+    if (!position && (crossUp || (config.allowShort && crossDown))) {
       const side = crossUp ? "LONG" : "SHORT";
       const entrySide = side === "LONG" ? "BUY" : "SELL";
       const entryPrice = slipped(candle.open, entrySide, config.slippageBps);
@@ -179,6 +174,19 @@ export function runSmaBacktest(candles: Candle[], config: BacktestConfig): Backt
         equity -= entryFee;
         position = { side, entryTime: candle.time, entryPrice, quantity, entryFee };
       }
+    }
+
+    // Stops/targets are intrabar OHLC checks after any open-price signal fill.
+    if (position) {
+      const isLong = position.side === "LONG";
+      const stop = config.stopLossPct === undefined ? null :
+        position.entryPrice * (isLong ? 1 - config.stopLossPct : 1 + config.stopLossPct);
+      const target = config.takeProfitPct === undefined ? null :
+        position.entryPrice * (isLong ? 1 + config.takeProfitPct : 1 - config.takeProfitPct);
+      const stopHit = stop !== null && (isLong ? candle.low <= stop : candle.high >= stop);
+      const targetHit = target !== null && (isLong ? candle.high >= target : candle.low <= target);
+      if (stopHit) closePosition(candle, stop!, "STOP_LOSS");
+      else if (targetHit) closePosition(candle, target!, "TAKE_PROFIT");
     }
 
     const unrealized = position
