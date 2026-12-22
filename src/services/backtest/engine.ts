@@ -134,7 +134,7 @@ export function runBacktest(
   strategy: BacktestStrategy = candleEngulfingStrategy,
 ): BacktestResult {
   validate(candles, config, strategy);
-  const firstSignalIndex = strategy.lookbackBars;
+  const firstExecutionIndex = strategy.lookbackBars;
   const trades: BacktestTrade[] = [];
   const equityCurve: BacktestResult["equityCurve"] = [];
   let equity = config.initialCapital;
@@ -172,7 +172,7 @@ export function runBacktest(
     position = null;
   };
 
-  for (let i = firstSignalIndex; i < candles.length; i += 1) {
+  for (let i = firstExecutionIndex; i < candles.length; i += 1) {
     const candle = candles[i]!;
     // Use only completed bars through i - 1; execute the resulting signal
     // at this candle's open so no current-bar close leaks into the fill.
