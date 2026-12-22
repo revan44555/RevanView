@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fingerprintCandles, runBacktest } from "./engine.ts";
+import { runWalkForward } from "./walkForward.ts";
 import type { Candle } from "../schemas.ts";
 import { readFileSync } from "node:fs";
 import { candleEngulfingStrategy } from "./strategies/candleEngulfing.ts";
@@ -312,5 +313,74 @@ describe("Backtest architecture boundary", () => {
     expect(indexSource).not.toMatch(importPattern);
     expect([engineSource, strategySource, typesSource, indexSource].join("\\n"))
       .not.toMatch(/SMA_CROSSOVER|EMA_CROSSOVER|RSI_MEAN_REVERSION|runSmaBacktest/);
+  });
+});
+
+
+describe("runWalkForward", () => {
+  it("keeps training bars as warm-up and executes only in chronological test windows", () => {
+    const bars = candles([10, 11, 12, 13, 14, 15, 16]);
+    bars.forEach((bar) => {
+      bar.open = bar.close - 1;
+      bar.high = bar.close + 0.5;
+      bar.low = bar.open - 0.5;
+    });
+    const strategy: BacktestStrategy = {
+      id: "green-candle-walk-forward",
+      name: "Green candle walk-forward",
+      lookbackBars: 1,
+      getSignal: (history) => history[0]!.close > history[0]!.open ? "LONG" : null,
+    };
+
+    const result = runWalkForward(
+      bars,
+      { ...config, feeRate: 0 },
+      { trainBars: 3, testBars: 2 },
+      strategy,
+    );
+
+    expect(result.folds).toHaveLength(2);
+    expect(result.folds[0]!.trainStartTime).toBe(bars[0]!.time);
+    expect(result.folds[0]!.trainEndTime).toBe(bars[2]!.time);
+    expect(result.folds[0]!.testStartTime).toBe(bars[3]!.time);
+    expect(result.folds[0]!.result.trades[0]!.entryTime).toBe(bars[3]!.time);
+    expect(result.folds[1]!.trainStartTime).toBe(bars[2]!.time);
+    expect(result.folds[1]!.testStartTime).toBe(bars[5]!.time);
+    expect(result.folds[1]!.result.trades[0]!.entryTime).toBe(bars[5]!.time);
+    expect(result.outOfSample.totalTrades).toBe(
+      result.folds.reduce((sum, fold) => sum + fold.result.totalTrades, 0),
+    );
+    expect(result.outOfSample.netProfit).toBeCloseTo(
+      result.folds.reduce((sum, fold) => sum + fold.result.netProfit, 0),
+      8,
+    );
+  });
+
+  it("rejects invalid windows and insufficient history", () => {
+    const strategy: BacktestStrategy = {
+      id: "noop",
+      name: "No-op",
+      lookbackBars: 2,
+      getSignal: () => null,
+    };
+    expect(() => runWalkForward(candles([1, 2, 3]), config, { trainBars: 1, testBars: 1 }, strategy))
+      .toThrow(/trainBars/);
+    expect(() => runWalkForward(candles([1, 2, 3]), config, { trainBars: 2, testBars: 0 }, strategy))
+      .toThrow(/testBars/);
+    expect(() => runWalkForward(candles([1, 2, 3]), config, { trainBars: 3, testBars: 1 }, strategy))
+      .toThrow(/Not enough candles/);
+  });
+
+  it("does not change source candle data", () => {
+    const bars = candles([10, 11, 12, 13, 14]);
+    const before = bars.map((bar) => ({ ...bar }));
+    const strategy: BacktestStrategy = {
+      id: "noop",
+      name: "No-op",
+      lookbackBars: 1,
+      getSignal: () => null,
+    };
+    runWalkForward(bars, config, { trainBars: 2, testBars: 2 }, strategy);
+    expect(bars).toEqual(before);
   });
 });
