@@ -669,7 +669,10 @@ export function modifyOrder(orderId: string, mods: OrderModifications): Order {
   const takeProfit = mods.takeProfit !== undefined ? mods.takeProfit : order.takeProfit;
   const stopLoss = mods.stopLoss !== undefined ? mods.stopLoss : order.stopLoss;
   validateProtection(order.side, reference, takeProfit, stopLoss);
-  const previous = { quantity: order.quantity, price: order.price, stopPrice: order.stopPrice };
+  const previous = {
+    quantity: order.quantity, price: order.price, stopPrice: order.stopPrice,
+    takeProfit: order.takeProfit, stopLoss: order.stopLoss,
+  };
   const previousReservation = reservedMarginForOrder(order);
   Object.assign(order, { quantity, price, stopPrice, takeProfit, stopLoss });
   const feeRate = order.type === "LIMIT" ? MAKER_FEE_RATE : TAKER_FEE_RATE;
@@ -742,7 +745,9 @@ function fillTriggered(symbolName: string, price: number): boolean {
       // negative-equity position, matching broker behaviour.
       order.status = "REJECTED";
       order.updatedAt = new Date().toISOString();
+      persistDemoState();
       publishOrder("OrderRejected", order);
+      filledAny = true;
       continue;
     }
     // A limit fills at its price or better; a stop becomes a market order and
