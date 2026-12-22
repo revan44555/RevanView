@@ -77,6 +77,14 @@ describe("MobileWorkspaceDock", () => {
     expect(screen.queryByRole("button", { name: "Haberler" })).toBeNull();
   });
 
+  it("opens the full-screen Strategy Tester directly from the bottom navigation", () => {
+    renderDock({ backtest: <div>Backtest workspace content</div> });
+    fireEvent.click(screen.getByRole("button", { name: "Backtest" }));
+    const dialog = screen.getByRole("dialog", { name: "Strategy Tester" });
+    expect(dialog).toHaveTextContent("Backtest workspace content");
+    expect(dialog.className).toContain("max-h-[94dvh]");
+  });
+
   it("orders the bottom navigation Grafik, Piyasalar, İşlem, Pozisyonlar, Daha", () => {
     renderDock();
     const navigation = screen.getByRole("navigation", { name: "Mobil çalışma alanı" });
