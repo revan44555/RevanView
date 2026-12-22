@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { DrawingLine } from "./constants.ts";
 import { DrawingToolsDropdown, PluginsDropdown } from "./ChartToolbarMenus.tsx";
@@ -20,8 +21,8 @@ describe("PluginsDropdown", () => {
 });
 
 describe("DrawingToolsDropdown", () => {
-  const renderDrawingMenu = (overrides: Partial<React.ComponentProps<typeof DrawingToolsDropdown>> = {}) => {
-    const props: React.ComponentProps<typeof DrawingToolsDropdown> = {
+  const renderDrawingMenu = (overrides: Partial<ComponentProps<typeof DrawingToolsDropdown>> = {}) => {
+    const props: ComponentProps<typeof DrawingToolsDropdown> = {
       drawingTool: "none",
       onDrawingTool: vi.fn(),
       drawings: [],
