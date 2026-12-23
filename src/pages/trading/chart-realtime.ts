@@ -252,7 +252,7 @@ export function applyBidAskLines(
     lineWidth: 2,
     lineStyle: LineStyle.Dashed,
     axisLabelVisible: true,
-    title: "Bid",
+    title: "",
     axisLabelColor: ctx.colors.bidLabelBg,
     axisLabelTextColor: "#ffffff",
   });
@@ -262,7 +262,7 @@ export function applyBidAskLines(
     lineWidth: 2,
     lineStyle: LineStyle.Dashed,
     axisLabelVisible: true,
-    title: "Ask",
+    title: "",
     axisLabelColor: ctx.colors.askLabelBg,
     axisLabelTextColor: "#ffffff",
   });

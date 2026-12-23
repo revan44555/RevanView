@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { Position } from "../services/schemas.ts";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { Eraser, LayoutGrid, Layers, Rewind, Settings2 } from "lucide-react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { AccountSummary } from "../components/axin/AccountSummary.tsx";
@@ -97,8 +98,17 @@ export function TradingPage() {
   } = useTerminal();
 
   useSavedTheme();
-  const barReplay = useBarReplay(candles ?? [], `${selectedSymbol}:${timeframe}`);
+  const barReplay = useBarReplay(candles ?? [], `${selectedSymbol}:${timeframe}`, symbolInfo?.contractSize || 1);
   const replaying = barReplay.candles != null;
+  // The practice position is drawn like a real one; live positions and orders are hidden meanwhile.
+  const replayPositions = useMemo<Position[]>(() => {
+    const held = barReplay.position;
+    if (!held) return [];
+    return [{
+      id: "replay", symbolName: selectedSymbol, side: held.quantity > 0 ? "LONG" : "SHORT",
+      quantity: Math.abs(held.quantity), entryPrice: held.entry,
+    } as Position];
+  }, [barReplay.position, selectedSymbol]);
   const [chartLayout, setChartLayout] = useState<ChartLayout>(loadLayout);
 
   // ── Layout state ──
@@ -271,8 +281,8 @@ export function TradingPage() {
                 onRedoDrawing: redoDrawing,
                 magnetMode: chartPrefs.magnetMode,
                 stayInDrawingMode: chartPrefs.stayInDrawingMode,
-                positions: replaying ? [] : chartPositions,
-                orders: chartOrders,
+                positions: replaying ? replayPositions : chartPositions,
+                orders: replaying ? [] : chartOrders,
                 onModifyPosition: handleChartModifyPosition,
                 replayTradeEvents,
                 isReplaying: isReplaying || replaying,
@@ -281,7 +291,7 @@ export function TradingPage() {
                 onTogglePlugin: handleTogglePlugin,
                 accountEquity: account?.equity ?? account?.balance ?? 0,
                 accountId: activeAccountId,
-                onQuickOrder: handleQuickOrder,
+                onQuickOrder: replaying ? undefined : handleQuickOrder,
                 onClearDrawings: clearDrawings,
                 onClearIndicators: handleClearIndicators,
               }}

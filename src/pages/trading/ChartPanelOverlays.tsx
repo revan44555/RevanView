@@ -75,9 +75,7 @@ function BidAskRow({ tick, pipDigits }: { tick: TickData; pipDigits: number }) {
   const spread = tick.bid >= 20 ? (tick.ask - tick.bid).toFixed(2) : ((tick.ask - tick.bid) * 10 ** pipDigits).toFixed(1);
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[9px] font-mono md:gap-2 md:text-[10px]">
-      <span className="text-muted-foreground/50">Bid</span>
       <span className="text-[#0ecb81]/80">{tick.bid.toFixed(pipDigits)}</span>
-      <span className="text-muted-foreground/50">Ask</span>
       <span className="text-[#f6465d]/80">{tick.ask.toFixed(pipDigits)}</span>
       <span className="text-muted-foreground/50">Spread</span>
       <span className="text-foreground/50">{spread}</span>
