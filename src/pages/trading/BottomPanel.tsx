@@ -229,7 +229,7 @@ export function BottomPanel({
       style={{ height }}
     >
       {/* Tab bar */}
-      <div className={cn("flex items-center gap-0.5 px-2 py-1 border-b border-border bg-secondary text-xs overflow-x-auto no-scrollbar", only?.length === 1 && "hidden")}>
+      <div className={cn("flex flex-wrap md:flex-nowrap items-center gap-0.5 px-2 py-1 border-b border-border bg-secondary text-xs overflow-x-auto no-scrollbar", only?.length === 1 && "hidden")}>
         {visibleTabs.map((t) => (
           <button
             key={t.key}
@@ -241,7 +241,7 @@ export function BottomPanel({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <t.icon className="h-3 w-3" />
+            <t.icon className="hidden h-3 w-3 xl:block" />
             <span>{t.label}</span>
             {t.count !== undefined && t.count > 0 && (
               <span className="bg-primary text-primary-foreground rounded-full px-1.5 text-[9px]">
@@ -253,7 +253,7 @@ export function BottomPanel({
 
         {tab === "positions" && openPositions.length > 0 && (
           <div className="ml-auto flex items-center gap-2">
-            <span className={cn("font-mono text-xs font-semibold", pnlClass(totalPnl))}>
+            <span className={cn("whitespace-nowrap font-mono text-xs font-semibold", pnlClass(totalPnl))}>
               P&L: {totalPnl >= 0 ? "+" : ""}
               {formatCurrency(totalPnl)}
             </span>

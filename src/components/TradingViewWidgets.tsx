@@ -18,7 +18,10 @@ import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
  * ever created.
  */
 export function isTradingViewAllowed(): boolean {
-  return !isHyperliquidMode();
+  if (isHyperliquidMode()) return false;
+  // The build's content policy decides whether the embed script can load at all.
+  const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content");
+  return !csp || csp.includes("s3.tradingview.com");
 }
 
 // TradingView's async embed scripts restructure the DOM (e.g. create iframes,

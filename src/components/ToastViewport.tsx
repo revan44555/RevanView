@@ -102,7 +102,7 @@ export function ToastViewport() {
 
   return (
     <div
-      className="pointer-events-none fixed bottom-4 right-4 z-[1000] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2"
+      className="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+0.5rem)] md:top-auto md:bottom-4 right-4 z-[1000] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2"
       aria-label="Notifications"
     >
       {toasts.map((t) => {

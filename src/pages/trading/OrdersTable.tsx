@@ -1,4 +1,4 @@
-import { formatNumber, formatDate } from "../../lib/utils.ts";
+import { formatNumber, priceDecimals, formatDate } from "../../lib/utils.ts";
 
 interface OrderRow {
   id: string;
@@ -34,7 +34,7 @@ export function OrdersTable({
   }
 
   return (
-    <table className="w-full text-[11px]">
+    <table lang="tr" className="rv-cards w-full text-[11px]">
       <thead className="sticky top-0 bg-card z-10">
         <tr>
           <th>Sembol</th>
@@ -66,26 +66,26 @@ export function OrdersTable({
             }}
             tabIndex={onSelectSymbol ? 0 : undefined}
           >
-            <td className="font-semibold">{o.symbolName}</td>
-            <td className={o.side === "BUY" ? "text-buy" : "text-sell"}>{o.side}</td>
-            <td>{o.type}</td>
-            <td className="font-mono">{o.quantity}</td>
-            <td className="font-mono">
+            <td data-label="Sembol" className="font-semibold">{o.symbolName}</td>
+            <td data-label="Yön" className={o.side === "BUY" ? "text-buy" : "text-sell"}>{o.side}</td>
+            <td data-label="Tip">{o.type}</td>
+            <td data-label="Miktar" className="font-mono">{o.quantity}</td>
+            <td data-label="Fiyat" className="font-mono">
               {o.price
-                ? formatNumber(o.price, 5)
+                ? formatNumber(o.price, priceDecimals(o.price))
                 : o.stopPrice
-                  ? formatNumber(o.stopPrice, 5)
+                  ? formatNumber(o.stopPrice, priceDecimals(o.stopPrice))
                   : "MKT"}
             </td>
-            <td className="font-mono text-sell">
-              {o.stopLoss ? formatNumber(o.stopLoss, 5) : "--"}
+            <td data-label="Zarar durdur" className="font-mono text-sell">
+              {o.stopLoss ? formatNumber(o.stopLoss, priceDecimals(o.stopLoss)) : "--"}
             </td>
-            <td className="font-mono text-buy">
-              {o.takeProfit ? formatNumber(o.takeProfit, 5) : "--"}
+            <td data-label="Kâr al" className="font-mono text-buy">
+              {o.takeProfit ? formatNumber(o.takeProfit, priceDecimals(o.takeProfit)) : "--"}
             </td>
-            <td>{o.status}</td>
-            <td className="text-muted-foreground">{formatDate(o.createdAt)}</td>
-            <td>
+            <td data-label="Durum">{o.status}</td>
+            <td data-label="Zaman" className="text-muted-foreground">{formatDate(o.createdAt)}</td>
+            <td className="rv-actions">
               <div className="flex gap-1">
                 {onModify && (
                   <button
@@ -95,7 +95,7 @@ export function OrdersTable({
                     }}
                     className="px-1.5 py-0.5 text-[10px] rounded bg-accent/20 text-accent hover:bg-accent/30"
                   >
-                    Modify
+                    Düzenle
                   </button>
                 )}
                 <button
@@ -105,7 +105,7 @@ export function OrdersTable({
                   }}
                   className="px-1.5 py-0.5 text-[10px] rounded bg-warning/20 text-warning hover:bg-warning/30"
                 >
-                  Cancel
+                  İptal
                 </button>
               </div>
             </td>

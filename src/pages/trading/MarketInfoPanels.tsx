@@ -34,7 +34,7 @@ export function EconomicCalendar() {
               : "text-muted-foreground hover:bg-secondary",
           )}
         >
-          Sim Data
+          Örnek veri
         </button>
         {tvAllowed && (
           <button
@@ -65,13 +65,13 @@ export function EconomicCalendar() {
         <table className="w-full text-[11px]">
           <thead className="sticky top-0 bg-card z-10">
             <tr>
-              <th>Time</th>
-              <th>Currency</th>
-              <th>Impact</th>
-              <th>Event</th>
-              <th>Forecast</th>
-              <th>Previous</th>
-              <th>Actual</th>
+              <th>Saat</th>
+              <th>Para</th>
+              <th>Etki</th>
+              <th>Olay</th>
+              <th>Beklenti</th>
+              <th>Önceki</th>
+              <th>Açıklanan</th>
             </tr>
           </thead>
           <tbody>
@@ -80,7 +80,7 @@ export function EconomicCalendar() {
                 colSpan={7}
                 className="px-3 py-1.5 bg-secondary/40 text-[10px] text-muted-foreground"
               >
-                <span className="font-medium uppercase tracking-wide">Sample data</span>
+                <span className="font-medium uppercase tracking-wide">Örnek veri</span>
                 {tvAllowed ? " — switch the TradingView calendar back on for live events." : null}
               </td>
             </tr>

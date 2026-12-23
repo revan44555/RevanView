@@ -137,9 +137,9 @@ describe("positions table: exchange detail", () => {
     const onClose = vi.fn();
     const onPartial = vi.fn();
     render(<PositionsTable positions={[base]} onClose={onClose} onPartialClose={onPartial} />);
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: "Kapat" }));
     expect(onClose).toHaveBeenCalledWith("BTC");
-    await userEvent.click(screen.getByRole("button", { name: /partial/i }));
+    await userEvent.click(screen.getByRole("button", { name: /kısmi/i }));
     await userEvent.type(screen.getByPlaceholderText(/max 0\.5/i), "0.1{Enter}");
     expect(onPartial).toHaveBeenCalledWith("BTC", 0.1);
   });

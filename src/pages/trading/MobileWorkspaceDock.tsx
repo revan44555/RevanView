@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Activity, BookOpen, ChartNoAxesCombined, ChevronLeft, Code2, Ellipsis, FlaskConical, Globe, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, BookOpen, ChartNoAxesCombined, ChevronLeft, Code2, Ellipsis, Globe, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "backtest" | "analysis";
+type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "analysis";
 type ExtraSheet = "journal" | "calendar" | "script";
 type MobileSheet = CoreSheet | ExtraSheet;
 type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
@@ -20,8 +20,6 @@ interface MobileWorkspaceDockProps {
   chartBar?: (open: { trade: () => void; analysis: () => void }) => ReactNode;
   /** Extra tiles of the analysis centre, next to the indicators. */
   tools?: { label: string; icon: typeof List; run: () => void }[];
-  /** Full-screen strategy tester, separate from the compact portfolio sheet. */
-  backtest?: ReactNode | null;
   /** Extra tools listed under "Daha", each opening as its own panel. */
   extras?: { id: ExtraSheet; content: ReactNode }[];
   /** Rows at the bottom of the "Daha" panel, e.g. the theme switch. */
@@ -31,7 +29,6 @@ interface MobileWorkspaceDockProps {
 const NAV_ITEMS: MobileNavItem[] = [
   { id: "watchlist", label: "Watchlist", icon: List },
   { id: "chart", label: "Chart", icon: ChartNoAxesCombined },
-  { id: "backtest", label: "Backtest", icon: FlaskConical },
   { id: "portfolio", label: "Pozisyon", icon: Wallet },
   { id: "more", label: "Daha", icon: Ellipsis },
 ];
@@ -43,7 +40,6 @@ const TITLES: Record<MobileSheet, string> = {
   more: "Daha fazla",
   indicators: "Göstergeler",
   news: "Haberler",
-  backtest: "Strategy Tester",
   analysis: "Analiz merkezi",
   journal: "Günlük",
   calendar: "Takvim",
@@ -55,7 +51,7 @@ const EXTRA_ICONS = { journal: BookOpen, calendar: Globe, script: Code2 };
 const TILE = "flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-secondary px-2 text-center text-[13px] font-medium active:opacity-70";
 
 /** Full-screen page above the bottom navigation; dialogs (z-50) still open on top of it. */
-const PAGE = "fixed inset-x-0 top-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-[45] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] landscape:max-h-[calc(100dvh-2.75rem)]";
+const PAGE = "fixed inset-x-0 top-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] landscape:bottom-[calc(2.5rem+env(safe-area-inset-bottom))] z-[45] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] landscape:max-h-[calc(100dvh-2.75rem)]";
 
 export function MobileWorkspaceDock({
   activeIndicators,
@@ -66,7 +62,6 @@ export function MobileWorkspaceDock({
   news = null,
   chartBar,
   tools = [],
-  backtest = null,
   extras = [],
   settings,
 }: MobileWorkspaceDockProps) {
@@ -78,7 +73,7 @@ export function MobileWorkspaceDock({
 
   return (
     <div className="md:hidden">
-      {activeSheet && activeSheet !== "backtest" && (
+      {activeSheet && (
           <section
             id="mobile-workspace-panel"
             role="dialog"
@@ -214,45 +209,17 @@ export function MobileWorkspaceDock({
           </section>
       )}
 
-      {backtest != null && (
-          <section
-            id="mobile-backtest-panel"
-            role="dialog"
-            aria-modal={activeSheet === "backtest"}
-            aria-label={TITLES.backtest}
-            className={activeSheet === "backtest" ? PAGE : "hidden"}
-            hidden={activeSheet !== "backtest"}
-          >
-            <header className="flex shrink-0 items-center justify-between border-b border-border py-1 pl-4 pr-2">
-              <div className="flex items-center gap-1">
-                <h2 className="text-base font-semibold">{TITLES.backtest}</h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Paneli kapat"
-                onClick={close}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
-              {backtest}
-            </div>
-          </section>
-      )}
-
       {chartBar && !activeSheet && (
-        <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-[44] border-t border-border bg-card">
+        <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] landscape:bottom-[calc(2.5rem+env(safe-area-inset-bottom))] z-[44] border-t border-border bg-card">
           {chartBar({ trade: () => setActiveSheet("trade"), analysis: () => setActiveSheet("analysis") })}
         </div>
       )}
 
       <nav
         aria-label="Mobil çalışma alanı"
-        className={"safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid " + (backtest != null ? "grid-cols-5" : "grid-cols-4") + " border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"}
+        className="safe-area-bottom fixed inset-x-0 bottom-0 z-[70] grid grid-cols-4 border-t border-border bg-card/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] backdrop-blur-xl"
       >
-        {NAV_ITEMS.filter((item) => item.id !== "backtest" || backtest != null).map(({ id, label, icon: Icon }) => {
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const selected = id !== "chart" && (activeSheet === id || (id === "more" && inMore));
           return (
             <button
@@ -260,7 +227,7 @@ export function MobileWorkspaceDock({
               type="button"
               aria-label={label}
               aria-expanded={id === "chart" ? undefined : selected}
-              aria-controls={id === "chart" ? undefined : id === "backtest" ? "mobile-backtest-panel" : "mobile-workspace-panel"}
+              aria-controls={id === "chart" ? undefined : "mobile-workspace-panel"}
               aria-haspopup={id === "chart" ? undefined : "dialog"}
               aria-current={id === "chart" ? "page" : undefined}
               onClick={() => setActiveSheet((current) => (id === "chart" ? null : current === id ? null : id))}

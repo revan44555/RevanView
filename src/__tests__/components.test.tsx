@@ -175,7 +175,7 @@ describe("PositionsTable", () => {
     const onClose = vi.fn();
     render(<PositionsTable positions={[makePosition()]} onClose={onClose} />);
 
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Kapat" }));
     expect(onClose).toHaveBeenCalledWith("pos-1");
   });
 
@@ -190,7 +190,7 @@ describe("PositionsTable", () => {
       />,
     );
 
-    await user.click(screen.getByTitle(/partial close/i));
+    await user.click(screen.getByTitle(/kısmi kapatma/i));
     await user.type(screen.getByPlaceholderText("Max 2"), "5");
     await user.click(screen.getByRole("button", { name: "Go" }));
 
@@ -211,7 +211,7 @@ describe("PositionsTable", () => {
       />,
     );
 
-    await user.click(screen.getByTitle(/partial close/i));
+    await user.click(screen.getByTitle(/kısmi kapatma/i));
     await user.type(screen.getByPlaceholderText("Max 2"), "1");
     await user.click(screen.getByRole("button", { name: "Go" }));
 

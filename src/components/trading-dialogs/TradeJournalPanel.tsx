@@ -131,7 +131,7 @@ export function TradeJournalPanel({
       <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-secondary">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <BookOpen className="h-3 w-3" />
-          Trade Journal
+          İşlem Günlüğü
         </h3>
         <button
           onClick={() => {
@@ -140,7 +140,7 @@ export function TradeJournalPanel({
           }}
           className="flex items-center gap-1 px-2 py-0.5 text-[10px] rounded bg-primary/10 text-primary hover:bg-primary/20"
         >
-          <Plus className="h-3 w-3" /> New
+          <Plus className="h-3 w-3" /> Yeni
         </button>
       </div>
 
@@ -150,16 +150,16 @@ export function TradeJournalPanel({
             <>
               <div className="grid grid-cols-3 gap-1">
                 <div className="col-span-2">
-                  <label className="text-[10px] text-muted-foreground">Symbol</label>
+                  <label className="text-[10px] text-muted-foreground">Sembol</label>
                   <input
                     value={symbolName}
                     onChange={(e) => setSymbolName(e.target.value)}
                     className="w-full mt-0.5 text-xs"
-                    placeholder="e.g. EURUSD"
+                    placeholder="örn. BTCUSD"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-muted-foreground">Side</label>
+                  <label className="text-[10px] text-muted-foreground">Yön</label>
                   <select
                     value={side}
                     onChange={(e) => setSide(e.target.value as "BUY" | "SELL")}
@@ -172,7 +172,7 @@ export function TradeJournalPanel({
               </div>
               <div className="grid grid-cols-3 gap-1">
                 <div>
-                  <label className="text-[10px] text-muted-foreground">Entry</label>
+                  <label className="text-[10px] text-muted-foreground">Giriş</label>
                   <input
                     type="number"
                     value={entryPrice}
@@ -182,7 +182,7 @@ export function TradeJournalPanel({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-muted-foreground">Exit</label>
+                  <label className="text-[10px] text-muted-foreground">Çıkış</label>
                   <input
                     type="number"
                     value={exitPrice}
@@ -204,7 +204,7 @@ export function TradeJournalPanel({
             </>
           )}
           <div>
-            <label className="text-[10px] text-muted-foreground">Emotion</label>
+            <label className="text-[10px] text-muted-foreground">Duygu</label>
             <div className="flex gap-1 flex-wrap mt-0.5">
               {EMOTIONS.map((em) => (
                 <button
@@ -223,7 +223,7 @@ export function TradeJournalPanel({
             </div>
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground">Rating</label>
+            <label className="text-[10px] text-muted-foreground">Puan</label>
             <div className="flex gap-0.5 mt-0.5">
               {[1, 2, 3, 4, 5].map((r) => (
                 <button
@@ -240,26 +240,26 @@ export function TradeJournalPanel({
             </div>
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground">Tags (comma-separated)</label>
+            <label className="text-[10px] text-muted-foreground">Etiketler (virgülle)</label>
             <input
               value={tags}
               onChange={(e) => setTags(e.target.value)}
               className="w-full mt-0.5 text-xs"
-              placeholder="e.g. breakout, trend"
+              placeholder="örn. kırılım, trend"
             />
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground">Notes</label>
+            <label className="text-[10px] text-muted-foreground">Notlar</label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full mt-0.5 text-xs min-h-[60px] resize-y"
-              placeholder="What happened? What did you learn?"
+              placeholder="Ne oldu? Ne öğrendin?"
             />
           </div>
           <div className="flex gap-1">
             <Button size="sm" variant="outline" className="text-[10px] h-6" onClick={resetForm}>
-              Cancel
+              Vazgeç
             </Button>
             <Button size="sm" className="text-[10px] h-6" onClick={handleSubmit}>
               {editingId ? "Update" : "Save Entry"}
@@ -272,8 +272,8 @@ export function TradeJournalPanel({
         {entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-muted-foreground text-xs gap-2">
             <BookOpen className="h-8 w-8 opacity-30" />
-            <span>No journal entries yet</span>
-            <span className="text-[10px]">Click "New" to record your first trade</span>
+            <span>Henüz kayıt yok</span>
+            <span className="text-[10px]">İlk işlemini yazmak için "Yeni"ye dokun</span>
           </div>
         ) : (
           <div className="divide-y divide-border/30">

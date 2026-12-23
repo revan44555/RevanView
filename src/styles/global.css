@@ -221,7 +221,7 @@
 }
 
 /* ─── Responsive ─────────────────────────────────────────── */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) {
   body {
     font-size: 14px;
   }
@@ -312,7 +312,7 @@
 }
 
 /* Larger touch targets on mobile */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) {
   button,
   [role="button"],
   a {
@@ -344,7 +344,18 @@
 @keyframes axin-breath { 50% { opacity: .35; } }
 
 /* Phones: tighter frame, and keep the chart (and its time axis) above the fixed bottom nav. */
-@media (max-width: 767px) {
+.axin-canvas { --rv-nav: 3.25rem; }
+@media (max-width: 767px), (max-height: 500px) {
+  /* Position and order tables become cards so no column or button is off screen. */
+  .rv-cards thead { display: none; }
+  .rv-cards, .rv-cards tbody { display: block; width: 100%; }
+  .rv-cards tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; border-bottom: 1px solid hsl(var(--border)); }
+  .rv-cards td { display: block; padding: 0; min-width: 0; font-size: 13px; }
+  .rv-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; color: hsl(var(--muted-foreground)); }
+  .rv-cards td.rv-actions { grid-column: 1 / -1; }
+  .rv-cards td.rv-actions > div { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .rv-cards td.rv-actions button { padding-inline: 14px; font-size: 13px; }
+
   /* Room for the chart toolbar and the navigation, painted like the chart so no darker band shows. */
   .axin-canvas { padding: env(safe-area-inset-top, 0px) 0 calc(6.25rem + env(safe-area-inset-bottom, 0px)); gap: 0; background: hsl(var(--card)); }
   .axin-chartcard { border: 0; border-radius: 0; box-shadow: none; }
@@ -352,19 +363,8 @@
 }
 /* Phones held sideways: give the height back to the chart. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .axin-canvas { padding: 4px 4px calc(2.75rem + env(safe-area-inset-bottom, 0px)); }
+  .axin-canvas { padding: 0 0 calc(5.75rem + env(safe-area-inset-bottom, 0px)); }
   .axin-chartcard { min-height: 0; }
-  .axin-chartwrap { padding: 0 4px 4px; }
   nav[aria-label="Mobil çalışma alanı"] button { flex-direction: row; min-height: 36px; gap: 4px; padding-block: 2px; }
-  .axin-ledger, .axin-layoutbar { display: none !important; }
-  .axin-toolbar { max-height: 42px; overflow-x: auto; overflow-y: hidden; }
-  .axin-toolbar > * { flex-wrap: nowrap; }
-  /* Sideways, the chart gets the whole screen; turn upright to trade. */
-  .axin-shelf, .axin-bidask, .axin-newsbtn { display: none !important; }
-}
-
-/* Wide phones sideways have no bottom navigation, so nothing needs to be reserved for it. */
-@media (orientation: landscape) and (max-height: 500px) and (min-width: 768px) {
-  .axin-canvas { padding-bottom: 4px; }
-  .axin-canvas .cursor-row-resize { display: none; }
+  .axin-layoutbar, .axin-bidask, .axin-newsbtn { display: none !important; }
 }

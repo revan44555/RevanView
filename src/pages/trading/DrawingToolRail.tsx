@@ -164,7 +164,7 @@ export function DrawingToolRail({
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   // On phones the full rail covers a quarter of the chart, so it starts collapsed.
   const [hidden, setHidden] = useState(
-    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches,
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px), (max-height: 500px)").matches,
   );
   const ref = useRef<HTMLDivElement>(null);
   const drag = useDragOffset();

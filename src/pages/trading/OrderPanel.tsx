@@ -133,6 +133,19 @@ function GenericOrderPanel({
     }
     const effectiveType = orderType;
 
+    // Catch a target or stop on the wrong side before asking for confirmation.
+    const entry = orderType === "LIMIT" ? parseFloat(price) : orderType === "STOP" ? parseFloat(stopPrice) : side === "BUY" ? tick?.ask : tick?.bid;
+    const tp = parseFloat(takeProfit);
+    const sl = parseFloat(stopLoss);
+    if (entry && Number.isFinite(tp) && (side === "BUY" ? tp <= entry : tp >= entry)) {
+      toast.warning("Kâr Al hatalı", `Kâr al ${formatNumber(entry, digits)} fiyatının ${side === "BUY" ? "üstünde" : "altında"} olmalı`);
+      return;
+    }
+    if (entry && Number.isFinite(sl) && (side === "BUY" ? sl >= entry : sl <= entry)) {
+      toast.warning("Zarar Durdur hatalı", `Zarar durdur ${formatNumber(entry, digits)} fiyatının ${side === "BUY" ? "altında" : "üstünde"} olmalı`);
+      return;
+    }
+
     const input: PlaceOrderInput = {
       accountId,
       symbol,
@@ -149,7 +162,7 @@ function GenericOrderPanel({
     const doSubmit = () =>
       placeOrder.mutateAsync(input, {
         onSuccess: () => {
-          toast.success("Order Sent", `${side} ${qty} ${symbol} (${effectiveType})`);
+          toast.success("Emir gönderildi", `${side === "BUY" ? "AL" : "SAT"} ${qty} ${symbol} (${{ MARKET: "Piyasa", LIMIT: "Limit", STOP: "Stop" }[effectiveType]})`);
           onOrderSuccess?.();
         },
         onError: (err: unknown) => {
@@ -170,7 +183,7 @@ function GenericOrderPanel({
               "The server didn't respond in time. Check your connection and try again.",
             );
           } else {
-            toast.error("Order Failed", msg);
+            toast.error("Emir reddedildi", msg);
           }
         },
       });
@@ -204,7 +217,7 @@ function GenericOrderPanel({
   const quickQty = [0.01, 0.05, 0.1, 0.5, 1.0];
 
   return (
-    <div className="flex flex-col h-full" data-testid="order-form">
+    <div lang="tr" className="flex flex-col h-full" data-testid="order-form">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-secondary">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Yeni Emir
@@ -418,26 +431,26 @@ function GenericOrderPanel({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Risk Amount</span>
+                <span className="text-muted-foreground">Risk tutarı</span>
                 <span className={cn("font-mono font-semibold", riskColor)}>
                   {formatCurrency(riskDollar)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Risk % of Balance</span>
+                <span className="text-muted-foreground">Bakiyenin yüzdesi</span>
                 <span className={cn("font-mono font-semibold", riskColor)}>
                   {riskPct.toFixed(2)}%
                 </span>
               </div>
               {tpDollar != null && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Reward</span>
+                  <span className="text-muted-foreground">Hedef kazanç</span>
                   <span className="font-mono text-buy">{formatCurrency(tpDollar)}</span>
                 </div>
               )}
               {rrRatio != null && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">R:R Ratio</span>
+                  <span className="text-muted-foreground">Risk:Getiri</span>
                   <span
                     className={cn(
                       "font-mono font-semibold",
@@ -451,7 +464,7 @@ function GenericOrderPanel({
               {riskPct > 5 && (
                 <div className="text-destructive text-[9px] flex items-center gap-1 mt-1">
                   <AlertTriangle className="h-2.5 w-2.5" />
-                  High risk — exceeds 5% of balance
+                  Yüksek risk: bakiyenin %5’inden fazla
                 </div>
               )}
             </div>
@@ -518,7 +531,7 @@ function GenericOrderPanel({
           </p>
         )}
         {placeOrder.isSuccess && (
-          <p className="text-buy text-xs mt-1 p-1.5 bg-buy/10 rounded">Order placed successfully</p>
+          <p className="text-buy text-xs mt-1 p-1.5 bg-buy/10 rounded">Emir gönderildi</p>
         )}
       </div>
     </div>

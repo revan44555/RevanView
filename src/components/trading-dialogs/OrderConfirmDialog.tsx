@@ -2,6 +2,7 @@ import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
+import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import { getPipDigits } from "../../pages/trading/utils.ts";
 
 interface OrderConfirmDialogProps {
@@ -48,6 +49,10 @@ export function OrderConfirmDialog({
   loading,
 }: OrderConfirmDialogProps) {
   const { formatQty } = useInstrumentLabels();
+  // The Hyperliquid ticket is in English; the generic one is in Turkish.
+  const en = isHyperliquidMode();
+  const t = (turkish: string, english: string) => (en ? english : turkish);
+  const sideName = order?.side === "BUY" ? t("AL", "BUY") : t("SAT", "SELL");
   if (!isOpen || !order) return null;
   const digits = getPipDigits(symbolInfo as { tickSize?: number } | undefined, order.symbol);
 
@@ -101,23 +106,23 @@ export function OrderConfirmDialog({
               ) : (
                 <TrendingDown className="h-4 w-4 text-sell" />
               )}
-              Confirm {order.side} Order
+              {t(order.side === "BUY" ? "Alış emrini onayla" : "Satış emrini onayla", `Confirm ${order.side} Order`)}
             </h3>
           </div>
 
           <div className="px-5 py-4 space-y-2 text-sm">
-            <Row label="Symbol" value={order.symbol} bold />
+            <Row label={t("Sembol", "Symbol")} value={order.symbol} bold />
             <Row
-              label="Side"
-              value={order.side}
+              label={t("Yön", "Side")}
+              value={sideName}
               valueClass={order.side === "BUY" ? "text-buy" : "text-sell"}
             />
-            <Row label="Type" value={order.type} />
-            <Row label="Volume" value={formatQty(order.quantity)} />
-            {executionPrice && <Row label="Price" value={formatNumber(executionPrice, digits)} />}
+            <Row label={t("Tip", "Type")} value={en ? order.type : ({ MARKET: "Piyasa", LIMIT: "Limit", STOP: "Stop" }[order.type] ?? order.type)} />
+            <Row label={t("Miktar", "Volume")} value={formatQty(order.quantity)} />
+            {executionPrice && <Row label={t("Fiyat", "Price")} value={formatNumber(executionPrice, digits)} />}
             {order.takeProfit && (
               <Row
-                label="Take Profit"
+                label={t("Kâr al", "Take Profit")}
                 value={formatNumber(order.takeProfit, digits)}
                 extra={
                   tpPnl !== null ? `(${tpPnl >= 0 ? "+" : ""}${formatCurrency(tpPnl)})` : undefined
@@ -127,7 +132,7 @@ export function OrderConfirmDialog({
             )}
             {order.stopLoss && (
               <Row
-                label="Stop Loss"
+                label={t("Zarar durdur", "Stop Loss")}
                 value={formatNumber(order.stopLoss, digits)}
                 extra={
                   slPnl !== null ? `(${slPnl >= 0 ? "+" : ""}${formatCurrency(slPnl)})` : undefined
@@ -148,10 +153,10 @@ export function OrderConfirmDialog({
             ) : (
               <>
                 {marginRequired !== null && (
-                  <Row label={symbolInfo?.maxLeverage ? `Margin (at max ${symbolInfo.maxLeverage}x)` : "Margin Required"} value={formatCurrency(marginRequired)} />
+                  <Row label={symbolInfo?.maxLeverage ? t(`Teminat (en çok ${symbolInfo.maxLeverage}x)`, `Margin (at max ${symbolInfo.maxLeverage}x)`) : t("Gereken teminat", "Margin Required")} value={formatCurrency(marginRequired)} />
                 )}
                 {commission !== null && (
-                  <Row label="Commission" value={formatCurrency(commission)} />
+                  <Row label={t("Komisyon", "Commission")} value={formatCurrency(commission)} />
                 )}
               </>
             )}
@@ -164,7 +169,7 @@ export function OrderConfirmDialog({
 
           <div className="px-5 py-3 border-t border-border/40 flex gap-2">
             <Button variant="outline" className="flex-1" onClick={onCancel}>
-              Cancel
+              {t("Vazgeç", "Cancel")}
             </Button>
             <Button
               variant={order.side === "BUY" ? "buy" : "sell"}
@@ -173,7 +178,7 @@ export function OrderConfirmDialog({
               loading={loading}
               disabled={loading}
             >
-              {loading ? "Placing..." : `Confirm ${order.side}`}
+              {loading ? t("Gönderiliyor…", "Placing...") : t(`Onayla: ${sideName}`, `Confirm ${order.side}`)}
             </Button>
           </div>
         </div>

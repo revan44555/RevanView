@@ -16,6 +16,8 @@ import {
 import { toIndicatorCandles } from "./utils.ts";
 import { CHART_COLORS } from "./constants.ts";
 
+const STRIP_SCALE: Partial<Record<IndicatorType, string>> = { RSI: "rsi", MACD: "macd", ATR: "atr", STOCH: "stoch" };
+
 export function useIndicators(
   chartRef: React.RefObject<IChartApi | null>,
   candleSeriesRef: React.RefObject<ISeriesApi<"Candlestick"> | null>,
@@ -43,6 +45,15 @@ export function useIndicators(
       }
     }
     indicatorSeriesRef.current.clear();
+
+    // Oscillators have their own units, so each gets a strip under the candles
+    // instead of being drawn across them.
+    const strips = activeIndicators.filter((t) => t in STRIP_SCALE);
+    const stripHeight = strips.length ? Math.min(0.2, 0.55 / strips.length) : 0;
+    const reserved = strips.length * stripHeight;
+    chart.priceScale("right").applyOptions({
+      scaleMargins: { top: 0.06, bottom: reserved ? reserved + 0.03 : 0.18 },
+    });
 
     for (const type of activeIndicators) {
       const config = INDICATOR_REGISTRY.find((r) => r.type === type);
@@ -197,6 +208,21 @@ export function useIndicators(
           break;
         }
       }
+    }
+
+    for (const series of indicatorSeriesRef.current.values()) {
+      // No axis tags or price lines: they piled up over the price axis.
+      series.applyOptions({ lastValueVisible: false, priceLineVisible: false });
+    }
+    strips.forEach((type, i) => {
+      chart.priceScale(STRIP_SCALE[type]!).applyOptions({
+        scaleMargins: { top: 1 - (strips.length - i) * stripHeight + 0.01, bottom: (strips.length - i - 1) * stripHeight },
+      });
+    });
+    if (chart.priceScale("volume")) {
+      chart.priceScale("volume").applyOptions({
+        scaleMargins: reserved ? { top: Math.max(0, 0.9 - reserved), bottom: reserved } : { top: 0.85, bottom: 0 },
+      });
     }
     // chartRef/candleSeriesRef are stable refs; colors derived from isDark dep.
     // eslint-disable-next-line react-hooks/exhaustive-deps

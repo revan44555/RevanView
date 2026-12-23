@@ -4,6 +4,8 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      // A phone held sideways is wider than 768px but still needs the phone layout.
+      screens: { md: { raw: "(min-width: 768px) and (min-height: 501px)" } },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

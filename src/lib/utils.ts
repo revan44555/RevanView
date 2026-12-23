@@ -5,6 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Decimals that suit the size of a price: 63,754.84 for BTC, 0.17334 for ADA. */
+export function priceDecimals(value: number): number {
+  return Math.abs(value) >= 100 ? 2 : Math.abs(value) >= 10 ? 3 : 5;
+}
+
 export function formatCurrency(value: number, decimals = 2): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",

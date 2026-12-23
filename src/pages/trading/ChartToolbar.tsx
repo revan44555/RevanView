@@ -1,3 +1,4 @@
+import { isTradingViewAllowed } from "../../components/TradingViewWidgets.tsx";
 import { ArrowUpDown, BarChart3, ChevronDown, History, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
@@ -372,12 +373,14 @@ export function ChartToolbar({
             onClick={() => onRightPanel("news")}
           />
         )}
-        <ToolButton
-          icon={Star}
-          tooltip="TradingView Analysis"
-          active={showRightPanel && rightPanel === "tv-analysis"}
-          onClick={() => onRightPanel("tv-analysis")}
-        />
+        {isTradingViewAllowed() && (
+          <ToolButton
+            icon={Star}
+            tooltip="TradingView Analysis"
+            active={showRightPanel && rightPanel === "tv-analysis"}
+            onClick={() => onRightPanel("tv-analysis")}
+          />
+        )}
         <div className="h-4 border-l border-border mx-1" />
         <button
           onClick={onToggleRightPanel}

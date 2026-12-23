@@ -144,7 +144,7 @@ export function ObjectTreePanel({
   return (
     <div className="absolute top-2 right-2 bottom-10 z-20 w-60 flex flex-col rounded-lg bg-card border border-border shadow-xl">
       <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-border">
-        <span className="text-xs font-semibold">Objects ({drawings.length})</span>
+        <span className="text-xs font-semibold">Nesneler ({drawings.length})</span>
         <button
           type="button"
           onClick={onClose}
@@ -155,7 +155,7 @@ export function ObjectTreePanel({
       </div>
       <div className="flex-1 overflow-y-auto p-1 space-y-0.5">
         {drawings.length === 0 ? (
-          <div className="px-2 py-6 text-center text-xs text-muted-foreground">No drawings yet</div>
+          <div className="px-2 py-6 text-center text-xs text-muted-foreground">Henüz çizim yok</div>
         ) : (
           [...drawings]
             .reverse()

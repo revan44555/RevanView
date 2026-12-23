@@ -72,7 +72,7 @@ function OhlcvLegendRow({ legend, pipDigits }: { legend: OhlcvLegend; pipDigits:
 }
 
 function BidAskRow({ tick, pipDigits }: { tick: TickData; pipDigits: number }) {
-  const spread = ((tick.ask - tick.bid) * 10 ** pipDigits).toFixed(1);
+  const spread = tick.bid >= 20 ? (tick.ask - tick.bid).toFixed(2) : ((tick.ask - tick.bid) * 10 ** pipDigits).toFixed(1);
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[9px] font-mono md:gap-2 md:text-[10px]">
       <span className="text-muted-foreground/50">Bid</span>
@@ -200,7 +200,7 @@ export function ObjectTreeOverlay({
   onRemove: (id: string) => void;
   onReorder: (d: DrawingLine, dir: "front" | "back") => void;
 }) {
-  if (drawings.length === 0) return null;
+  if (drawings.length === 0 && !open) return null;
   return (
     <>
       <button

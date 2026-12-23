@@ -16,7 +16,6 @@ import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
 import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
 import { BottomPanel } from "./trading/BottomPanel.tsx";
-import { StrategyTesterPanel } from "./trading/ScriptWorkspacePanels.tsx";
 import { ChartWorkspace } from "./trading/ChartWorkspace.tsx";
 import { loadLayout, type ChartLayout } from "./trading/workspace-layout.ts";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
@@ -194,7 +193,7 @@ export function TradingPage() {
       {/* ── Main Layout ──────────────────────────────────── */}
       <div className="axin-canvas flex flex-col md:flex-row flex-1 overflow-hidden">
         {/* Chart + Bottom Panel */}
-        <div className="flex flex-col flex-1 min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Chart Area */}
           <div className="axin-chartcard flex flex-col flex-1 min-h-[200px] relative">
             <div className="axin-toolbar hidden shrink-0 md:block">      <ChartToolbar
@@ -272,7 +271,7 @@ export function TradingPage() {
                 onRedoDrawing: redoDrawing,
                 magnetMode: chartPrefs.magnetMode,
                 stayInDrawingMode: chartPrefs.stayInDrawingMode,
-                positions: chartPositions,
+                positions: replaying ? [] : chartPositions,
                 orders: chartOrders,
                 onModifyPosition: handleChartModifyPosition,
                 replayTradeEvents,
@@ -342,7 +341,7 @@ export function TradingPage() {
             {rightPanel === "order" && (
               <>
               {/* Markets stay visible above the ticket when the screen is tall enough */}
-              <div className="hidden h-[30%] min-h-32 shrink-0 flex-col overflow-hidden border-b border-border [@media(min-height:640px)]:flex">
+              <div className="hidden h-[34%] min-h-52 shrink-0 flex-col overflow-hidden border-b border-border [@media(min-height:860px)]:flex">
                 <WatchlistPanel
                   symbols={symbols}
                   ticks={ticks}
@@ -503,7 +502,6 @@ export function TradingPage() {
         }))}
         settings={<ThemeToggle label="Tema değiştir" className="min-h-14 w-full rounded-lg px-3 text-left" />}
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
-        backtest={<StrategyTesterPanel candles={candles ?? []} symbol={selectedSymbol} timeframe={timeframe} />}
       />
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

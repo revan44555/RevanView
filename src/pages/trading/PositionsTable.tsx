@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "../../services/toast.ts";
 import { X, Scissors } from "lucide-react";
-import { formatNumber, formatCurrency, formatDate, cn, pnlClass } from "../../lib/utils.ts";
+import { formatNumber, priceDecimals, formatCurrency, formatDate, cn, pnlClass } from "../../lib/utils.ts";
 
 interface PositionRow {
   id: string;
@@ -72,7 +72,7 @@ export function PositionsTable({
   };
 
   return (
-    <table className="w-full text-[11px]">
+    <table lang="tr" className="rv-cards w-full text-[11px]">
       <thead className="sticky top-0 bg-card z-10">
         <tr>
           <th>Sembol</th>
@@ -105,39 +105,39 @@ export function PositionsTable({
             }}
             tabIndex={onSelectSymbol ? 0 : undefined}
           >
-            <td className="font-semibold">{p.symbolName}</td>
-            <td className={p.side === "LONG" ? "text-buy" : "text-sell"}>{p.side}</td>
-            <td className="font-mono">{p.quantity}</td>
-            <td className="font-mono">{formatNumber(p.entryPrice, 5)}</td>
-            <td className="font-mono">{p.currentPrice ? formatNumber(p.currentPrice, 5) : "--"}</td>
-            <td className={cn("font-mono font-semibold", pnlClass(p.unrealizedPnl))}>
+            <td data-label="Sembol" className="font-semibold">{p.symbolName}</td>
+            <td data-label="Yön" className={p.side === "LONG" ? "text-buy" : "text-sell"}>{p.side}</td>
+            <td data-label="Miktar" className="font-mono">{p.quantity}</td>
+            <td data-label="Giriş" className="font-mono">{formatNumber(p.entryPrice, priceDecimals(p.entryPrice))}</td>
+            <td data-label="Güncel" className="font-mono">{p.currentPrice ? formatNumber(p.currentPrice, priceDecimals(p.currentPrice)) : "--"}</td>
+            <td data-label="Kâr/Zarar" className={cn("font-mono font-semibold", pnlClass(p.unrealizedPnl))}>
               {p.unrealizedPnl >= 0 ? "+" : ""}
               {formatCurrency(p.unrealizedPnl)}
             </td>
             {showLiq && (
-              <td className="font-mono text-warning" data-testid="liq-price">
-                {p.liquidationPx ? formatNumber(p.liquidationPx, 5) : "--"}
+              <td data-label="Likidasyon" className="font-mono text-warning" data-testid="liq-price">
+                {p.liquidationPx ? formatNumber(p.liquidationPx, priceDecimals(p.liquidationPx)) : "--"}
               </td>
             )}
             {showFunding && (
-              <td className="font-mono" data-testid="funding">
+              <td data-label="Funding" className="font-mono" data-testid="funding">
                 {p.fundingSinceOpen !== undefined ? formatCurrency(p.fundingSinceOpen) : "--"}
               </td>
             )}
             {showMargin && (
-              <td className="capitalize" data-testid="margin-mode">
+              <td data-label="Teminat" className="capitalize" data-testid="margin-mode">
                 {p.marginMode ?? "--"}
                 {p.leverage ? ` ${p.leverage}x` : ""}
               </td>
             )}
-            <td className="font-mono text-sell">
-              {p.stopLoss ? formatNumber(p.stopLoss, 5) : "--"}
+            <td data-label="Zarar durdur" className="font-mono text-sell">
+              {p.stopLoss ? formatNumber(p.stopLoss, priceDecimals(p.stopLoss)) : "--"}
             </td>
-            <td className="font-mono text-buy">
-              {p.takeProfit ? formatNumber(p.takeProfit, 5) : "--"}
+            <td data-label="Kâr al" className="font-mono text-buy">
+              {p.takeProfit ? formatNumber(p.takeProfit, priceDecimals(p.takeProfit)) : "--"}
             </td>
-            <td className="text-muted-foreground">{formatDate(p.openedAt)}</td>
-            <td>
+            <td data-label="Zaman" className="text-muted-foreground">{formatDate(p.openedAt)}</td>
+            <td className="rv-actions">
               {partialCloseId === p.id ? (
                 <div className="flex items-center gap-1">
                   <input
@@ -189,7 +189,7 @@ export function PositionsTable({
                       }}
                       className="px-1.5 py-0.5 text-[10px] rounded bg-accent/20 text-accent hover:bg-accent/30"
                     >
-                      Modify
+                      Düzenle
                     </button>
                   )}
                   {onPartialClose && (
@@ -200,9 +200,9 @@ export function PositionsTable({
                         setPartialQty("");
                       }}
                       className="px-1.5 py-0.5 text-[10px] rounded bg-warning/20 text-warning hover:bg-warning/30 flex items-center gap-0.5"
-                      title="Partial Close"
+                      title="Kısmi kapatma"
                     >
-                      <Scissors className="h-2.5 w-2.5" /> Partial
+                      <Scissors className="h-2.5 w-2.5" /> Kısmi
                     </button>
                   )}
                   <button
@@ -212,7 +212,7 @@ export function PositionsTable({
                     }}
                     className="px-1.5 py-0.5 text-[10px] rounded bg-destructive/20 text-destructive hover:bg-destructive/30"
                   >
-                    Close
+                    Kapat
                   </button>
                 </div>
               )}

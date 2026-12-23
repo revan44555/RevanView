@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MobileWorkspaceDock } from "./MobileWorkspaceDock.tsx";
@@ -9,17 +8,6 @@ const watchlist = (close: () => void) => (
 const trade = (close: () => void) => (
   <button type="button" onClick={close}>Submit order</button>
 );
-
-const BacktestFixture = () => {
-  const [runs, setRuns] = useState(0);
-  return (
-    <div>
-      <span>Backtest workspace content</span>
-      <span>Runs: {runs}</span>
-      <button type="button" onClick={() => setRuns((value) => value + 1)}>Increment runs</button>
-    </div>
-  );
-};
 
 function renderDock(props: Partial<Parameters<typeof MobileWorkspaceDock>[0]> = {}) {
   return render(
@@ -97,22 +85,6 @@ describe("MobileWorkspaceDock", () => {
     renderDock();
     fireEvent.click(screen.getByRole("button", { name: "Daha" }));
     expect(screen.queryByRole("button", { name: "Haberler" })).toBeNull();
-  });
-
-  it("opens the full-screen Strategy Tester directly and preserves its state when closed", () => {
-    renderDock({ backtest: <BacktestFixture /> });
-    fireEvent.click(screen.getByRole("button", { name: "Backtest" }));
-    const dialog = screen.getByRole("dialog", { name: "Strategy Tester" });
-    expect(dialog).toHaveTextContent("Backtest workspace content");
-    expect(dialog.className).toContain("top-0");
-    expect(screen.getByRole("button", { name: "Backtest" })).toHaveAttribute("aria-controls", "mobile-backtest-panel");
-
-    fireEvent.click(screen.getByRole("button", { name: "Increment runs" }));
-    fireEvent.click(screen.getByRole("button", { name: "Backtest" }));
-    expect(screen.queryByRole("dialog", { name: "Strategy Tester" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Backtest" }));
-    expect(screen.getByRole("dialog", { name: "Strategy Tester" })).toHaveTextContent("Runs: 1");
   });
 
   it("orders the bottom navigation Watchlist, Chart, Pozisyon, Daha", () => {
