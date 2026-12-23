@@ -1,7 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import {
+  CandlestickSeries,
   type CandlestickData,
+  createSeriesMarkers,
+  createTextWatermark,
+  HistogramSeries,
   type HistogramData,
   ColorType,
   CrosshairMode,
@@ -31,6 +35,7 @@ import {
 } from "../../lib/chart-plugins/drawing-tools/line-alerts.ts";
 import { DrawingToolsManager } from "../../lib/chart-plugins/drawing-tools/manager.ts";
 import type { IndicatorType } from "../../lib/indicators.ts";
+import { useChartStyleSeries } from "./chart-style.ts";
 import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
@@ -528,16 +533,14 @@ export function ChartPanel({
     return () => chart.unsubscribeClick(click);
   }, [onPickBar, chartEpoch]);
 
+  useChartStyleSeries(chartRef, candleSeriesRef, chartEpoch, colors, chartPrefs);
+
   useIndicators(chartRef, candleSeriesRef, chartData, activeIndicators, isDark);
 
   // ── Replay trade event markers ─────────────────────────────
   useEffect(() => {
     const series = candleSeriesRef.current;
-    if (!series) return;
-    if (!replayTradeEvents || replayTradeEvents.length === 0) {
-      series.setMarkers([]);
-      return;
-    }
+    if (!series || !replayTradeEvents || replayTradeEvents.length === 0) return;
     const markers: SeriesMarker<Time>[] = [];
     for (const ev of replayTradeEvents) {
       const marker = buildReplayMarker(ev, timeframe);
@@ -545,9 +548,13 @@ export function ChartPanel({
     }
     // lightweight-charts requires markers sorted by time ascending
     markers.sort((a, b) => (a.time as number) - (b.time as number));
-    series.setMarkers(markers);
+    const plugin = createSeriesMarkers(series, markers);
     return () => {
-      series.setMarkers([]);
+      try {
+        plugin.detach();
+      } catch {
+        /* the chart is already gone */
+      }
     };
   }, [replayTradeEvents, timeframe]);
 
@@ -623,14 +630,6 @@ export function ChartPanel({
         fixRightEdge: false,
         borderVisible: true,
       },
-      watermark: {
-        visible: false,
-        text: selectedSymbol,
-        fontSize: 56,
-        color: colors.watermark,
-        horzAlign: "center",
-        vertAlign: "center",
-      },
       handleScroll: {
         mouseWheel: true,
         pressedMouseMove: true,
@@ -647,7 +646,7 @@ export function ChartPanel({
 
     chartRef.current = chart;
 
-    const candleSeries = chart.addCandlestickSeries({
+    const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: "rgba(0,0,0,0)", // AXIN: hollow rising candles
       downColor: colors.down,
       borderUpColor: colors.up,
@@ -674,7 +673,7 @@ export function ChartPanel({
     candleSeriesRef.current = candleSeries;
 
     // Volume histogram at the bottom of the chart
-    const volumeSeries = chart.addHistogramSeries({
+    const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "volume" },
       priceScaleId: "volume",
       // Without these the hidden volume scale leaves a stray "0" tag on the axis.
@@ -829,16 +828,21 @@ export function ChartPanel({
 
   // Update watermark text when symbol changes (visibility comes from settings)
   useEffect(() => {
-    chartRef.current?.applyOptions({
-      watermark: {
-        visible: chartPrefs.showWatermark,
-        text: selectedSymbol,
-        fontSize: 56,
-        color: colors.watermark,
-        horzAlign: "center",
-        vertAlign: "center",
-      },
+    const pane = chartRef.current?.panes()[0];
+    if (!pane) return;
+    const mark = createTextWatermark(pane, {
+      visible: chartPrefs.showWatermark,
+      horzAlign: "center",
+      vertAlign: "center",
+      lines: [{ text: selectedSymbol, color: colors.watermark, fontSize: 56 }],
     });
+    return () => {
+      try {
+        mark.detach();
+      } catch {
+        /* the chart is already gone */
+      }
+    };
   }, [selectedSymbol, colors.watermark, chartPrefs.showWatermark, chartEpoch]);
 
   // ── Live appearance settings (no chart recreation) ──

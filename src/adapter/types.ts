@@ -58,7 +58,23 @@ export type MarketEvent =
       timestamp: number;
     };
 
+/** One pair a feed could add to the terminal. */
+export interface CatalogEntry {
+  name: string;
+  /** Last price and 24h figures, when the feed knows them. */
+  price?: number;
+  changePct?: number;
+  volume?: number;
+}
+
 export interface MarketDataSource {
+  /** Pairs beyond getSymbols() that the user can add at run time. */
+  catalog?: {
+    list(): Promise<CatalogEntry[]>;
+    /** Resolves once getSymbols() includes the pair. */
+    add(name: string): Promise<void>;
+  };
+
   /** Instruments the terminal may chart and trade. */
   getSymbols(): Promise<Symbol[]>;
 

@@ -1,6 +1,7 @@
 import {
   ArrowDownRight,
   ArrowRight,
+  Diff,
   ArrowUpRight,
   Circle,
   Equal,
@@ -45,14 +46,14 @@ const GROUPS: ToolGroup[] = [
   {
     id: "lines",
     icon: TrendingUp,
-    label: "Lines",
+    label: "Çizgiler",
     tools: [
-      { tool: "trendline", icon: TrendingUp, label: "Trend Line" },
-      { tool: "ray", icon: MoveUpRight, label: "Ray" },
-      { tool: "extended", icon: Spline, label: "Extended Line" },
-      { tool: "horizontal", icon: Minus, label: "Horizontal Line" },
-      { tool: "vertical", icon: MoveVertical, label: "Vertical Line" },
-      { tool: "channel", icon: Equal, label: "Parallel Channel" },
+      { tool: "trendline", icon: TrendingUp, label: "Trend çizgisi" },
+      { tool: "ray", icon: MoveUpRight, label: "Işın" },
+      { tool: "extended", icon: Spline, label: "Uzatılmış çizgi" },
+      { tool: "horizontal", icon: Minus, label: "Yatay çizgi" },
+      { tool: "vertical", icon: MoveVertical, label: "Dikey çizgi" },
+      { tool: "channel", icon: Equal, label: "Paralel kanal" },
     ],
   },
   {
@@ -60,32 +61,32 @@ const GROUPS: ToolGroup[] = [
     icon: Layers,
     label: "Fibonacci",
     tools: [
-      { tool: "fibonacci", icon: Layers, label: "Fib Retracement" },
-      { tool: "fibextension", icon: Layers3, label: "Fib Extension" },
+      { tool: "fibonacci", icon: Layers, label: "Fib düzeltme" },
+      { tool: "fibextension", icon: Layers3, label: "Fib uzatma" },
     ],
   },
   {
     id: "shapes",
     icon: Square,
-    label: "Shapes",
+    label: "Şekiller",
     tools: [
-      { tool: "rectangle", icon: Square, label: "Rectangle" },
-      { tool: "ellipse", icon: Circle, label: "Ellipse" },
-      { tool: "triangle", icon: Triangle, label: "Triangle" },
-      { tool: "arrow", icon: ArrowRight, label: "Arrow" },
+      { tool: "rectangle", icon: Square, label: "Dikdörtgen (kare)" },
+      { tool: "ellipse", icon: Circle, label: "Elips" },
+      { tool: "triangle", icon: Triangle, label: "Üçgen" },
+      { tool: "arrow", icon: ArrowRight, label: "Ok" },
     ],
   },
   {
     id: "trade",
-    icon: ArrowUpRight,
-    label: "Trade",
+    icon: Diff,
+    label: "Long / Short ve ölçüm",
     tools: [
-      { tool: "long-position", icon: ArrowUpRight, label: "Long Position" },
-      { tool: "short-position", icon: ArrowDownRight, label: "Short Position" },
-      { tool: "measure", icon: Ruler, label: "Measure" },
+      { tool: "long-position", icon: ArrowUpRight, label: "Long pozisyon" },
+      { tool: "short-position", icon: ArrowDownRight, label: "Short pozisyon" },
+      { tool: "measure", icon: Ruler, label: "Ölçüm cetveli" },
     ],
   },
-  { id: "text", icon: Type, label: "Text", tools: [{ tool: "text", icon: Type, label: "Text" }] },
+  { id: "text", icon: Type, label: "Yazı", tools: [{ tool: "text", icon: Type, label: "Yazı" }] },
 ];
 
 function RailButton({

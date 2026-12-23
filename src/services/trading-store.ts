@@ -3,7 +3,6 @@ import { api } from "./api.ts";
 import { wsClient } from "./ws.ts";
 import type { Account, Order, Position, Symbol } from "./schemas.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
-import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
 
 // ── Trading Store ───────────────────────────────────────────
 interface CandleBar {
@@ -190,11 +189,11 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   loadSymbols: async () => {
     const symbols = await api.getSymbols();
     set({ symbols });
-    // Hyperliquid has no demo "BTCUSD": land on a real market (prefer BTC) once symbols load.
-    if (isHyperliquidMode() && symbols.length > 0) {
+    // Feeds name their markets differently: land on a real one (prefer BTC) once symbols load.
+    if (symbols.length > 0) {
       const cur = get().selectedSymbol;
       if (!symbols.some((x) => x.name === cur)) {
-        const pick = symbols.find((x) => x.name === "BTC") ?? symbols[0];
+        const pick = symbols.find((x) => x.name === "BTC" || x.name === "BTCUSDT") ?? symbols[0];
         if (pick) get().setSelectedSymbol(pick.name);
       }
     }

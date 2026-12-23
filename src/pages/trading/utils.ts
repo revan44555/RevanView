@@ -10,7 +10,9 @@ export function getPipDigits(
 ): number {
   const symbolDecimals = _symbolNameDecimals(symbolName);
   if (symbolInfo?.tickSize) {
-    const s = String(symbolInfo.tickSize);
+    // String() writes very small ticks as "1e-8", which has no decimal point.
+    const tick = Number(symbolInfo.tickSize);
+    const s = tick < 1e-6 ? tick.toFixed(10).replace(/0+$/, "") : String(symbolInfo.tickSize);
     const tickDecimals = s.includes(".")
       ? s.split(".")[1]!.replace(/0+$/, "").length || s.split(".")[1]!.length
       : 0;

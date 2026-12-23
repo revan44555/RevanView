@@ -1,9 +1,10 @@
+import { ChartStylePicker } from "../../components/axin/ChartStylePicker.tsx";
 import { useState, type ReactNode } from "react";
-import { Activity, BookOpen, ChartNoAxesCombined, ChevronLeft, Code2, Ellipsis, Globe, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, CandlestickChart, BookOpen, ChartNoAxesCombined, ChevronLeft, Code2, Ellipsis, Globe, List, Newspaper, Wallet, X } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "analysis";
+type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "analysis" | "style";
 type ExtraSheet = "journal" | "calendar" | "script";
 type MobileSheet = CoreSheet | ExtraSheet;
 type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
@@ -41,6 +42,7 @@ const TITLES: Record<MobileSheet, string> = {
   indicators: "Göstergeler",
   news: "Haberler",
   analysis: "Analiz merkezi",
+  style: "Grafik türü",
   journal: "Günlük",
   calendar: "Takvim",
   script: "Pine Editör",
@@ -69,7 +71,7 @@ export function MobileWorkspaceDock({
 
   const close = () => setActiveSheet(null);
   const inMore = activeSheet === "news" || extras.some((e) => e.id === activeSheet);
-  const parent: MobileSheet | null = activeSheet === "indicators" ? "analysis" : inMore ? "more" : null;
+  const parent: MobileSheet | null = activeSheet === "indicators" || activeSheet === "style" ? "analysis" : inMore ? "more" : null;
 
   return (
     <div className="md:hidden">
@@ -164,6 +166,10 @@ export function MobileWorkspaceDock({
                   <Activity className="h-6 w-6" />
                   Göstergeler
                 </button>
+                <button type="button" onClick={() => setActiveSheet("style")} className={TILE}>
+                  <CandlestickChart className="h-6 w-6" />
+                  Grafik türü
+                </button>
                 {tools.map(({ label, icon: Icon, run }) => (
                   <button key={label} type="button" onClick={() => { close(); run(); }} className={TILE}>
                     <Icon className="h-6 w-6" />
@@ -172,6 +178,8 @@ export function MobileWorkspaceDock({
                 ))}
               </div>
             )}
+
+            {activeSheet === "style" && <div className="min-h-0 flex-1 overflow-y-auto"><ChartStylePicker /></div>}
 
             {activeSheet === "more" && (
               <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3">

@@ -15,9 +15,9 @@ const KLINE: BinanceKline = [
 
 describe("binance symbol mapping", () => {
   it("maps display names to Binance pairs and back", () => {
-    expect(toBinancePair("BTCUSD")).toBe("BTCUSDT");
-    expect(fromBinancePair("BTCUSDT")).toBe("BTCUSD");
-    expect(fromBinancePair("btcusdt")).toBe("BTCUSD");
+    expect(toBinancePair("BTCUSDT")).toBe("BTCUSDT");
+    expect(fromBinancePair("BTCUSDT")).toBe("BTCUSDT");
+    expect(fromBinancePair("btcusdt")).toBe("BTCUSDT");
   });
 
   it("returns null for an unknown symbol instead of guessing", () => {
@@ -45,7 +45,7 @@ describe("klineToCandle", () => {
 
 describe("buildKlineUrl", () => {
   it("passes the paging window through", () => {
-    const url = buildKlineUrl({ symbol: "ETHUSD", timeframe: "1h", fromMs: 1000, toMs: 2000 })!;
+    const url = buildKlineUrl({ symbol: "ETHUSDT", timeframe: "1h", fromMs: 1000, toMs: 2000 })!;
     expect(url).toContain("symbol=ETHUSDT");
     expect(url).toContain("interval=1h");
     expect(url).toContain("startTime=1000");
@@ -54,20 +54,20 @@ describe("buildKlineUrl", () => {
   });
 
   it("clamps limit to the 1000-bar API cap", () => {
-    expect(buildKlineUrl({ symbol: "BTCUSD", timeframe: "1m", limit: 99_999 })).toContain(
+    expect(buildKlineUrl({ symbol: "BTCUSDT", timeframe: "1m", limit: 99_999 })).toContain(
       "limit=1000",
     );
   });
 
   it("refuses unknown symbols and intervals", () => {
     expect(buildKlineUrl({ symbol: "NOPE", timeframe: "1m" })).toBeNull();
-    expect(buildKlineUrl({ symbol: "BTCUSD", timeframe: "7s" })).toBeNull();
+    expect(buildKlineUrl({ symbol: "BTCUSDT", timeframe: "7s" })).toBeNull();
   });
 });
 
 describe("buildStreamUrl", () => {
   it("builds a combined book-ticker stream", () => {
-    expect(buildStreamUrl(["BTCUSD", "ETHUSD"])).toBe(
+    expect(buildStreamUrl(["BTCUSDT", "ETHUSDT"])).toBe(
       "wss://stream.binance.com:9443/stream?streams=btcusdt@bookTicker/ethusdt@bookTicker",
     );
   });
@@ -80,8 +80,8 @@ describe("createBinanceMarketData", () => {
       json: async () => [KLINE],
     }) as unknown as typeof fetch;
 
-    const source = createBinanceMarketData({ symbols: ["BTCUSD"], fetchImpl });
-    const candles = await source.getCandles({ symbol: "BTCUSD", timeframe: "1m", limit: 1 });
+    const source = createBinanceMarketData({ symbols: ["BTCUSDT"], fetchImpl });
+    const candles = await source.getCandles({ symbol: "BTCUSDT", timeframe: "1m", limit: 1 });
 
     expect(candles).toHaveLength(1);
     expect(candles[0]?.close).toBe(42_050.25);
@@ -94,16 +94,16 @@ describe("createBinanceMarketData", () => {
       statusText: "I'm a teapot",
     }) as unknown as typeof fetch;
 
-    const source = createBinanceMarketData({ symbols: ["BTCUSD"], fetchImpl });
+    const source = createBinanceMarketData({ symbols: ["BTCUSDT"], fetchImpl });
     await expect(
-      source.getCandles({ symbol: "BTCUSD", timeframe: "1m" }),
+      source.getCandles({ symbol: "BTCUSDT", timeframe: "1m" }),
     ).rejects.toThrow(/418/);
   });
 
   it("reports only the symbols it was configured with", async () => {
-    const source = createBinanceMarketData({ symbols: ["BTCUSD", "ETHUSD"] });
+    const source = createBinanceMarketData({ symbols: ["BTCUSDT", "ETHUSDT"] });
     const symbols = await source.getSymbols();
-    expect(symbols.map((s) => s.name)).toEqual(["BTCUSD", "ETHUSD"]);
+    expect(symbols.map((s) => s.name)).toEqual(["BTCUSDT", "ETHUSDT"]);
     for (const s of symbols) expect(s.tickSize).toBeGreaterThan(0);
   });
 
@@ -121,7 +121,7 @@ describe("createBinanceMarketData", () => {
     }
 
     const source = createBinanceMarketData({
-      symbols: ["BTCUSD"],
+      symbols: ["BTCUSDT"],
       webSocketImpl: FakeSocket as unknown as typeof WebSocket,
     });
 
@@ -134,7 +134,7 @@ describe("createBinanceMarketData", () => {
       data: JSON.stringify({ stream: "btcusdt@bookTicker", data: { s: "BTCUSDT", b: "100.5", a: "100.7" } }),
     });
     expect(seen).toEqual([
-      { type: "tick", symbol: "BTCUSD", bid: 100.5, ask: 100.7, timestamp: expect.any(Number) },
+      { type: "tick", symbol: "BTCUSDT", bid: 100.5, ask: 100.7, timestamp: expect.any(Number) },
     ]);
 
     unsubscribe();
@@ -157,7 +157,7 @@ describe("createBinanceMarketData", () => {
       }
     }
     const source = createBinanceMarketData({
-      symbols: ["BTCUSD"],
+      symbols: ["BTCUSDT"],
       webSocketImpl: FakeSocket as unknown as typeof WebSocket,
     });
     source.subscribe(() => {});
@@ -181,7 +181,7 @@ describe("createBinanceMarketData", () => {
       }
 
       const source = createBinanceMarketData({
-        symbols: ["BTCUSD"],
+        symbols: ["BTCUSDT"],
         webSocketImpl: FakeSocket as unknown as typeof WebSocket,
       });
       source.onConnectionChange?.(() => {});
@@ -215,7 +215,7 @@ describe("createBinanceMarketData", () => {
       }
     }
     const source = createBinanceMarketData({
-      symbols: ["BTCUSD"],
+      symbols: ["BTCUSDT"],
       webSocketImpl: FakeSocket as unknown as typeof WebSocket,
     });
 
@@ -226,5 +226,34 @@ describe("createBinanceMarketData", () => {
     source.disconnect?.();
 
     expect(states).toEqual(["disconnected", "connecting", "connected", "disconnected"]);
+  });
+});
+
+describe("catalog", () => {
+  it("lists traded USDT pairs by volume and adds one with its own price step", async () => {
+    const answers: Record<string, unknown> = {
+      "ticker/24hr": [
+        { symbol: "AAAUSDT", openPrice: "1", lastPrice: "2", quoteVolume: "5", count: 3 },
+        { symbol: "WIFUSDT", openPrice: "2", lastPrice: "1", quoteVolume: "9", count: 3 },
+        { symbol: "OLDUSDT", openPrice: "1", lastPrice: "1", quoteVolume: "99", count: 0 },
+        { symbol: "ETHBTC", openPrice: "1", lastPrice: "1", quoteVolume: "99", count: 3 },
+      ],
+      exchangeInfo: { symbols: [{ filters: [{ filterType: "PRICE_FILTER", tickSize: "0.00100000" }] }] },
+    };
+    const fetchImpl = (async (url: string) => {
+      const key = Object.keys(answers).find((k) => url.includes(k));
+      return { ok: true, json: async () => (key ? answers[key] : []) };
+    }) as unknown as typeof fetch;
+    const data = createBinanceMarketData({ symbols: ["BTCUSDT"], fetchImpl });
+
+    const list = await data.catalog!.list();
+    expect(list.map((e) => e.name)).toEqual(["WIFUSDT", "AAAUSDT"]);
+    expect(list[0]!.changePct).toBe(-50);
+
+    await data.catalog!.add("WIFUSDT");
+    const added = (await data.getSymbols()).find((s) => s.name === "WIFUSDT");
+    expect(added?.tickSize).toBe(0.001);
+    await expect(data.catalog!.add("../x")).rejects.toThrow("Not a USDT pair");
+    localStorage.clear();
   });
 });

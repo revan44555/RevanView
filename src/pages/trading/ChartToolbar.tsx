@@ -1,3 +1,4 @@
+import { CHART_TYPES, SCALE_MODES, setChartStyle, useChartStyle, type ChartType, type ScaleMode } from "./chart-style.ts";
 import { isTradingViewAllowed } from "../../components/TradingViewWidgets.tsx";
 import { ArrowUpDown, BarChart3, ChevronDown, History, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -15,6 +16,22 @@ import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { DrawingToolsDropdown, PluginsDropdown } from "./ChartToolbarMenus.tsx";
+
+/** Desktop counterpart of the phone's "Grafik türü" sheet. */
+function ChartStyleSelects() {
+  const { type, scale } = useChartStyle();
+  const box = "rounded-md bg-transparent px-1 py-1 text-xs text-muted-foreground hover:bg-secondary/80 hover:text-foreground [&>option]:bg-background";
+  return (
+    <div className="ml-1 hidden shrink-0 items-center md:flex">
+      <select aria-label="Grafik türü" title="Grafik türü" value={type} onChange={(e) => setChartStyle({ type: e.target.value as ChartType })} className={box}>
+        {CHART_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+      </select>
+      <select aria-label="Fiyat ölçeği" title="Fiyat ölçeği" value={scale} onChange={(e) => setChartStyle({ scale: e.target.value as ScaleMode })} className={box}>
+        {SCALE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+      </select>
+    </div>
+  );
+}
 
 export interface ChartToolbarProps {
   selectedSymbol: string;
@@ -248,6 +265,8 @@ export function ChartToolbar({
           </button>
         ))}
       </div>
+
+      <ChartStyleSelects />
 
       {/* Session replay controls — disabled until the feature is QA'd */}
       {REPLAY_ENABLED && replayAccountId != null && (

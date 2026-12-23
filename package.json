@@ -34,7 +34,8 @@
     "CHANGELOG.md"
   ],
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./src/services/migrate-usdt.ts"
   ],
   "module": "./dist-lib/index.js",
   "types": "./dist-lib/index.d.ts",
@@ -90,8 +91,9 @@
     "@tanstack/react-query": "^5.90.21",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "cryptocurrency-icons": "^0.18.1",
     "fancy-canvas": "^2.1.0",
-    "lightweight-charts": "^4.2.0",
+    "lightweight-charts": "~5.2.0",
     "lucide-react": "^0.575.0",
     "tailwind-merge": "^3.5.0",
     "viem": "^2.57.17",

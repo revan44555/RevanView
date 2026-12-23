@@ -1,3 +1,5 @@
+// First: renames saved symbols before anything reads them.
+import "./services/migrate-usdt.ts";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { safeSession } from "./lib/safe-storage.ts";

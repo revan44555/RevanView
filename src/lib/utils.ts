@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 
 /** Decimals that suit the size of a price: 63,754.84 for BTC, 0.17334 for ADA. */
 export function priceDecimals(value: number): number {
-  return Math.abs(value) >= 100 ? 2 : Math.abs(value) >= 10 ? 3 : 5;
+  return Math.abs(value) >= 100 ? 2 : Math.abs(value) >= 10 ? 3 : Math.abs(value) >= 0.01 || value === 0 ? 5 : 8;
 }
 
 export function formatCurrency(value: number, decimals = 2): string {

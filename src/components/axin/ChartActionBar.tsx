@@ -3,6 +3,7 @@ import { useTerminal } from "../../terminal/use-terminal.ts";
 import { TIMEFRAMES, type Timeframe } from "../../pages/trading/constants.ts";
 import { BAR_SPEEDS, REPLAY_QUANTITIES, type BarReplay } from "../../pages/trading/use-bar-replay.ts";
 import { sendChartCommand } from "../../lib/chart-events.ts";
+import { SymbolIcon } from "./SymbolIcon.tsx";
 import { cn, formatCurrency } from "../../lib/utils.ts";
 
 const button = "flex h-12 min-w-11 items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary disabled:opacity-35";
@@ -61,11 +62,11 @@ export function ChartActionBar({ replay, onSymbol, onTrade, onAnalysis }: {
   return (
     <div className="flex h-12 items-center px-1">
       <button type="button" onClick={onSymbol} aria-label="Ara veya komut ver" className={cn(button, "text-[15px] font-bold")}>
-        <span className={cn("h-1.5 w-1.5 rounded-full", isFeedConnected ? "bg-buy" : "bg-sell")} title={isFeedConnected ? "Canlı" : "Bağlantı yok"} />
+        <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
         {selectedSymbol}
         <ChevronDown className="h-3 w-3 opacity-60" />
       </button>
-      <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 rounded-lg bg-transparent px-1 text-[15px] font-semibold text-copper">
+      <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 min-w-[4.25rem] rounded-lg bg-transparent px-1 text-[15px] font-semibold text-copper">
         {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
       </select>
       <span className="flex-1" />

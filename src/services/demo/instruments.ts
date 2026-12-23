@@ -35,6 +35,13 @@ export const DEMO_SYMBOLS: Symbol[] = [
 
 export const DEMO_SYMBOL_NAMES = DEMO_SYMBOLS.map((s) => s.name);
 
+// Pairs a live feed adds on top of the bundled six, so the paper engine can trade them.
+const extra = new Map<string, Symbol>();
+
+export function registerDemoSymbols(symbols: readonly Symbol[]): void {
+  for (const symbol of symbols) extra.set(symbol.name, symbol);
+}
+
 export function getDemoSymbol(name: string): Symbol | undefined {
-  return DEMO_SYMBOLS.find((s) => s.name === name);
+  return DEMO_SYMBOLS.find((s) => s.name === name) ?? extra.get(name);
 }
