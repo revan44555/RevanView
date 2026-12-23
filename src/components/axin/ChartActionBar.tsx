@@ -6,7 +6,7 @@ import { sendChartCommand } from "../../lib/chart-events.ts";
 import { SymbolIcon } from "./SymbolIcon.tsx";
 import { cn, formatCurrency } from "../../lib/utils.ts";
 
-const tool = "flex h-12 w-9 shrink-0 items-center justify-center rounded-lg active:bg-secondary disabled:opacity-35";
+const tool = "flex h-12 w-11 shrink-0 items-center justify-center rounded-lg active:bg-secondary disabled:opacity-35";
 const button = "flex h-12 min-w-11 items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary disabled:opacity-35";
 
 /**
@@ -60,23 +60,27 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
     );
   }
   return (
-    <div className="flex h-12 items-center justify-between pl-1.5 pr-0.5">
-      <span className="flex shrink-0 items-center gap-1 text-[13px] font-bold">
-        <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
-        <span className="max-w-[7.5rem] truncate">{selectedSymbol}</span>
-      </span>
-      <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 w-11 shrink-0 appearance-none rounded-lg bg-transparent !px-0 text-center text-sm font-semibold text-foreground">
-        {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
-      </select>
-      <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
-      <button type="button" aria-label="İşlem" onClick={onTrade} className={cn(tool, "w-11")}>
-        <span className="flex h-7 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>
-      </button>
-      <button type="button" aria-label="Analiz merkezi" onClick={onAnalysis} className={tool}><Ellipsis className="h-5 w-5" /></button>
-      <span className="flex border-l border-border">
+    // As on TradingView: one full-width row of spaced controls, with undo and
+    // redo just past the right edge, a swipe away.
+    <div className="no-scrollbar flex h-12 snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
+      <div className="flex w-full shrink-0 snap-start items-center justify-between pl-3 pr-2">
+        <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold">
+          <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
+          <span className="max-w-[8rem] truncate">{selectedSymbol}</span>
+        </span>
+        <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 w-11 shrink-0 appearance-none rounded-lg bg-transparent !px-0 text-center text-sm font-semibold text-foreground">
+          {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
+        </select>
+        <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
+        <button type="button" aria-label="İşlem" onClick={onTrade} className={tool}>
+          <span className="flex h-7 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>
+        </button>
+        <button type="button" aria-label="Analiz merkezi" onClick={onAnalysis} className={tool}><Ellipsis className="h-5 w-5" /></button>
+      </div>
+      <div className="flex shrink-0 snap-end items-center gap-3 border-l border-border px-3">
         <button type="button" aria-label="Geri al" onClick={undoDrawing} disabled={!canUndoDrawing} className={tool}><Undo2 className="h-5 w-5" /></button>
         <button type="button" aria-label="İleri al" onClick={redoDrawing} disabled={!canRedoDrawing} className={tool}><Redo2 className="h-5 w-5" /></button>
-      </span>
+      </div>
     </div>
   );
 }
