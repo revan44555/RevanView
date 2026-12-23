@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronDown, Ellipsis, Pause, PencilLine, Play, RotateCcw, SkipForward, Undo2, X } from "lucide-react";
+import { ArrowUpDown, Ellipsis, Pause, PencilLine, Play, Redo2, RotateCcw, SkipForward, Undo2, X } from "lucide-react";
 import { useTerminal } from "../../terminal/use-terminal.ts";
 import { TIMEFRAMES, type Timeframe } from "../../pages/trading/constants.ts";
 import { BAR_SPEEDS, REPLAY_QUANTITIES, type BarReplay } from "../../pages/trading/use-bar-replay.ts";
@@ -6,19 +6,19 @@ import { sendChartCommand } from "../../lib/chart-events.ts";
 import { SymbolIcon } from "./SymbolIcon.tsx";
 import { cn, formatCurrency } from "../../lib/utils.ts";
 
+const tool = "flex h-12 w-9 shrink-0 items-center justify-center rounded-lg active:bg-secondary disabled:opacity-35";
 const button = "flex h-12 min-w-11 items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary disabled:opacity-35";
 
 /**
  * Phone toolbar under the chart: symbol, interval, draw, trade, analysis, undo.
  * While bar replay runs it turns into the replay controls.
  */
-export function ChartActionBar({ replay, onSymbol, onTrade, onAnalysis }: {
+export function ChartActionBar({ replay, onTrade, onAnalysis }: {
   replay: BarReplay;
-  onSymbol: () => void;
   onTrade: () => void;
   onAnalysis: () => void;
 }) {
-  const { selectedSymbol, timeframe, setTimeframe, undoDrawing, drawings, isFeedConnected } = useTerminal();
+  const { selectedSymbol, timeframe, setTimeframe, undoDrawing, redoDrawing, canUndoDrawing, canRedoDrawing, isFeedConnected } = useTerminal();
 
   if (replay.mode === "pick") {
     return (
@@ -60,23 +60,23 @@ export function ChartActionBar({ replay, onSymbol, onTrade, onAnalysis }: {
     );
   }
   return (
-    <div className="flex h-12 items-center px-1">
-      <button type="button" onClick={onSymbol} aria-label="Ara veya komut ver" className={cn(button, "text-[15px] font-bold")}>
+    <div className="flex h-12 items-center justify-between pl-1.5 pr-0.5">
+      <span className="flex shrink-0 items-center gap-1 text-[13px] font-bold">
         <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
-        {selectedSymbol}
-        <ChevronDown className="h-3 w-3 opacity-60" />
-      </button>
-      <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 min-w-[4.25rem] rounded-lg bg-transparent px-1 text-[15px] font-semibold text-copper">
+        <span className="max-w-[7.5rem] truncate">{selectedSymbol}</span>
+      </span>
+      <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 w-11 shrink-0 appearance-none rounded-lg bg-transparent !px-0 text-center text-sm font-semibold text-foreground">
         {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
       </select>
-      <span className="flex-1" />
-      <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={button}><PencilLine className="h-5 w-5" /></button>
-      <button type="button" aria-label="İşlem" onClick={onTrade} className={button}>
-        <span className="flex h-7 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>
+      <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
+      <button type="button" aria-label="İşlem" onClick={onTrade} className={cn(tool, "w-11")}>
+        <span className="flex h-7 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>
       </button>
-      <button type="button" aria-label="Analiz merkezi" onClick={onAnalysis} className={button}><Ellipsis className="h-5 w-5" /></button>
-      <span className="mx-0.5 h-6 w-px bg-border" />
-      <button type="button" aria-label="Geri al" onClick={undoDrawing} disabled={drawings.length === 0} className={button}><Undo2 className="h-5 w-5" /></button>
+      <button type="button" aria-label="Analiz merkezi" onClick={onAnalysis} className={tool}><Ellipsis className="h-5 w-5" /></button>
+      <span className="flex border-l border-border">
+        <button type="button" aria-label="Geri al" onClick={undoDrawing} disabled={!canUndoDrawing} className={tool}><Undo2 className="h-5 w-5" /></button>
+        <button type="button" aria-label="İleri al" onClick={redoDrawing} disabled={!canRedoDrawing} className={tool}><Redo2 className="h-5 w-5" /></button>
+      </span>
     </div>
   );
 }

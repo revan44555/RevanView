@@ -4,9 +4,9 @@ import { cn } from "../../lib/utils.ts";
 /** Chart type and price scale, as two rows of buttons. */
 export function ChartStylePicker() {
   const { type, scale } = useChartStyle();
-  const item = (on: boolean) => cn("min-h-12 rounded-xl px-2 text-sm font-medium", on ? "bg-primary text-primary-foreground" : "bg-secondary");
+  const item = (on: boolean) => cn("h-9 rounded-lg px-2 text-xs font-medium", on ? "bg-primary text-primary-foreground" : "bg-secondary");
   return (
-    <div lang="tr" className="space-y-4 p-3">
+    <div lang="tr" className="space-y-3 p-3">
       <div className="grid grid-cols-2 gap-2">
         {CHART_TYPES.map((t) => (
           <button key={t.id} type="button" aria-pressed={type === t.id} onClick={() => setChartStyle({ type: t.id as ChartType })} className={item(type === t.id)}>{t.label}</button>

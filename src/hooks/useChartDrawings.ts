@@ -40,6 +40,11 @@ export function useChartDrawings(symbol: string, timeframe: string) {
   const drawingsRef = useRef<DrawingLine[]>([]);
   const undoStackRef = useRef<HistoryOp[]>([]);
   const redoStackRef = useRef<HistoryOp[]>([]);
+  // The stacks are refs; this mirrors whether each has anything, for the buttons.
+  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const syncHistory = useCallback(() => {
+    setHistory({ canUndo: undoStackRef.current.length > 0, canRedo: redoStackRef.current.length > 0 });
+  }, []);
 
   // Drawings load per symbol and are shared across timeframes (TradingView
   // behavior) — switching TF keeps them in place with no refetch.
@@ -56,13 +61,14 @@ export function useChartDrawings(symbol: string, timeframe: string) {
         drawingsRef.current = sorted;
         undoStackRef.current = [];
         redoStackRef.current = [];
+        syncHistory();
         setLoaded({ symbol, list: sorted });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [symbol]);
+  }, [symbol, syncHistory]);
 
   // ── Primitive applies (state + ref mirror + server, no history) ──
 
@@ -89,7 +95,8 @@ export function useChartDrawings(symbol: string, timeframe: string) {
     undoStackRef.current.push(op);
     if (undoStackRef.current.length > HISTORY_LIMIT) undoStackRef.current.shift();
     redoStackRef.current = [];
-  }, []);
+    syncHistory();
+  }, [syncHistory]);
 
   // ── Public mutators (record history) ──
 
@@ -155,14 +162,16 @@ export function useChartDrawings(symbol: string, timeframe: string) {
     if (!op) return;
     revertOp(op);
     redoStackRef.current.push(op);
-  }, [revertOp]);
+    syncHistory();
+  }, [revertOp, syncHistory]);
 
   const redo = useCallback(() => {
     const op = redoStackRef.current.pop();
     if (!op) return;
     replayOp(op);
     undoStackRef.current.push(op);
-  }, [replayOp]);
+    syncHistory();
+  }, [replayOp, syncHistory]);
 
-  return { drawings, addDrawing, updateDrawing, removeDrawing, clearDrawings, undo, redo };
+  return { drawings, addDrawing, updateDrawing, removeDrawing, clearDrawings, undo, redo, ...history };
 }

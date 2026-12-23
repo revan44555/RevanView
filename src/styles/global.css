@@ -3,60 +3,60 @@
 @tailwind utilities;
 
 @layer base {
-  /* AXIN Mürekkep — warm near-black night theme */
+  /* Night theme: neutral black */
   :root {
-    --background: 38 25.0% 6.3%;
-    --foreground: 41 37.3% 90.0%;
-    --card: 36 21.7% 9.0%;
-    --card-foreground: 41 37.3% 90.0%;
+    --background: 0 0% 3%;
+    --foreground: 0 0% 93%;
+    --card: 0 0% 5%;
+    --card-foreground: 0 0% 93%;
     --primary: 29 72.6% 55.7%;
-    --primary-foreground: 38 25.0% 6.3%;
-    --secondary: 35 18.8% 12.5%;
-    --secondary-foreground: 41 37.3% 90.0%;
-    --muted: 35 18.8% 12.5%;
-    --muted-foreground: 40 14.6% 59.6%;
+    --primary-foreground: 0 0% 4%;
+    --secondary: 0 0% 11%;
+    --secondary-foreground: 0 0% 93%;
+    --muted: 0 0% 11%;
+    --muted-foreground: 0 0% 62%;
     --accent: 29 72.6% 55.7%;
-    --accent-foreground: 38 25.0% 6.3%;
+    --accent-foreground: 0 0% 4%;
     --destructive: 6 85.0% 66.1%;
-    --destructive-foreground: 38 25.0% 6.3%;
-    --border: 35 20.0% 16.7%;
-    --input: 35 18.8% 12.5%;
+    --destructive-foreground: 0 0% 4%;
+    --border: 0 0% 16%;
+    --input: 0 0% 11%;
     --ring: 29 72.6% 55.7%;
     --radius: 0.75rem;
     --success: 149 63.7% 55.7%;
     --warning: 29 72.6% 55.7%;
     --buy: 149 63.7% 55.7%;
     --sell: 6 85.0% 66.1%;
-    --panel-header: 36 21.7% 9.0%;
+    --panel-header: 0 0% 5%;
     --glow: 29 72.6% 55.7%;
     --copper: 29 72.6% 55.7%;
   }
 
-  /* AXIN Kağıt — warm ivory paper theme */
+  /* Day theme: neutral white */
   .light {
-    --background: 42 35.1% 92.7%;
-    --foreground: 39 28.0% 9.8%;
-    --card: 42 50.0% 96.1%;
-    --card-foreground: 39 28.0% 9.8%;
+    --background: 0 0% 96%;
+    --foreground: 0 0% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
     --primary: 26 66.3% 39.6%;
-    --primary-foreground: 42 50.0% 96.1%;
-    --secondary: 42 34.5% 88.6%;
-    --secondary-foreground: 39 28.0% 9.8%;
-    --muted: 42 34.5% 88.6%;
-    --muted-foreground: 40 14.0% 37.8%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 94%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 40%;
     --accent: 26 66.3% 39.6%;
-    --accent-foreground: 42 50.0% 96.1%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 4 60.7% 46.9%;
-    --destructive-foreground: 42 50.0% 96.1%;
-    --border: 42 29.7% 82.2%;
-    --input: 42 34.5% 88.6%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 87%;
+    --input: 0 0% 94%;
     --ring: 26 66.3% 39.6%;
     --radius: 0.75rem;
     --success: 150 61.8% 30.8%;
     --warning: 26 66.3% 39.6%;
     --buy: 150 61.8% 30.8%;
     --sell: 4 60.7% 46.9%;
-    --panel-header: 42 50.0% 96.1%;
+    --panel-header: 0 0% 100%;
     --glow: 26 66.3% 39.6%;
     --copper: 26 66.3% 39.6%;
   }
@@ -349,12 +349,12 @@
   /* Position and order tables become cards so no column or button is off screen. */
   .rv-cards thead { display: none; }
   .rv-cards, .rv-cards tbody { display: block; width: 100%; }
-  .rv-cards tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; border-bottom: 1px solid hsl(var(--border)); }
-  .rv-cards td { display: block; padding: 0; min-width: 0; font-size: 13px; }
-  .rv-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; color: hsl(var(--muted-foreground)); }
+  .rv-cards tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 6px; padding: 8px 12px; border-bottom: 1px solid hsl(var(--border)); }
+  .rv-cards td { display: block; padding: 0; min-width: 0; font-size: 12px; }
+  .rv-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 9px; color: hsl(var(--muted-foreground)); }
   .rv-cards td.rv-actions { grid-column: 1 / -1; }
   .rv-cards td.rv-actions > div { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-  .rv-cards td.rv-actions button { padding-inline: 14px; font-size: 13px; }
+  .rv-cards td.rv-actions button { height: 30px; min-height: 30px; padding-inline: 12px; font-size: 12px; }
 
   /* Room for the chart toolbar and the navigation, painted like the chart so no darker band shows. */
   .axin-canvas { padding: env(safe-area-inset-top, 0px) 0 calc(6.25rem + env(safe-area-inset-bottom, 0px)); gap: 0; background: hsl(var(--card)); }
@@ -368,3 +368,15 @@
   nav[aria-label="Mobil çalışma alanı"] button { flex-direction: row; min-height: 36px; gap: 4px; padding-block: 2px; }
   .axin-layoutbar, .axin-bidask, .axin-newsbtn { display: none !important; }
 }
+
+/* Watchlist wordmark: a slow band of accent colour flowing across the name. */
+.rv-brand {
+  background: linear-gradient(90deg, hsl(var(--foreground)) 35%, hsl(var(--primary)) 50%, hsl(var(--foreground)) 65%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rv-flow 3.5s linear infinite;
+}
+@keyframes rv-flow { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .rv-brand { animation: none; } }

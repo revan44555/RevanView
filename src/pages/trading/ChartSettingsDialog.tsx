@@ -48,7 +48,7 @@ const RESET_BY_TAB: Partial<Record<TabId, Partial<ChartPreferences>>> = {
   appearance: {
     showWicks: true,
     showCandleBorders: true,
-    showVolume: true,
+    showVolumeBars: false,
     showGrid: true,
     showWatermark: true,
     showCountdown: true,
@@ -220,8 +220,8 @@ function AppearanceTab({ prefs }: { prefs: ChartPreferences }) {
       <ToggleRow
         label="Volume"
         hint="Histogram at the bottom of the chart"
-        checked={prefs.showVolume}
-        onChange={(v) => set({ showVolume: v })}
+        checked={prefs.showVolumeBars}
+        onChange={(v) => set({ showVolumeBars: v })}
       />
       <ToggleRow
         label="Grid lines"

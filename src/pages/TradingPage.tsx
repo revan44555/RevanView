@@ -429,7 +429,7 @@ export function TradingPage() {
           />
         )}
         chartBar={(open) => (
-          <ChartActionBar replay={barReplay} onSymbol={() => setPaletteOpen(true)} onTrade={open.trade} onAnalysis={open.analysis} />
+          <ChartActionBar replay={barReplay} onTrade={open.trade} onAnalysis={open.analysis} />
         )}
         tools={[
           { label: "Çubuk Tekrarı", icon: Rewind, run: barReplay.start },
@@ -510,7 +510,7 @@ export function TradingPage() {
             />
           ),
         }))}
-        settings={<ThemeToggle label="Tema değiştir" className="min-h-14 w-full rounded-lg px-3 text-left" />}
+        settings={<ThemeToggle label="Tema değiştir" className="h-11 w-full px-3 text-left" />}
         news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
       />
 

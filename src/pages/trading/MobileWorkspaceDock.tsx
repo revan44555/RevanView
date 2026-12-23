@@ -1,6 +1,7 @@
 import { ChartStylePicker } from "../../components/axin/ChartStylePicker.tsx";
 import { useState, type ReactNode } from "react";
-import { Activity, CandlestickChart, BookOpen, ChartNoAxesCombined, ChevronLeft, Code2, Ellipsis, Globe, List, Newspaper, Wallet, X } from "lucide-react";
+import { Activity, CandlestickChart, BookOpen, ChartNoAxesCombined, ChevronLeft, ChevronRight, Code2, Ellipsis, Globe, List, Newspaper, Wallet } from "lucide-react";
+import { updateChartPreferences, useChartPreferences } from "../../hooks/useChartPreferences.ts";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
@@ -50,7 +51,17 @@ const TITLES: Record<MobileSheet, string> = {
 
 const EXTRA_ICONS = { journal: BookOpen, calendar: Globe, script: Code2 };
 
-const TILE = "flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-secondary px-2 text-center text-[13px] font-medium active:opacity-70";
+const GROUP = "divide-y divide-border overflow-hidden rounded-xl border border-border";
+
+function Row({ icon: Icon, label, onClick, chevron = false }: { icon: typeof List; label: string; onClick: () => void; chevron?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} className="flex h-11 w-full items-center gap-3 px-3 text-left text-sm active:bg-secondary">
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <span className="flex-1">{label}</span>
+      {chevron && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+    </button>
+  );
+}
 
 /** Full-screen page above the bottom navigation; dialogs (z-50) still open on top of it. */
 const PAGE = "fixed inset-x-0 top-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] landscape:bottom-[calc(2.5rem+env(safe-area-inset-bottom))] z-[45] flex flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top)] landscape:max-h-[calc(100dvh-2.75rem)]";
@@ -70,6 +81,7 @@ export function MobileWorkspaceDock({
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
   const close = () => setActiveSheet(null);
+  const prefs = useChartPreferences();
   const inMore = activeSheet === "news" || extras.some((e) => e.id === activeSheet);
   const parent: MobileSheet | null = activeSheet === "indicators" || activeSheet === "style" ? "analysis" : inMore ? "more" : null;
 
@@ -83,24 +95,15 @@ export function MobileWorkspaceDock({
             aria-label={TITLES[activeSheet]}
             className={PAGE}
           >
-            <header className="flex shrink-0 items-center justify-between border-b border-border py-1 pl-4 pr-2">
-              <div className="flex items-center gap-1">
-                {parent && (
-                  <button type="button" aria-label="Geri" onClick={() => setActiveSheet(parent)} className="-ml-3 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground">
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                )}
-                <h2 className="text-base font-semibold">{TITLES[activeSheet]}</h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Paneli kapat"
-                onClick={close}
-                className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </header>
+            {/* Top-level pages have no header: the bottom bar closes them. */}
+            {parent && (
+              <header lang="tr" className="flex shrink-0 items-center border-b border-border px-1">
+                <button type="button" aria-label="Geri" onClick={() => setActiveSheet(parent)} className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground">
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <h2 className="text-sm font-semibold">{TITLES[activeSheet]}</h2>
+              </header>
+            )}
 
             {activeSheet === "watchlist" && (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -114,6 +117,18 @@ export function MobileWorkspaceDock({
                   Göstergeye dokunarak grafiğe ekle veya kaldır.
                 </p>
                 <div className="space-y-2">
+                  <button
+                    type="button"
+                    aria-pressed={prefs.showVolumeBars}
+                    onClick={() => updateChartPreferences({ showVolumeBars: !prefs.showVolumeBars })}
+                    className="flex h-11 w-full items-center gap-3 rounded-lg border border-border px-3 text-left text-sm"
+                  >
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-muted-foreground" />
+                    <span className="flex-1 font-medium">Hacim</span>
+                    <span className={cn("rounded-full px-2 py-1 text-[10px] font-semibold", prefs.showVolumeBars ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground")}>
+                      {prefs.showVolumeBars ? "Ekli" : "Ekle"}
+                    </span>
+                  </button>
                   {(["overlay", "below"] as const).map((pane) => (
                     <section key={pane}>
                       <h3 className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -128,7 +143,7 @@ export function MobileWorkspaceDock({
                               type="button"
                               aria-pressed={active}
                               onClick={() => onToggleIndicator(indicator.type)}
-                              className="flex min-h-12 w-full items-center gap-3 border-b border-border/60 px-3 py-2 text-left last:border-b-0 hover:bg-secondary active:bg-secondary"
+                              className="flex min-h-10 w-full items-center gap-3 border-b border-border/60 px-3 py-2 text-left last:border-b-0 hover:bg-secondary active:bg-secondary"
                             >
                               <span
                                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -136,7 +151,7 @@ export function MobileWorkspaceDock({
                               />
                               <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-medium">{indicator.label}</span>
-                                <span className="block text-[10px] text-muted-foreground">{indicator.type}</span>
+                                
                               </span>
                               <span className={cn(
                                 "rounded-full px-2 py-1 text-[10px] font-semibold",
@@ -161,40 +176,32 @@ export function MobileWorkspaceDock({
             )}
 
             {activeSheet === "analysis" && (
-              <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3">
-                <button type="button" onClick={() => setActiveSheet("indicators")} className={TILE}>
-                  <Activity className="h-6 w-6" />
-                  Göstergeler
-                </button>
-                <button type="button" onClick={() => setActiveSheet("style")} className={TILE}>
-                  <CandlestickChart className="h-6 w-6" />
-                  Grafik türü
-                </button>
-                {tools.map(({ label, icon: Icon, run }) => (
-                  <button key={label} type="button" onClick={() => { close(); run(); }} className={TILE}>
-                    <Icon className="h-6 w-6" />
-                    {label}
-                  </button>
-                ))}
+              <div lang="tr" className="min-h-0 flex-1 overflow-y-auto p-3">
+                <div className={GROUP}>
+                  <Row icon={Activity} label="Göstergeler" onClick={() => setActiveSheet("indicators")} chevron />
+                  <Row icon={CandlestickChart} label="Grafik türü" onClick={() => setActiveSheet("style")} chevron />
+                  {tools.map(({ label, icon, run }) => (
+                    <Row key={label} icon={icon} label={label} onClick={() => { close(); run(); }} />
+                  ))}
+                </div>
               </div>
             )}
 
             {activeSheet === "style" && <div className="min-h-0 flex-1 overflow-y-auto"><ChartStylePicker /></div>}
 
             {activeSheet === "more" && (
-              <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3">
-                {([
-                  { id: "news", label: "Haberler", icon: Newspaper, show: news != null },
-                  ...extras.map((e) => ({ id: e.id, label: TITLES[e.id], icon: EXTRA_ICONS[e.id], show: true })),
-                ] as { id: MobileSheet; label: string; icon: typeof List; show: boolean }[])
-                  .filter((item) => item.show)
-                  .map(({ id, label, icon: Icon }) => (
-                    <button key={id} type="button" onClick={() => setActiveSheet(id)} className={TILE}>
-                      <Icon className="h-6 w-6" />
-                      {label}
-                    </button>
-                  ))}
-                {settings && <div className="col-span-2">{settings}</div>}
+              <div lang="tr" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+                <div className={GROUP}>
+                  {([
+                    { id: "news", label: "Haberler", icon: Newspaper, show: news != null },
+                    ...extras.map((e) => ({ id: e.id, label: TITLES[e.id], icon: EXTRA_ICONS[e.id], show: true })),
+                  ] as { id: MobileSheet; label: string; icon: typeof List; show: boolean }[])
+                    .filter((item) => item.show)
+                    .map(({ id, label, icon }) => (
+                      <Row key={id} icon={icon} label={label} onClick={() => setActiveSheet(id)} chevron />
+                    ))}
+                </div>
+                {settings && <div className={GROUP}>{settings}</div>}
               </div>
             )}
 

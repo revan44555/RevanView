@@ -72,6 +72,8 @@ export interface TerminalContextValue {
   clearDrawings: () => void;
   undoDrawing: () => void;
   redoDrawing: () => void;
+  canUndoDrawing: boolean;
+  canRedoDrawing: boolean;
 
   // Account and trading
   activeAccountId: string | null;

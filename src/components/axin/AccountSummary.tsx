@@ -15,11 +15,11 @@ export function AccountSummary({ compact = false }: { compact?: boolean }) {
     );
   }
   return (
-    <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+    <div className="flex shrink-0 gap-4 px-3 py-2">
       {[["Özkaynak", formatCurrency(equity), ""], ["Açık K/Z", pnl, tone]].map(([label, value, color]) => (
-        <div key={label} className="rounded-xl bg-secondary px-3 py-2">
+        <div key={label}>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-          <div className={cn("font-mono text-base font-medium tabular-nums", color)}>{value}</div>
+          <div className={cn("font-mono text-sm font-medium tabular-nums", color)}>{value}</div>
         </div>
       ))}
     </div>

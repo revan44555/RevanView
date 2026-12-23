@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useCallback, useMemo } from "react";
-import { Plus, Search, Star } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { usePlaceOrder } from "../../services/queries.ts";
 import { formatNumber, cn } from "../../lib/utils.ts";
 import { WatchTrend } from "./WatchTrend.tsx";
@@ -7,9 +7,9 @@ import { SymbolIcon } from "../../components/axin/SymbolIcon.tsx";
 import { getPipDigits } from "./utils.ts";
 import { toast } from "../../services/toast.ts";
 import { getAdapter } from "../../adapter/registry.ts";
+import { useWatchlists } from "./watchlists.ts";
 import { AddPairs } from "./AddPairs.tsx";
 import { MarketDominance } from "./MarketDominance.tsx";
-import { safeStorage } from "../../lib/safe-storage.ts";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 
 // The Hyperliquid watchlist (categories, search, windowing, risk badges) is
@@ -59,75 +59,39 @@ function GenericWatchlistPanel({
   const [filter, setFilter] = useState("");
   const placeOrder = usePlaceOrder();
 
-  const [favorites, setFavorites] = useState<Set<string>>(() => {
-    try {
-      const saved = safeStorage.getItem("watchlist_favorites");
-      return saved ? new Set(JSON.parse(saved)) : new Set<string>();
-    } catch {
-      return new Set<string>();
-    }
-  });
-
-  const toggleFavorite = useCallback((name: string) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      safeStorage.setItem("watchlist_favorites", JSON.stringify([...next]));
-      return next;
-    });
-  }, []);
-
-  // TradingView-style list: pairs taken off the list stay loaded, just not shown.
-  const [hidden, setHidden] = useState<Set<string>>(() => {
-    try {
-      return new Set<string>(JSON.parse(safeStorage.getItem("watchlist_hidden") ?? "[]"));
-    } catch {
-      return new Set<string>();
-    }
-  });
-  const setShown = useCallback((name: string, show: boolean) => {
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (show) next.delete(name);
-      else next.add(name);
-      safeStorage.setItem("watchlist_hidden", JSON.stringify([...next]));
-      return next;
-    });
-  }, []);
+  // "Tümü" is every loaded pair the user has not taken off; named lists hold their own.
+  const lists = useWatchlists((w) => w.lists);
+  const hidden = useWatchlists((w) => w.hidden);
+  const activeId = useWatchlists((w) => w.active);
+  const openList = useWatchlists((w) => w.open);
+  const createList = useWatchlists((w) => w.create);
+  const removeList = useWatchlists((w) => w.remove);
+  const setShown = useWatchlists((w) => w.setShown);
+  const list = lists.find((l) => l.id === activeId);
+  const isShown = useCallback(
+    (name: string) => (list ? list.symbols.includes(name) : !hidden.includes(name)),
+    [list, hidden],
+  );
   const [adding, setAdding] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
   const hasCatalog = Boolean(getAdapter().marketData.catalog);
 
-  const categories = useMemo(() => {
-    const cats = new Set(symbols.map((s) => s.category || "Other"));
-    return Array.from(cats).sort();
-  }, [symbols]);
-
-  const [selectedCat, setSelectedCat] = useState<string | null>(null);
-
   const filtered = useMemo(() => {
-    return symbols
-      .filter((s) => {
-        if (hidden.has(s.name)) return false;
-        if (filter && !`${s.name} ${s.displayName ?? ""}`.toLowerCase().includes(filter.toLowerCase())) return false;
-        if (selectedCat === "★") return favorites.has(s.name);
-        if (selectedCat && selectedCat !== "★" && s.category !== selectedCat) return false;
-        return s.isActive !== false;
-      })
-      .sort((a, b) => {
-        const aFav = favorites.has(a.name) ? 0 : 1;
-        const bFav = favorites.has(b.name) ? 0 : 1;
-        // The sort is stable: otherwise the feed's own order (most traded first) holds.
-        return aFav - bFav;
-      });
-  }, [symbols, filter, selectedCat, favorites, hidden]);
+    const needle = filter.toLowerCase();
+    return symbols.filter(
+      (sym) =>
+        isShown(sym.name) &&
+        sym.isActive !== false &&
+        `${sym.name} ${sym.displayName ?? ""}`.toLowerCase().includes(needle),
+    );
+  }, [symbols, filter, isShown]);
 
   if (adding) {
     return (
       <AddPairs
         symbols={symbols}
-        isShown={(name) => !hidden.has(name)}
+        isShown={isShown}
         onToggle={setShown}
         onSelect={(name) => {
           setAdding(false);
@@ -140,10 +104,10 @@ function GenericWatchlistPanel({
 
   return (
     <div className="flex flex-col h-full">
-      <div lang="tr" className="border-b border-border bg-secondary pl-3 pr-1">
-        <div className="flex items-center">
-          <h3 className="flex-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {filtered.length} parite
+      <div lang="tr" className="shrink-0 pl-3 pr-1">
+        <div className="flex h-12 items-center">
+          <h3 className="flex-1">
+            <span className="rv-brand text-lg font-bold tracking-tight">RevanView</span>
           </h3>
           <button
             type="button"
@@ -153,12 +117,9 @@ function GenericWatchlistPanel({
               setSearching((v) => !v);
               setFilter("");
             }}
-            className={cn("flex h-10 w-10 items-center justify-center rounded-lg hover:bg-background", searching && "text-primary")}
+            className={cn("flex h-11 w-11 items-center justify-center rounded-lg active:bg-secondary", searching && "text-primary")}
           >
-            <Search className="h-4 w-4" />
-          </button>
-          <button type="button" aria-label="Parite ekle" title="Parite ekle" onClick={() => setAdding(true)} className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-background">
-            <Plus className="h-5 w-5" />
+            <Search className="h-5 w-5" />
           </button>
         </div>
         {searching && (
@@ -166,45 +127,53 @@ function GenericWatchlistPanel({
         )}
       </div>
       {hasCatalog && <MarketDominance />}
-      <div className="flex gap-1 px-2 py-1 border-b border-border overflow-x-auto text-[10px]">
-        <button
-          onClick={() => setSelectedCat(null)}
-          className={cn(
-            "px-2 py-0.5 rounded whitespace-nowrap",
-            !selectedCat ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
-          )}
-        >
-          Tümü
-        </button>
-        <button
-          onClick={() => setSelectedCat("★")}
-          className={cn(
-            "px-2 py-0.5 rounded whitespace-nowrap flex items-center gap-0.5",
-            selectedCat === "★"
-              ? "bg-primary text-primary-foreground"
-              : "hover:bg-secondary text-yellow-400",
-          )}
-        >
-          <Star className="h-2.5 w-2.5" fill="currentColor" />
-          {favorites.size > 0 && <span className="text-[9px]">{favorites.size}</span>}
-        </button>
-        {categories.length > 1 && categories.map((c) => (
+      <div lang="tr" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-1.5 text-xs no-scrollbar">
+        {[{ id: null, name: "Tümü" }, ...lists].map((tab) => (
           <button
-            key={c}
-            onClick={() => setSelectedCat(c)}
+            key={tab.id ?? "all"}
+            type="button"
+            aria-pressed={(list?.id ?? null) === tab.id}
+            onClick={() => openList(tab.id)}
             className={cn(
-              "px-2 py-0.5 rounded whitespace-nowrap",
-              selectedCat === c ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
+              "h-7 shrink-0 whitespace-nowrap rounded-full px-3 font-medium",
+              (list?.id ?? null) === tab.id ? "bg-foreground text-background" : "bg-secondary text-muted-foreground",
             )}
           >
-            {c}
+            {tab.name}
           </button>
         ))}
+        {newName === null ? (
+          <button type="button" onClick={() => setNewName("")} className="flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-border px-3 text-muted-foreground">
+            <Plus className="h-3 w-3" /> Yeni liste
+          </button>
+        ) : (
+          <form
+            className="flex shrink-0 items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              createList(newName);
+              setNewName(null);
+            }}
+          >
+            <input
+              autoFocus
+              aria-label="Liste adı"
+              placeholder="Liste adı"
+              maxLength={24}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setNewName(null)}
+              className="h-7 w-28 text-xs"
+            />
+            <button type="submit" className="h-7 rounded-full bg-foreground px-3 font-medium text-background">
+              {newName.trim() ? "Ekle" : "Vazgeç"}
+            </button>
+          </form>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto">
         {filtered.map((s) => {
           const t = ticks[s.name];
-          const isFav = favorites.has(s.name);
           const handleQuickTrade = (side: "BUY" | "SELL") => {
             if (!isFeedConnected) {
               toast.warning("No Data Feed", "Cannot trade while disconnected");
@@ -237,18 +206,6 @@ function GenericWatchlistPanel({
                 s.name === selectedSymbol && "bg-secondary",
               )}
             >
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavorite(s.name);
-                }}
-                className={cn(
-                  "flex h-9 w-7 shrink-0 -ml-2 items-center justify-center",
-                  isFav ? "text-yellow-400" : "text-muted-foreground/20 hover:text-yellow-400/60",
-                )}
-              >
-                <Star className="h-3 w-3" fill={isFav ? "currentColor" : "none"} />
-              </button>
               <button onClick={() => onSelect(s.name)} className="flex flex-1 min-w-0 items-center gap-2 text-left">
                 <SymbolIcon symbol={s.name} />
                 <span className="min-w-0">
@@ -285,9 +242,19 @@ function GenericWatchlistPanel({
             </div>
           );
         })}
-        {filtered.length === 0 && (
-          <p lang="tr" className="p-4 text-xs text-muted-foreground">Listede parite yok. Sağ üstteki + ile ekleyin.</p>
-        )}
+        <div lang="tr" className="px-3 py-2">
+          {filtered.length === 0 && !filter && (
+            <p className="pb-2 text-xs text-muted-foreground">Bu listede henüz parite yok.</p>
+          )}
+          <button type="button" onClick={() => setAdding(true)} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground active:bg-secondary">
+            <Plus className="h-4 w-4" /> Parite ekle
+          </button>
+          {list && (
+            <button type="button" onClick={() => removeList(list.id)} className="mt-1 h-9 w-full text-xs text-muted-foreground">
+              “{list.name}” listesini sil
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

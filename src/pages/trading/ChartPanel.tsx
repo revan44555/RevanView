@@ -871,8 +871,8 @@ export function ChartPanel({
   ]);
 
   useEffect(() => {
-    volumeSeriesRef.current?.applyOptions({ visible: chartPrefs.showVolume });
-  }, [chartPrefs.showVolume, chartEpoch]);
+    volumeSeriesRef.current?.applyOptions({ visible: chartPrefs.showVolumeBars });
+  }, [chartPrefs.showVolumeBars, chartEpoch]);
 
   useEffect(() => {
     chartRef.current?.applyOptions({
@@ -1108,7 +1108,7 @@ export function ChartPanel({
       <ChartLegendHeader
         selectedSymbol={selectedSymbol}
         timeframe={timeframe}
-        legend={legend}
+        legend={legend && !chartPrefs.showVolumeBars ? { ...legend, v: 0 } : legend}
         countdown={countdownText}
         tick={tick}
         pipDigits={pipDigits}
