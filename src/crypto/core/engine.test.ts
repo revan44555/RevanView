@@ -115,6 +115,16 @@ describe("take-profit and stop-loss", () => {
   });
 });
 
+describe("lagging book", () => {
+  it("never fills a triggered stop better than the trade that woke it", () => {
+    const { engine, order, pos } = setup();
+    order({ stopLoss: 59_000 });
+    engine.update("BTCUSDT", { last: 55_000 });
+    expect(pos()).toBeUndefined();
+    expect(engine.state.trades[0]!.exitPrice).toBe(55_000);
+  });
+});
+
 describe("risk", () => {
   const tiers = buildTiers([[50_000, 0.004, 125], [600_000, 0.005, 100]]);
 

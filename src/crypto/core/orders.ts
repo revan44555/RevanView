@@ -23,6 +23,15 @@ export interface OrderBehaviour {
 
 const REST: Execution = { kind: "rest" };
 const taker = (order: OrderRequest, m: MarketPrices): Execution => ({ kind: "fill", price: order.side === "BUY" ? m.ask : m.bid, maker: false });
+/**
+ * A triggered order trades at the book or at the print that woke it, whichever is
+ * worse: the two arrive on separate streams and the book can lag a fast move.
+ */
+const triggered = (order: EngineOrder, m: MarketPrices): Execution => ({
+  kind: "fill",
+  price: order.side === "BUY" ? Math.max(m.ask, m.last) : Math.min(m.bid, m.last),
+  maker: false,
+});
 /** Buy stops and sell take-profits wake on the way up; the other two on the way down. */
 const reached = (up: boolean, price: number, level: number) => (up ? price >= level : price <= level);
 
@@ -58,7 +67,7 @@ export const ORDER_BEHAVIOURS: Record<OrderType, OrderBehaviour> = {
       rejectIfTriggered(order, market, order.side === "BUY");
       return REST;
     },
-    onPrice: (o, m) => (reached(o.side === "BUY", m.last, o.stopPrice!) ? taker(o, m) : REST),
+    onPrice: (o, m) => (reached(o.side === "BUY", m.last, o.stopPrice!) ? triggered(o, m) : REST),
   },
   TAKE_PROFIT_MARKET: {
     needs: ["stopPrice"],
@@ -67,7 +76,7 @@ export const ORDER_BEHAVIOURS: Record<OrderType, OrderBehaviour> = {
       rejectIfTriggered(order, market, order.side === "SELL");
       return REST;
     },
-    onPrice: (o, m) => (reached(o.side === "SELL", m.last, o.stopPrice!) ? taker(o, m) : REST),
+    onPrice: (o, m) => (reached(o.side === "SELL", m.last, o.stopPrice!) ? triggered(o, m) : REST),
   },
   STOP_LIMIT: {
     needs: ["price", "stopPrice"],
