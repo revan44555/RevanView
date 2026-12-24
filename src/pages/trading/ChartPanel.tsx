@@ -36,6 +36,8 @@ import {
 import { DrawingToolsManager } from "../../lib/chart-plugins/drawing-tools/manager.ts";
 import type { IndicatorType } from "../../lib/indicators.ts";
 import { useChartStyleSeries } from "./chart-style.ts";
+import { chartTimeFormatters } from "./chart-time.ts";
+import { saveChartImage } from "./chart-screenshot.ts";
 import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
@@ -522,6 +524,10 @@ export function ChartPanel({
 
   useChartCommand("settings", () => setShowChartSettings(true));
   useChartCommand("object-tree", () => setShowObjectTree(true));
+  useChartCommand("screenshot", () => {
+    const chart = chartRef.current;
+    if (chart) saveChartImage(chart, `${selectedSymbol}-${timeframe}`).catch(() => toast.error("Ekran görüntüsü alınamadı", selectedSymbol));
+  });
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -620,7 +626,9 @@ export function ChartPanel({
         ticksVisible: true,
         minimumWidth: 80,
       },
+      localization: { timeFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframeRef.current] ?? 60_000).timeFormatter },
       timeScale: {
+        tickMarkFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframeRef.current] ?? 60_000).tickMarkFormatter,
         borderColor: colors.grid,
         timeVisible: true,
         secondsVisible: timeframeRef.current === "1m",
@@ -889,7 +897,9 @@ export function ChartPanel({
   useEffect(() => {
     timeframeRef.current = timeframe;
     chartRef.current?.applyOptions({
+      localization: { timeFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframe] ?? 60_000).timeFormatter },
       timeScale: {
+        tickMarkFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframe] ?? 60_000).tickMarkFormatter,
         secondsVisible: timeframe === "1m",
         rightOffset: timeframe === "1m" ? 10 : 6,
         minBarSpacing: 0.5,

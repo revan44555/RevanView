@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** Lets the phone toolbar drive panels whose state lives inside the chart. */
-export type ChartCommand = "draw-toggle" | "settings" | "object-tree";
+export type ChartCommand = "draw-toggle" | "settings" | "object-tree" | "screenshot";
 
 export const sendChartCommand = (command: ChartCommand) => window.dispatchEvent(new CustomEvent(`rv:${command}`));
 

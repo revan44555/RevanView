@@ -1,6 +1,6 @@
 import type { Position } from "../services/schemas.ts";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { Eraser, LayoutGrid, Layers, Rewind, Settings2 } from "lucide-react";
+import { Camera, Eraser, LayoutGrid, Layers, Rewind, Settings2 } from "lucide-react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { AccountSummary } from "../components/axin/AccountSummary.tsx";
 import { ThemeToggle } from "../components/axin/ThemeToggle.tsx";
@@ -434,6 +434,7 @@ export function TradingPage() {
         tools={[
           { label: "Çubuk Tekrarı", icon: Rewind, run: barReplay.start },
           { label: "Grafik ayarları", icon: Settings2, run: () => sendChartCommand("settings") },
+          { label: "Ekran görüntüsü", icon: Camera, run: () => sendChartCommand("screenshot") },
           { label: "Nesne ağacı", icon: Layers, run: () => sendChartCommand("object-tree") },
           { label: "Çizimleri sil", icon: Eraser, run: clearDrawings },
         ]}

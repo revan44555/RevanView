@@ -1,7 +1,8 @@
 import { CHART_TYPES, SCALE_MODES, setChartStyle, useChartStyle, type ChartType, type ScaleMode } from "./chart-style.ts";
 import { isTradingViewAllowed } from "../../components/TradingViewWidgets.tsx";
-import { ArrowUpDown, BarChart3, ChevronDown, History, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, BarChart3, Camera, ChevronDown, History, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { sendChartCommand } from "../../lib/chart-events.ts";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 import {
@@ -400,6 +401,7 @@ export function ChartToolbar({
             onClick={() => onRightPanel("tv-analysis")}
           />
         )}
+        <ToolButton icon={Camera} tooltip="Ekran görüntüsü" active={false} onClick={() => sendChartCommand("screenshot")} />
         <div className="h-4 border-l border-border mx-1" />
         <button
           onClick={onToggleRightPanel}
