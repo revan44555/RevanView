@@ -16,6 +16,8 @@ interface PositionRow {
   openedAt: string | Date;
   /** Exchange-reported liquidation price (Hyperliquid). */
   liquidationPx?: number | null;
+  /** The same, computed by a paper engine. */
+  liquidationPrice?: number | null;
   /** Funding since the position opened, USD, as reported by the exchange. */
   fundingSinceOpen?: number;
   marginMode?: "cross" | "isolated";
@@ -39,7 +41,7 @@ export function PositionsTable({
   const [partialQty, setPartialQty] = useState("");
 
   // Optional exchange detail: columns appear only when the adapter supplies it.
-  const showLiq = positions.some((p) => p.liquidationPx !== undefined);
+  const showLiq = positions.some((p) => p.liquidationPx !== undefined || p.liquidationPrice !== undefined);
   const showFunding = positions.some((p) => p.fundingSinceOpen !== undefined);
   const showMargin = positions.some((p) => p.marginMode !== undefined);
 
@@ -116,7 +118,7 @@ export function PositionsTable({
             </td>
             {showLiq && (
               <td data-label="Likidasyon" className="font-mono text-warning" data-testid="liq-price">
-                {p.liquidationPx ? formatNumber(p.liquidationPx, priceDecimals(p.liquidationPx)) : "--"}
+                {(p.liquidationPx ?? p.liquidationPrice) ? formatNumber((p.liquidationPx ?? p.liquidationPrice)!, priceDecimals(p.entryPrice)) : "--"}
               </td>
             )}
             {showFunding && (

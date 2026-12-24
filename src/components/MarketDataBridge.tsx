@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore, useTradingStore } from "../services/store.tsx";
 import { wsClient } from "../services/ws.ts";
 import { queryKeys } from "../services/queries.ts";
+import { toast } from "../services/toast.ts";
 import type { Position, Order } from "../services/schemas.ts";
 
 /**
@@ -153,6 +154,9 @@ type AccountWsEvent = {
   balance?: number;
   freeMargin?: number;
   marginUsed?: number;
+  level?: "info" | "error";
+  title?: string;
+  message?: string;
 };
 
 function toTimestamp(value: number | string | undefined): number {
@@ -214,6 +218,10 @@ export function MarketDataBridge() {
   useEffect(() => {
     const unsub = wsClient.subscribe("account", (event) => {
       const wsEvent = event as AccountWsEvent;
+      if (wsEvent.eventType === "Notice") {
+        toast[wsEvent.level ?? "info"](wsEvent.title ?? "", wsEvent.message ?? "");
+        return;
+      }
       if (wsEvent.eventType === "EquityUpdated" && wsEvent.accountId) {
         updateAccountInStore({
           id: wsEvent.accountId,
@@ -275,6 +283,8 @@ export function MarketDataBridge() {
                     unrealizedPnl: ev.unrealizedPnl ?? p.unrealizedPnl,
                     quantity: ev.quantity ?? p.quantity,
                     entryPrice: ev.averagePrice ?? p.entryPrice,
+                    // Feeds that send the whole record replace margin, mark and levels too.
+                    ...ev._entity,
                   }
                 : p,
             ),

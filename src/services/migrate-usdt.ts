@@ -17,10 +17,22 @@ export function migrateToUsdtNames(storage: Storage): void {
   storage.setItem(DONE, "1");
 }
 
+/** Futures lists the cheapest coins per thousand, under another name. */
+const THOUSANDS = /(?<![A-Z0-9])(PEPE|SHIB)USDT(?![A-Z0-9])/g;
+
+export function migrateToFuturesNames(storage: Storage): void {
+  for (const key of ["rv-watchlists", "rv-custom-pairs"]) {
+    const value = storage.getItem(key);
+    const next = value?.replace(THOUSANDS, "1000$1USDT");
+    if (next != null && next !== value) storage.setItem(key, next);
+  }
+}
+
 // Runs on import: it has to happen before the paper engine reads its saved state.
 if (import.meta.env.VITE_ADAPTER === "binance") {
   try {
     migrateToUsdtNames(window.localStorage);
+    migrateToFuturesNames(window.localStorage);
   } catch {
     // Storage is unavailable or full: the app starts with what it can read.
   }

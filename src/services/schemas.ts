@@ -118,6 +118,9 @@ export const PositionSchema = z.object({
   openedAt: z.string(),
   takeProfit: z.number().nullable(),
   stopLoss: z.number().nullable(),
+  leverage: z.number().optional(),
+  marginMode: z.enum(["cross", "isolated"]).optional(),
+  liquidationPrice: z.number().nullable().optional(),
 });
 export type Position = z.infer<typeof PositionSchema>;
 
@@ -198,11 +201,14 @@ export const PlaceOrderInputSchema = z.object({
   symbol: z.string().min(1).max(20),
   side: z.enum(["BUY", "SELL"]),
   type: z.enum(["MARKET", "LIMIT", "STOP", "STOP_LIMIT"]),
-  quantity: z.number().positive().max(1000),
+  // Venues set their own limits; a cheap coin trades in the millions.
+  quantity: z.number().positive().finite(),
   price: z.number().positive().optional(),
   stopPrice: z.number().positive().optional(),
   takeProfit: z.number().positive().optional(),
   stopLoss: z.number().positive().optional(),
+  reduceOnly: z.boolean().optional(),
+  postOnly: z.boolean().optional(),
 });
 export type PlaceOrderInput = z.infer<typeof PlaceOrderInputSchema>;
 

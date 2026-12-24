@@ -10,6 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { getAdapter, hasAdapter } from "../../adapter/registry.ts";
 import { useAuthStore } from "../../services/store.tsx";
 import { usePlaceOrder } from "../../services/queries.ts";
 import { readTraderPrefs } from "../../hooks/useTraderPreferences.ts";
@@ -55,12 +56,21 @@ export interface OrderPanelProps {
   onOrderSuccess?: () => void;
 }
 
-/** The order ticket: the Hyperliquid variant when that adapter is installed, else the generic one. */
+const CryptoOrderPanel = lazy(() => import("./CryptoOrderPanel.tsx").then((m) => ({ default: m.CryptoOrderPanel })));
+
+/** The order ticket: the leveraged crypto one when the adapter has derivatives, the Hyperliquid variant when that adapter is installed, else the generic one. */
 export function OrderPanel(props: OrderPanelProps) {
   if (isHyperliquidMode()) {
     return (
       <Suspense fallback={null}>
         <HlOrderPanel {...props} />
+      </Suspense>
+    );
+  }
+  if (hasAdapter() && getAdapter().trading?.derivatives) {
+    return (
+      <Suspense fallback={null}>
+        <CryptoOrderPanel {...props} />
       </Suspense>
     );
   }
@@ -114,10 +124,6 @@ function GenericOrderPanel({
     const qty = parseFloat(quantity);
     if (isNaN(qty) || qty <= 0) {
       toast.warning("Invalid Quantity", "Quantity must be a positive number");
-      return;
-    }
-    if (qty > 1000) {
-      toast.warning("Invalid Quantity", "Maximum quantity is 1000 lots");
       return;
     }
     if (orderType === "LIMIT" && (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0)) {

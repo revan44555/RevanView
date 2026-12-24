@@ -24,6 +24,7 @@ const TRADING_EVENT_CHANNEL: Record<TradingEvent["type"], string> = {
   "order.canceled": "orders",
   "order.rejected": "orders",
   "account.updated": "account",
+  notice: "account",
 };
 
 /** Public event types → the legacy names the bridge and store match on. */
@@ -36,10 +37,14 @@ const LEGACY_EVENT_NAME: Record<TradingEvent["type"], string> = {
   "order.canceled": "OrderCanceled",
   "order.rejected": "OrderRejected",
   "account.updated": "EquityUpdated",
+  notice: "Notice",
 };
 
 function toChannelEvent(event: TradingEvent): Record<string, unknown> {
   const base = { eventType: LEGACY_EVENT_NAME[event.type], accountId: event.accountId };
+  if (event.type === "notice") {
+    return { ...base, level: event.level, title: event.title, message: event.message };
+  }
   if (event.type === "account.updated") {
     return {
       ...base,

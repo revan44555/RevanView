@@ -1,3 +1,4 @@
+import { roundToStep } from "../../crypto/core/math.ts";
 import { lazy, Suspense, useState, useCallback, useMemo } from "react";
 import { Plus, Search } from "lucide-react";
 import { usePlaceOrder } from "../../services/queries.ts";
@@ -6,7 +7,7 @@ import { WatchTrend } from "./WatchTrend.tsx";
 import { SymbolIcon } from "../../components/axin/SymbolIcon.tsx";
 import { getPipDigits } from "./utils.ts";
 import { toast } from "../../services/toast.ts";
-import { getAdapter } from "../../adapter/registry.ts";
+import { getAdapter, hasAdapter } from "../../adapter/registry.ts";
 import { useWatchlists } from "./watchlists.ts";
 import { AddPairs } from "./AddPairs.tsx";
 import { MarketDominance } from "./MarketDominance.tsx";
@@ -183,16 +184,20 @@ function GenericWatchlistPanel({
               toast.warning("No Account", "Select an account first");
               return;
             }
+            // A leveraged feed sizes quick trades by value: 0.1 means nothing across coins.
+            const terms = hasAdapter() ? getAdapter().trading?.derivatives?.terms(s.name) : undefined;
+            const price = ticks[s.name]?.ask;
+            const quantity = terms && price ? roundToStep(100 / price, terms.quantityStep, "down") : 0.1;
             placeOrder.mutate(
               {
                 accountId,
                 symbol: s.name,
                 side,
                 type: "MARKET",
-                quantity: 0.1,
+                quantity,
               },
               {
-                onSuccess: () => toast.success("Quick Trade", `${side} 0.1 ${s.name}`),
+                onSuccess: () => toast.success("Quick Trade", `${side} ${quantity} ${s.name}`),
                 onError: (err: unknown) =>
                   toast.error("Trade Failed", (err as { message?: string })?.message || "Failed"),
               },

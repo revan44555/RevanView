@@ -17,7 +17,7 @@ import type { Account, Candle, ClosedPosition, Order, Position } from "../../ser
 import { Button } from "../../components/ui/button.tsx";
 import { TradeJournalPanel } from "../../components/TradingDialogs.tsx";
 import { toast } from "../../services/toast.ts";
-import { formatCurrency, formatNumber, formatDate, cn, pnlClass } from "../../lib/utils.ts";
+import { formatCurrency, formatNumber, formatDate, cn, pnlClass, priceDecimals } from "../../lib/utils.ts";
 import { PositionsTable } from "./PositionsTable.tsx";
 import { OrdersTable } from "./OrdersTable.tsx";
 import { computeLivePnl, computeLivePrice } from "../../lib/livePnl.ts";
@@ -393,7 +393,8 @@ function TradeHistoryTable({ accountId }: { accountId: string | null }) {
             const platform = t.platformFee ?? 0;
             const comm = (t.commission ?? 0) + platform;
             const gross = t.realizedPnl ?? 0;
-            const net = gross - comm;
+            // Funding belongs to the trade's result; negative was paid.
+            const net = gross - comm + (showPlatformFee ? 0 : (t.swap ?? 0));
             return (
               <tr key={t.id} className="hover:bg-secondary/30">
                 <td className="text-muted-foreground font-mono">
@@ -402,8 +403,8 @@ function TradeHistoryTable({ accountId }: { accountId: string | null }) {
                 <td className="font-semibold">{t.symbolName}</td>
                 <td className={t.side === "LONG" ? "text-buy" : "text-sell"}>{t.side}</td>
                 <td className="font-mono">{t.quantity}</td>
-                <td className="font-mono">{t.entryPrice ? formatNumber(t.entryPrice, 5) : "--"}</td>
-                <td className="font-mono">{t.exitPrice ? formatNumber(t.exitPrice, 5) : "--"}</td>
+                <td className="font-mono">{t.entryPrice ? formatNumber(t.entryPrice, priceDecimals(t.entryPrice)) : "--"}</td>
+                <td className="font-mono">{t.exitPrice ? formatNumber(t.exitPrice, priceDecimals(t.entryPrice || t.exitPrice)) : "--"}</td>
                 <td
                   className="font-mono text-muted-foreground"
                   title={

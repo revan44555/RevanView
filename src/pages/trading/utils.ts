@@ -98,5 +98,7 @@ export function getCandleBucketTime(timestampMs: number, tf: Timeframe): number 
     "1w": 7 * 24 * 60 * 60 * SEC,
   };
   const ms = intervals[tf];
-  return Math.floor((Math.floor(timestampMs / ms) * ms) / 1000);
+  // The epoch began on a Thursday; exchange weeks open on Monday.
+  const offset = tf === "1w" ? 4 * 24 * 60 * 60 * SEC : 0;
+  return Math.floor((Math.floor((timestampMs - offset) / ms) * ms + offset) / 1000);
 }

@@ -38,8 +38,7 @@ function Loading() {
 
 /** The live examples, each loaded only when chosen. */
 const LIVE_EXAMPLES: Partial<Record<typeof choice, () => Promise<OpenChartsAdapter>>> = {
-  binance: () =>
-    import("../examples/binance-adapter/binance-adapter.ts").then((m) => m.createBinancePaperAdapter()),
+  binance: () => import("./crypto/adapter.ts").then((m) => m.createCryptoAdapter()),
   okx: () => import("../examples/okx-adapter/okx-adapter.ts").then((m) => m.createOkxPaperAdapter()),
 };
 

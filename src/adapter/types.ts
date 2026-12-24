@@ -101,6 +101,12 @@ export interface MarketDataSource {
   /** Current transport state, if the source tracks one. */
   getConnectionState?(): ConnectionState;
 
+  /**
+   * Stream `candle` events for a chart until unsubscribed. A feed that has this
+   * owns the live bar; without it the terminal builds bars from ticks.
+   */
+  subscribeCandles?(symbol: string, timeframe: string): Unsubscribe;
+
   /** Which symbols are on screen, so a feed can narrow its subscriptions. */
   setSymbolInterest?(symbols: string[]): void;
 }
@@ -124,6 +130,8 @@ export type TradingEvent =
       orderId: string;
       entity?: Order;
     }
+  /** Something the trader should be told that no record change conveys. */
+  | { type: "notice"; accountId: string; level: "info" | "error"; title: string; message: string }
   | {
       type: "account.updated";
       accountId: string;
@@ -154,7 +162,46 @@ export interface OrderModification {
   stopLoss?: number | null;
 }
 
+export interface LeverageSettings {
+  leverage: number;
+  marginMode: "cross" | "isolated";
+}
+
+/** What an order ticket needs to know about one symbol. */
+export interface OrderTerms extends LeverageSettings {
+  maxLeverage: number;
+  quantityStep: number;
+  quantityDecimals: number;
+  minQuantity: number;
+  minNotional: number;
+  takerFee: number;
+  /** Free balance in the quote asset. */
+  available: number;
+  baseAsset: string;
+  quoteAsset: string;
+  /** Signed size of the open position, 0 when flat. */
+  positionQuantity: number;
+}
+
+export interface OrderPreview {
+  price: number;
+  notional: number;
+  margin: number;
+  fee: number;
+  liquidation: number | null;
+}
+
+/** Optional: leveraged products. A gateway with this gets the leverage ticket. */
+export interface DerivativesControls {
+  terms(symbol: string): OrderTerms;
+  configure(symbol: string, settings: LeverageSettings): OrderTerms;
+  preview(input: PlaceOrderInput): OrderPreview | null;
+  /** Start over with a fresh account. */
+  reset(): void;
+}
+
 export interface TradingGateway {
+  derivatives?: DerivativesControls;
   getAccounts(): Promise<Account[]>;
   getPositions(accountId: string): Promise<Position[]>;
   getOrders(accountId: string, status?: string): Promise<Order[]>;

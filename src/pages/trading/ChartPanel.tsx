@@ -36,6 +36,8 @@ import {
 import { DrawingToolsManager } from "../../lib/chart-plugins/drawing-tools/manager.ts";
 import type { IndicatorType } from "../../lib/indicators.ts";
 import { useChartStyleSeries } from "./chart-style.ts";
+import { getAdapter, hasAdapter } from "../../adapter/registry.ts";
+import { useTradingStore } from "../../services/trading-store.ts";
 import { chartTimeFormatters } from "./chart-time.ts";
 import { saveChartImage } from "./chart-screenshot.ts";
 import { useChartCommand } from "../../lib/chart-events.ts";
@@ -994,20 +996,30 @@ export function ChartPanel({
   // again here just adds latency without reducing render work (lightweight-charts
   // batches DOM writes internally and series.update is O(1)). The guard below
   // skips painting until history exists so a live WS candle can't render alone.
+  // A feed with candle streams owns the live bar; each chart asks for its own.
+  // `tick` is withheld during replay, which must not receive live bars either.
+  const feedOwnsBar = hasAdapter() && Boolean(getAdapter().marketData.subscribeCandles);
+  const live = tick !== undefined;
+  const streamed = useTradingStore((s) => (feedOwnsBar && live ? s.liveCandleUpdates[`${selectedSymbol}:${timeframe}`] : undefined));
+  useEffect(() => {
+    if (!feedOwnsBar || !live) return;
+    return getAdapter().marketData.subscribeCandles!(selectedSymbol, timeframe);
+  }, [feedOwnsBar, live, selectedSymbol, timeframe]);
+  const serverCandle = feedOwnsBar ? streamed : liveCandle;
   useEffect(() => {
     const series = candleSeriesRef.current;
-    if (!series || !liveCandle || !lastCandleRef.current) return;
-    applyServerCandle(liveCandle, makeRtCtx(series));
-  }, [liveCandle, makeRtCtx]);
+    if (!series || !serverCandle || !lastCandleRef.current) return;
+    applyServerCandle(serverCandle, makeRtCtx(series));
+  }, [serverCandle, makeRtCtx]);
 
   // Secondary: tick-based smoothing between server CandleUpdate pulses.
   // Server CandleUpdate is authoritative — when it arrives next it will
   // overwrite this tick-merged bar via series.update.
   useEffect(() => {
     const series = candleSeriesRef.current;
-    if (!series || !tick) return;
+    if (!series || !tick || feedOwnsBar) return;
     applyTick(tick, makeRtCtx(series));
-  }, [tick, makeRtCtx]);
+  }, [tick, makeRtCtx, feedOwnsBar]);
 
   // ── Line-cross price alerts (client-side, in-session) ──────────
   // Fire a toast + beep when the live mid price crosses an alert-enabled

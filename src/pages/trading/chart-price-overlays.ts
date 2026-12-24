@@ -4,6 +4,12 @@ import type { Order, Position } from "../../services/schemas.ts";
 import type { ChartColors } from "./chart-realtime.ts";
 
 
+/** Two decimals as before, more when the size needs them: 0.001 BTC is not "0.00". */
+function sizeLabel(quantity: number): string {
+  const exact = String(Number(quantity.toFixed(8)));
+  return (exact.split(".")[1]?.length ?? 0) > 2 ? exact : quantity.toFixed(2);
+}
+
 export type SlTpField = "takeProfit" | "stopLoss";
 export interface SlTpEntry {
   line: IPriceLine;
@@ -78,7 +84,7 @@ export function addPositionOverlay(
       lineWidth: 1,
       lineStyle: LineStyle.Dotted,
       axisLabelVisible: true,
-      title: `${pos.side === "LONG" ? "buy" : "sell"} ${pos.quantity.toFixed(2)}`,
+      title: `${pos.side === "LONG" ? "buy" : "sell"} ${sizeLabel(pos.quantity)}`,
     }),
   );
   const direction = pos.side === "LONG" ? 1 : -1;
