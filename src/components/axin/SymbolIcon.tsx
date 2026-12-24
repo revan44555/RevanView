@@ -1,10 +1,7 @@
 import { cn } from "../../lib/utils.ts";
 
-// CC0 icon set (cryptocurrency-icons). Coins it does not have get a letter badge.
-const FILES = import.meta.glob(
-  "../../../node_modules/cryptocurrency-icons/svg/color/{aave,ada,atom,avax,bch,bnb,btc,doge,dot,etc,eth,fil,icp,link,ltc,sol,trx,uni,xlm,xrp}.svg",
-  { eager: true, query: "?url", import: "default" },
-) as Record<string, string>;
+// Copied from the CC0 cryptocurrency-icons set. Coins without a file get a letter badge.
+const FILES = import.meta.glob("./coins/*.svg", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const ICONS = new Map(Object.entries(FILES).map(([path, url]) => [path.split("/").pop()!.replace(".svg", "").toUpperCase(), url]));
 
 function baseAsset(symbol: string): string {

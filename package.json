@@ -91,7 +91,6 @@
     "@tanstack/react-query": "^5.90.21",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "cryptocurrency-icons": "^0.18.1",
     "fancy-canvas": "^2.1.0",
     "lightweight-charts": "~5.4.0",
     "lucide-react": "^0.575.0",
