@@ -2,12 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderPanel } from "@/pages/trading/OrderPanel";
 import { PositionsTable } from "@/pages/trading/PositionsTable";
 import { toast, type ToastPayload } from "@/services/toast";
-import * as engine from "@/services/demo/engine";
-import { __resetBus } from "@/services/demo/bus";
+import { getAdapter, setAdapter } from "@/adapter/registry";
 import type { Position } from "@/services/schemas";
 
 /** Collect toasts so assertions can read what the user was told. */
@@ -42,15 +41,18 @@ function renderOrderPanel(props: Partial<React.ComponentProps<typeof OrderPanel>
 let toasts: ReturnType<typeof captureToasts>;
 
 beforeEach(() => {
-  engine.__resetForTests();
-  __resetBus();
-  engine.mark("BTCUSD", 50_000);
   toasts = captureToasts();
 });
 
 afterEach(() => {
   toasts.stop();
   vi.restoreAllMocks();
+});
+
+// The plain ticket is what adapters without leverage controls get.
+beforeAll(() => {
+  const { trading, ...rest } = getAdapter();
+  setAdapter({ ...rest, trading: { ...trading!, derivatives: undefined } });
 });
 
 describe("OrderPanel", () => {

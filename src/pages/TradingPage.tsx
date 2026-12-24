@@ -9,7 +9,6 @@ import { CommandPalette } from "../components/axin/CommandPalette.tsx";
 import { ChartActionBar } from "../components/axin/ChartActionBar.tsx";
 import { sendChartCommand } from "../lib/chart-events.ts";
 import { useBarReplay } from "./trading/use-bar-replay.ts";
-import { NewsFeed as MarketNewsFeed } from "../components/TradingPowerFeatures.tsx";
 import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.tsx";
 import type { IndicatorType } from "../lib/indicators.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
@@ -25,7 +24,6 @@ import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
-import { isHyperliquidMode } from "../hyperliquid/ui/mode.ts";
 
 /**
  * The default terminal layout.
@@ -115,10 +113,10 @@ export function TradingPage() {
   const [portfolioTab, setPortfolioTab] = useState<"positions" | "orders" | "history">("positions");
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [bottomTab, setBottomTab] = useState<
-    "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy"
+    "positions" | "orders" | "history" | "journal" | "script" | "strategy"
   >("positions");
   const [rightPanel, setRightPanel] = useState<
-    "order" | "watchlist" | "news" | "tv-analysis"
+    "order" | "watchlist" | "tv-analysis"
   >("order");
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -391,11 +389,6 @@ export function TradingPage() {
                 isFeedConnected={isFeedConnected}
               />
             )}
-            {rightPanel === "news" && (
-              <div className="flex-1 overflow-y-auto p-2 space-y-2">
-                <MarketNewsFeed symbol={selectedSymbol} />
-              </div>
-            )}
             {rightPanel === "tv-analysis" && (
               <div className="flex-1 overflow-hidden">
                 <TradingViewTechnicalAnalysis
@@ -484,7 +477,7 @@ export function TradingPage() {
             />
           </>
         }
-        extras={(isHyperliquidMode() ? (["journal", "script"] as const) : (["journal", "calendar", "script"] as const)).map((id) => ({
+        extras={(["journal", "script"] as const).map((id) => ({
           id,
           content: (
             <BottomPanel
@@ -512,7 +505,6 @@ export function TradingPage() {
           ),
         }))}
         settings={<ThemeToggle label="Tema değiştir" className="h-11 w-full px-3 text-left" />}
-        news={isHyperliquidMode() ? null : <MarketNewsFeed symbol={selectedSymbol} />}
       />
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

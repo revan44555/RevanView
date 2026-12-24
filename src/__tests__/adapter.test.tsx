@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDemoAdapter } from "@/adapter/demo";
 import { runAdapterConformance } from "@/adapter/conformance";
 import { __clearAdapter, getAdapter, hasAdapter, setAdapter } from "@/adapter/registry";
-import * as engine from "@/services/demo/engine";
+import { createTestAdapter } from "./support/fakeMarket";
 
-// The reference implementation must satisfy the contract it defines.
-runAdapterConformance("demo", () => createDemoAdapter(), {
-  symbol: "BTCUSD",
+// The shipped adapter must satisfy the contract.
+runAdapterConformance("crypto", () => createTestAdapter(), {
+  symbol: "BTCUSDT",
   timeframe: "1m",
   tickTimeoutMs: 3_000,
   allowTrading: true,
@@ -16,7 +15,6 @@ runAdapterConformance("demo", () => createDemoAdapter(), {
 describe("adapter registry", () => {
   beforeEach(() => {
     __clearAdapter();
-    engine.__resetForTests();
   });
 
   it("explains itself when nothing is installed", () => {
@@ -24,16 +22,16 @@ describe("adapter registry", () => {
     expect(() => getAdapter()).toThrow(/No adapter installed/);
   });
 
-  it("returns the installed adapter", () => {
-    const adapter = createDemoAdapter();
+  it("returns the installed adapter", async () => {
+    const adapter = await createTestAdapter();
     setAdapter(adapter);
     expect(getAdapter()).toBe(adapter);
     expect(hasAdapter()).toBe(true);
   });
 
-  it("restores the previous adapter when the installer is called back", () => {
-    const first = createDemoAdapter();
-    const second = createDemoAdapter();
+  it("restores the previous adapter when the installer is called back", async () => {
+    const first = await createTestAdapter();
+    const second = await createTestAdapter();
     setAdapter(first);
     const restore = setAdapter(second);
     expect(getAdapter()).toBe(second);
@@ -48,7 +46,7 @@ describe("market-data-only adapters", () => {
   });
 
   it("are valid, and trading calls fail with a clear reason", async () => {
-    const demo = createDemoAdapter();
+    const demo = await createTestAdapter();
     setAdapter({ name: "read-only", marketData: demo.marketData });
 
     const { api } = await import("@/services/api");
@@ -63,7 +61,7 @@ describe("terminal composition", () => {
   it("refuses to render a panel outside TerminalProvider, with a usable message", async () => {
     const { render } = await import("@testing-library/react");
     const { OrderTicket } = await import("@/terminal/panels");
-    setAdapter(createDemoAdapter());
+    setAdapter(await createTestAdapter());
 
     // React logs the error it re-throws; keep the test output readable.
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -78,8 +76,8 @@ describe("terminal composition", () => {
     const { OrderTicket } = await import("@/terminal/panels");
     const { useTradingStore } = await import("@/services/store");
 
-    setAdapter(createDemoAdapter());
-    useTradingStore.setState({ selectedSymbol: "ETHUSD", activeAccountId: "demo" });
+    setAdapter(await createTestAdapter());
+    useTradingStore.setState({ selectedSymbol: "ETHUSDT", activeAccountId: "00000000-0000-4000-8000-000000000001" });
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -91,6 +89,6 @@ describe("terminal composition", () => {
     );
 
     // The ticket reads the charted symbol from the provider, not from props.
-    await waitFor(() => expect(screen.getByText(/ETHUSD/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/ETHUSDT/)).toBeInTheDocument());
   });
 });

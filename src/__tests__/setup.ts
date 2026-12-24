@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
-import { createDemoAdapter } from "@/adapter/demo";
 import { setAdapter } from "@/adapter/registry";
+import { createTestAdapter } from "./support/fakeMarket";
 
 /**
  * jsdom exposes `window.localStorage` as an object with no methods in this
@@ -40,5 +40,5 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
 }
 
 // The data layer resolves against whichever adapter is installed, so tests get
-// the same bundled demo backend the app ships with.
-setAdapter(createDemoAdapter());
+// the same crypto adapter the app ships with, fed by an offline market.
+setAdapter(await createTestAdapter());

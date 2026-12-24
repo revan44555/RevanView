@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/services/api";
-import { subscribeChannel, __resetBus } from "@/services/demo/bus";
+import { getAdapter } from "@/adapter/registry";
+import { subscribeChannel, __resetBus } from "@/services/bus";
 import * as replay from "@/services/replay";
-import * as engine from "@/services/demo/engine";
 import { safeStorage } from "@/lib/safe-storage";
 import { toLocalDateString } from "@/lib/utils";
 
-const ACCOUNT = "demo-account";
+const ACCOUNT = "00000000-0000-4000-8000-000000000001";
 
 beforeEach(() => {
-  engine.__resetForTests();
   replay.__resetReplay();
   __resetBus();
   safeStorage.removeItem("oc_journal_entries");
@@ -27,7 +26,7 @@ describe("trade journal persistence", () => {
   it("round-trips an entry", async () => {
     const created = await api.createJournalEntry({
       accountId: ACCOUNT,
-      symbolName: "BTCUSD",
+      symbolName: "BTCUSDT",
       notes: "Took the breakout",
       tags: ["breakout"],
       rating: 4,
@@ -37,7 +36,7 @@ describe("trade journal persistence", () => {
     const { entries, total } = await api.getJournalEntries(ACCOUNT);
     expect(total).toBe(1);
     expect(entries[0]).toMatchObject({
-      symbolName: "BTCUSD",
+      symbolName: "BTCUSDT",
       notes: "Took the breakout",
       tags: ["breakout"],
       rating: 4,
@@ -86,9 +85,9 @@ describe("trade journal persistence", () => {
   });
 
   it("filters by symbol", async () => {
-    await api.createJournalEntry({ accountId: ACCOUNT, symbolName: "BTCUSD", notes: "btc" });
-    await api.createJournalEntry({ accountId: ACCOUNT, symbolName: "ETHUSD", notes: "eth" });
-    const { entries } = await api.getJournalEntries(ACCOUNT, { symbol: "ETHUSD" });
+    await api.createJournalEntry({ accountId: ACCOUNT, symbolName: "BTCUSDT", notes: "btc" });
+    await api.createJournalEntry({ accountId: ACCOUNT, symbolName: "ETHUSDT", notes: "eth" });
+    const { entries } = await api.getJournalEntries(ACCOUNT, { symbol: "ETHUSDT" });
     expect(entries).toHaveLength(1);
     expect(entries[0]?.notes).toBe("eth");
   });
@@ -97,7 +96,7 @@ describe("trade journal persistence", () => {
 describe("session replay", () => {
   const today = toLocalDateString();
 
-  it("builds a session from the bundled 1m history", async () => {
+  it("builds a session from the 1m history", async () => {
     const session = await replay.getSession(today);
     expect(session.tickBuffer.length).toBeGreaterThan(0);
     expect(session.meta.primarySymbol).toBeTruthy();
@@ -116,8 +115,8 @@ describe("session replay", () => {
     expect([...times].sort((a, b) => a - b)).toEqual(times);
   });
 
-  it("reports an empty session for a day with no bundled history", async () => {
-    const session = await replay.getSession("2001-01-01");
+  it("reports an empty session for a day that has not happened yet", async () => {
+    const session = await replay.getSession("2099-01-01");
     expect(session.tickBuffer).toHaveLength(0);
     expect(session.meta.primarySymbol).toBeNull();
   });
@@ -160,21 +159,18 @@ describe("session replay", () => {
   });
 
   it("includes closed trades from the replayed window as markers", async () => {
-    engine.mark("BTCUSD", 50_000);
-    engine.placeOrder({
-      accountId: ACCOUNT,
-      symbol: "BTCUSD",
-      side: "BUY",
-      type: "MARKET",
-      quantity: 1,
-    });
-    engine.mark("BTCUSD", 51_000);
-    engine.closePosition(engine.getPositions()[0]!.id);
+    const { marketData } = getAdapter();
+    marketData.connect!();
+    await new Promise((r) => setTimeout(r, 200));
+    await api.placeOrder({ accountId: ACCOUNT, symbol: "BTCUSDT", side: "BUY", type: "MARKET", quantity: 0.01 });
+    const [position] = await api.getPositions(ACCOUNT);
+    await api.closePosition(position!.id);
+    marketData.disconnect!();
 
     const accountId = (await api.getMyAccounts())[0]!.id;
-    const session = await replay.getSession(today, "BTCUSD", accountId);
+    const session = await replay.getSession(today, "BTCUSDT", accountId);
     expect(session.tradeEvents.length).toBeGreaterThan(0);
-    expect(session.tradeEvents[0]).toMatchObject({ type: "exit", symbolName: "BTCUSD" });
+    expect(session.tradeEvents[0]).toMatchObject({ type: "exit", symbolName: "BTCUSDT" });
   });
 
   it("ignores transport calls with no active session", () => {

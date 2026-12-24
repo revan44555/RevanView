@@ -42,7 +42,7 @@ export function getAdapter(): OpenChartsAdapter {
   if (!current) {
     throw new Error(
       "[opencharts] No adapter installed. Wrap the terminal in <OpenChartsProvider adapter={...}>, " +
-        "or call setAdapter() before rendering. createDemoAdapter() runs against bundled data.",
+        "or call setAdapter() before rendering. createCryptoAdapter() from revanview/crypto is a ready paper account.",
     );
   }
   return current;

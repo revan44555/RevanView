@@ -1,6 +1,6 @@
 import { CHART_TYPES, SCALE_MODES, setChartStyle, useChartStyle, type ChartType, type ScaleMode } from "./chart-style.ts";
 import { isTradingViewAllowed } from "../../components/TradingViewWidgets.tsx";
-import { ArrowUpDown, BarChart3, Camera, ChevronDown, History, Maximize2, Newspaper, Search, Star, X, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, BarChart3, Camera, ChevronDown, History, Maximize2, Search, Star, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { sendChartCommand } from "../../lib/chart-events.ts";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
@@ -14,7 +14,6 @@ import {
   type Timeframe,
 } from "./constants.ts";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { DrawingToolsDropdown, PluginsDropdown } from "./ChartToolbarMenus.tsx";
 
@@ -58,7 +57,7 @@ export interface ChartToolbarProps {
   drawings: DrawingLine[];
   onClearDrawings: () => void;
   rightPanel: string;
-  onRightPanel: (p: "order" | "watchlist" | "news" | "tv-analysis") => void;
+  onRightPanel: (p: "order" | "watchlist" | "tv-analysis") => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   tick?: { bid: number; ask: number; timestamp: number };
@@ -384,15 +383,6 @@ export function ChartToolbar({
           active={showRightPanel && rightPanel === "watchlist"}
           onClick={() => onRightPanel("watchlist")}
         />
-        {/* The news panel is sample data; a live broker must not show it. */}
-        {!isHyperliquidMode() && (
-          <ToolButton
-            icon={Newspaper}
-            tooltip="News"
-            active={showRightPanel && rightPanel === "news"}
-            onClick={() => onRightPanel("news")}
-          />
-        )}
         {isTradingViewAllowed() && (
           <ToolButton
             icon={Star}

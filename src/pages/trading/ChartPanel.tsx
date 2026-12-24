@@ -58,10 +58,8 @@ import { ChartSettingsDialog } from "./ChartSettingsDialog.tsx";
 import { DrawingContextMenu } from "./DrawingToolsOverlay.tsx";
 import { DrawingToolRail } from "./DrawingToolRail.tsx";
 import { DRAWING_STYLES_EVENT, getStyleDefaults } from "./drawingStyles.ts";
-import { NewsOverlay } from "./NewsOverlay.tsx";
 import { useChallengeLevels } from "./useChallengeLevels.ts";
 import { useIndicators } from "./useIndicators.ts";
-import { useNewsOverlay } from "./useNewsOverlay.ts";
 import { useSlTpDrag } from "./useSlTpDrag.ts";
 import { useChartData } from "./chart-data.ts";
 import { registerChartSync } from "./chart-sync.ts";
@@ -427,14 +425,6 @@ export function ChartPanel({
   }, [historicalExtra, candles, selectedSymbol, timeframe]);
   const { chartData, volumeData } = useChartData(allCandles, colors);
 
-  const {
-    newsConfig,
-    setNewsConfig,
-    showNewsConfigDialog,
-    setShowNewsConfigDialog,
-    newsPopup,
-    setNewsPopup,
-  } = useNewsOverlay(containerRef, chartRef, selectedSymbol, isDark, chartData);
 
   const dragPrice = useSlTpDrag(
     containerRef,
@@ -1207,21 +1197,6 @@ export function ChartPanel({
         onReorder={handleReorderDrawing}
       />
 
-      {/* News overlay (popup, config dialog, button) */}
-      {/* No economic-calendar data source exists for Hyperliquid markets. */}
-      {!isHyperliquidMode() && (
-        <NewsOverlay
-          newsConfig={newsConfig}
-          setNewsConfig={setNewsConfig}
-          showNewsConfigDialog={showNewsConfigDialog}
-          setShowNewsConfigDialog={setShowNewsConfigDialog}
-          newsPopup={newsPopup}
-          setNewsPopup={setNewsPopup}
-          isDark={isDark}
-          pipDigits={pipDigits}
-          containerRef={containerRef}
-        />
-      )}
 
       {/* Chart-wide right-click menu (TradingView-style) */}
       {chartMenu && (
@@ -1253,7 +1228,6 @@ export function ChartPanel({
         isDark={isDark}
         activePlugins={activePlugins}
         onTogglePlugin={onTogglePlugin}
-        onOpenNewsConfig={() => setShowNewsConfigDialog(true)}
         hasAccount={!!accountId}
       />
 

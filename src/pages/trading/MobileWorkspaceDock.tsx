@@ -1,12 +1,12 @@
 import { ChartStylePicker } from "../../components/axin/ChartStylePicker.tsx";
 import { useState, type ReactNode } from "react";
-import { Activity, CandlestickChart, BookOpen, ChartNoAxesCombined, ChevronLeft, ChevronRight, Code2, Ellipsis, Globe, List, Newspaper, Wallet } from "lucide-react";
+import { Activity, CandlestickChart, BookOpen, ChartNoAxesCombined, ChevronLeft, ChevronRight, Code2, Ellipsis, List, Wallet } from "lucide-react";
 import { updateChartPreferences, useChartPreferences } from "../../hooks/useChartPreferences.ts";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
 
-type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "news" | "analysis" | "style";
-type ExtraSheet = "journal" | "calendar" | "script";
+type CoreSheet = "watchlist" | "trade" | "portfolio" | "more" | "indicators" | "analysis" | "style";
+type ExtraSheet = "journal" | "script";
 type MobileSheet = CoreSheet | ExtraSheet;
 type MobileNavItem = { id: MobileSheet | "chart"; label: string; icon: typeof List };
 
@@ -17,7 +17,6 @@ interface MobileWorkspaceDockProps {
   /** Order ticket, opened from the chart toolbar. */
   trade?: (close: () => void) => ReactNode;
   portfolio: ReactNode;
-  news?: ReactNode | null;
   /** Toolbar pinned under the chart. */
   chartBar?: (open: { trade: () => void; analysis: () => void }) => ReactNode;
   /** Extra tiles of the analysis centre, next to the indicators. */
@@ -41,15 +40,13 @@ const TITLES: Record<MobileSheet, string> = {
   portfolio: "Pozisyonlar ve emirler",
   more: "Daha fazla",
   indicators: "Göstergeler",
-  news: "Haberler",
   analysis: "Analiz merkezi",
   style: "Grafik türü",
   journal: "Günlük",
-  calendar: "Takvim",
   script: "Pine Editör",
 };
 
-const EXTRA_ICONS = { journal: BookOpen, calendar: Globe, script: Code2 };
+const EXTRA_ICONS = { journal: BookOpen, script: Code2 };
 
 const GROUP = "divide-y divide-border overflow-hidden rounded-xl border border-border";
 
@@ -72,7 +69,6 @@ export function MobileWorkspaceDock({
   watchlist,
   trade,
   portfolio,
-  news = null,
   chartBar,
   tools = [],
   extras = [],
@@ -82,7 +78,7 @@ export function MobileWorkspaceDock({
 
   const close = () => setActiveSheet(null);
   const prefs = useChartPreferences();
-  const inMore = activeSheet === "news" || extras.some((e) => e.id === activeSheet);
+  const inMore = extras.some((e) => e.id === activeSheet);
   const parent: MobileSheet | null = activeSheet === "indicators" || activeSheet === "style" ? "analysis" : inMore ? "more" : null;
 
   return (
@@ -192,14 +188,9 @@ export function MobileWorkspaceDock({
             {activeSheet === "more" && (
               <div lang="tr" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                 <div className={GROUP}>
-                  {([
-                    { id: "news", label: "Haberler", icon: Newspaper, show: news != null },
-                    ...extras.map((e) => ({ id: e.id, label: TITLES[e.id], icon: EXTRA_ICONS[e.id], show: true })),
-                  ] as { id: MobileSheet; label: string; icon: typeof List; show: boolean }[])
-                    .filter((item) => item.show)
-                    .map(({ id, label, icon }) => (
-                      <Row key={id} icon={icon} label={label} onClick={() => setActiveSheet(id)} chevron />
-                    ))}
+                  {extras.map(({ id }) => (
+                    <Row key={id} icon={EXTRA_ICONS[id]} label={TITLES[id]} onClick={() => setActiveSheet(id)} chevron />
+                  ))}
                 </div>
                 {settings && <div className={GROUP}>{settings}</div>}
               </div>
@@ -208,12 +199,6 @@ export function MobileWorkspaceDock({
             {activeSheet === "portfolio" && (
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                 {portfolio}
-              </div>
-            )}
-
-            {activeSheet === "news" && news != null && (
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-                {news}
               </div>
             )}
             {extras.map((extra) => activeSheet === extra.id && (

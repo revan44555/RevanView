@@ -3,10 +3,10 @@
  *
  * ```tsx
  * import { OpenChartsProvider, Terminal } from "revanview";
- * import { createDemoAdapter } from "revanview/demo";
+ * import { createCryptoAdapter } from "revanview/crypto";
  * import "revanview/style.css";
  *
- * <OpenChartsProvider adapter={createDemoAdapter()}>
+ * <OpenChartsProvider adapter={await createCryptoAdapter()}>
  *   <Terminal />
  * </OpenChartsProvider>;
  * ```

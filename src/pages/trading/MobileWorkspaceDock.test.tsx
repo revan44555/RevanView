@@ -70,21 +70,11 @@ describe("MobileWorkspaceDock", () => {
     expect(screen.getByRole("dialog", { name: "Pozisyonlar ve emirler" })).toHaveTextContent("Portfolio content");
   });
 
-  it("returns to the main chart from Grafik and exposes news through Daha when supplied", () => {
-    renderDock({ news: <div>Market headlines</div> });
+  it("returns to the main chart from the Chart tab", () => {
+    renderDock();
     fireEvent.click(screen.getByRole("button", { name: "Watchlist" }));
     fireEvent.click(screen.getByRole("button", { name: "Chart" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Daha" }));
-    fireEvent.click(screen.getByRole("button", { name: "Haberler" }));
-    expect(screen.getByRole("dialog", { name: "Haberler" })).toHaveTextContent("Market headlines");
-  });
-
-  it("hides the news entry when no news is supplied", () => {
-    renderDock();
-    fireEvent.click(screen.getByRole("button", { name: "Daha" }));
-    expect(screen.queryByRole("button", { name: "Haberler" })).toBeNull();
   });
 
   it("orders the bottom navigation Watchlist, Chart, Pozisyon, Daha", () => {

@@ -44,9 +44,9 @@
       "types": "./dist-lib/index.d.ts",
       "import": "./dist-lib/index.js"
     },
-    "./demo": {
-      "types": "./dist-lib/demo.d.ts",
-      "import": "./dist-lib/demo.js"
+    "./crypto": {
+      "types": "./dist-lib/crypto/adapter.d.ts",
+      "import": "./dist-lib/crypto.js"
     },
     "./conformance": {
       "types": "./dist-lib/adapter/conformance.d.ts",
@@ -113,11 +113,9 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
-    "events": "^3.3.0",
     "globals": "^17.12.0",
     "jsdom": "^25.0.1",
     "lz4js": "^0.2.0",
-    "okx-api": "^3.2.11",
     "postcss": "^8.5.6",
     "postcss-prefix-selector": "^2.2.1",
     "react": "^19.0.0",

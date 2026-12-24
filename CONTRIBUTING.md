@@ -56,13 +56,13 @@ The README has a full tour, but the short version:
 | `src/pages/trading/` | The terminal: chart, toolbars, order ticket, DOM, watchlist, replay |
 | `src/lib/chart-plugins/` | lightweight-charts primitives and the custom drawing engine |
 | `src/lib/indicators.ts` | Indicator maths — pure functions over candle arrays |
-| `src/adapter/` | The public `OpenChartsAdapter` contract, provider, demo adapter and conformance suite |
+| `src/adapter/` | The public `OpenChartsAdapter` contract, provider and conformance suite |
 | `src/terminal/` | `<Terminal />`, `<TerminalProvider>` and the composable panels |
-| `src/services/` | The internal `api` / `wsClient` facade and the in-browser demo backend |
+| `src/services/` | The internal `api` / `wsClient` facade (plus `src/crypto/`, the paper account) |
 | `src/__tests__/` | Vitest suites |
 
 **The one architectural rule**: UI code talks to `api` and `wsClient`, never to
-an adapter or the demo layer directly, and backends plug in only through the
+an adapter directly, and backends plug in only through the
 `OpenChartsAdapter` contract in `src/adapter/types.ts`. That boundary is what
 lets people point OpenCharts at their own backend without forking, so please
 keep changes on the right side of it.
@@ -78,7 +78,7 @@ keep changes on the right side of it.
 - **Themes.** The chart palette is in `pages/trading/constants.ts`, design
   tokens in `tailwind.config.js`.
 - **Data adapters** for other exchanges or brokers, written against
-  `OpenChartsAdapter`. Start from `examples/binance-adapter/` and verify with
+  `OpenChartsAdapter`. Start from `src/crypto/adapter.ts` and verify with
   `runAdapterConformance` from `@dylanpersonguy/opencharts/conformance`.
 - **Bug reports.** Genuinely useful. Include what you expected and what happened.
 
@@ -88,7 +88,7 @@ keep changes on the right side of it.
 - Explain *why* in the description, not just what. If you fixed a bug, say how
   it reproduced.
 - Add or update tests for behaviour you change. Money maths
-  (`services/demo/engine.ts`) and indicator maths should not change without
+  (`crypto/core/engine.ts`) and indicator maths should not change without
   tests moving with them.
 - Comment the non-obvious. This codebase favours a short comment explaining a
   decision over a clever line that needs archaeology later.

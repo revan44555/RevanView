@@ -28,7 +28,6 @@ export interface ChartSettingsDialogProps {
   isDark: boolean;
   activePlugins: string[];
   onTogglePlugin?: (id: string) => void;
-  onOpenNewsConfig: () => void;
   /** Whether the account has challenge metrics (controls the Challenge tab note). */
   hasAccount: boolean;
 }
@@ -387,13 +386,9 @@ function TradingTab({ prefs }: { prefs: ChartPreferences }) {
 function EventsTab({
   activePlugins,
   onTogglePlugin,
-  onOpenNewsConfig,
-  onClose,
 }: {
   activePlugins: string[];
   onTogglePlugin?: (id: string) => void;
-  onOpenNewsConfig: () => void;
-  onClose: () => void;
 }) {
   return (
     <div>
@@ -412,20 +407,6 @@ function EventsTab({
         disabled={!onTogglePlugin}
         onChange={() => onTogglePlugin?.("session")}
       />
-      <SectionTitle>News</SectionTitle>
-      <button
-        onClick={() => {
-          onClose();
-          onOpenNewsConfig();
-        }}
-        className="mt-1 rounded border border-border px-3 py-1.5 text-xs text-foreground hover:bg-secondary"
-      >
-        Configure news overlay…
-      </button>
-      <p className="mt-2 text-[10px] text-muted-foreground">
-        Impact filter, event markers and no-trade window shading are configured in the news overlay
-        dialog.
-      </p>
     </div>
   );
 }
@@ -476,7 +457,7 @@ function TabBody({
   tab: TabId;
   props: Pick<
     ChartSettingsDialogProps,
-    "prefs" | "isDark" | "activePlugins" | "onTogglePlugin" | "onOpenNewsConfig" | "hasAccount"
+    "prefs" | "isDark" | "activePlugins" | "onTogglePlugin" | "hasAccount"
   > & { onClose: () => void };
 }) {
   if (tab === "appearance") return <AppearanceTab prefs={props.prefs} />;
@@ -487,8 +468,6 @@ function TabBody({
       <EventsTab
         activePlugins={props.activePlugins}
         onTogglePlugin={props.onTogglePlugin}
-        onOpenNewsConfig={props.onOpenNewsConfig}
-        onClose={props.onClose}
       />
     );
   }

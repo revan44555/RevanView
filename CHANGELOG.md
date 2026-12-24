@@ -7,6 +7,12 @@ major version is `0`, minor releases may contain breaking changes.
 
 ## [Unreleased]
 
+### Removed
+
+- The bundled demo backend (`revanview/demo`, `createDemoAdapter()`, its engine and candle data), the Binance
+  and OKX examples, and the News and Calendar panels, which showed sample data. Use `createCryptoAdapter()`
+  from `revanview/crypto`. When Binance cannot be reached the hosted app now says so.
+
 ### Added
 
 - **Hyperliquid broker.** `createHyperliquidAdapter()` composes live market data (including HIP-3 markets),

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, Clock, Code2, FlaskConical, Globe, History, Newspaper, TrendingUp } from "lucide-react";
+import { BookOpen, Clock, Code2, FlaskConical, History, TrendingUp } from "lucide-react";
 import { useAuthStore } from "../../services/store.tsx";
 import { useTradingStore } from "../../services/store.tsx";
 import {
@@ -21,8 +21,6 @@ import { formatCurrency, formatNumber, formatDate, cn, pnlClass, priceDecimals }
 import { PositionsTable } from "./PositionsTable.tsx";
 import { OrdersTable } from "./OrdersTable.tsx";
 import { computeLivePnl, computeLivePrice } from "../../lib/livePnl.ts";
-import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
-import { EconomicCalendar, NewsFeed } from "./MarketInfoPanels.tsx";
 import { ScriptEditorPanel, StrategyTesterPanel } from "./ScriptWorkspacePanels.tsx";
 
 type TradingActionError = {
@@ -41,8 +39,8 @@ function getErrorMessage(error: unknown): string {
 }
 
 export interface BottomPanelProps {
-  tab: "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy";
-  onTabChange: (t: "positions" | "orders" | "history" | "journal" | "calendar" | "news" | "script" | "strategy") => void;
+  tab: "positions" | "orders" | "history" | "journal" | "script" | "strategy";
+  onTabChange: (t: "positions" | "orders" | "history" | "journal" | "script" | "strategy") => void;
   positions: Position[];
   orders: Order[];
   candles: Candle[];
@@ -213,14 +211,11 @@ export function BottomPanel({
       icon: BookOpen,
       count: journalEntries.length,
     },
-    { key: "calendar", label: "Takvim", icon: Globe },
-    { key: "news", label: "Haberler", icon: Newspaper },
     { key: "script", label: "Pine Editör", icon: Code2 },
     { key: "strategy", label: "Strateji Testi", icon: FlaskConical },
   ];
-  // The calendar and news tabs are sample data; a live broker must not show it.
   const visibleTabs = tabs.filter(
-    (t) => (!only || only.includes(t.key)) && !(isHyperliquidMode() && (t.key === "calendar" || t.key === "news")),
+    (t) => !only || only.includes(t.key),
   );
 
   return (
@@ -325,8 +320,6 @@ export function BottomPanel({
             onDeleteEntry={onDeleteJournal}
           />
         )}
-        {tab === "calendar" && <EconomicCalendar />}
-        {tab === "news" && <NewsFeed />}
         {tab === "script" && <ScriptEditorPanel />}
         {tab === "strategy" && <StrategyTesterPanel candles={candles} symbol={symbol} timeframe={timeframe} />}
       </div>

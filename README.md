@@ -4,7 +4,7 @@
 
 **An open-source trading terminal that runs entirely in your browser — no backend to run, no signup, no API keys.**
 
-Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · script editor · strategy tester · order ticket · built-in paper-trading engine, seeded with **real** market history.
+Advanced charting · full drawing-tool suite · 8 indicators · session replay · watchlist · script editor · strategy tester · order ticket · built-in USDT-M perpetual paper account on live Binance data.
 
 [![CI](https://github.com/revan44555/RevanView/actions/workflows/ci.yml/badge.svg)](https://github.com/revan44555/RevanView/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -117,7 +117,7 @@ toolbar and removable individually or in bulk from the chart context menu.
   dialog. See [what's simulated](#whats-real-and-whats-simulated) for how
   limit/stop tickets currently behave.
 - **Positions / Orders / Trade History** tabs with modify, close, partial close
-  and close-all, plus **Calendar** (TradingView embed) and **News** tabs.
+  and close-all.
 - Drag stop-loss / take-profit levels directly on the chart.
 - Trade execution sound (mutable), connection indicator, market-closed banner
   and a dedicated mobile trading panel for narrow screens.
@@ -138,7 +138,7 @@ toolbar and removable individually or in bulk from the chart context menu.
   symbol and scoped to the account. Entries persist in `localStorage`.
 
 ### 💵 Built-in paper trading
-- $100,000 starting balance, 100× demo leverage, maker/taker commission and simulated execution costs.
+- $100,000 starting balance, per-symbol leverage, maker/taker commission and simulated execution costs.
 - **Market, limit and stop orders** with a real lifecycle: market and stop fills include adverse spread/slippage, limit orders can receive price improvement, and resting orders reserve margin plus fee allowance until fill or cancel.
 - Orders are validated before they reach the book — size, price, stop placement
   and free margin — and rejections explain themselves.
@@ -172,13 +172,15 @@ npm install revanview
 
 ```tsx
 import { OpenChartsProvider, Terminal } from "revanview";
-import { createDemoAdapter } from "revanview/demo";
+import { createCryptoAdapter } from "revanview/crypto";
 import "revanview/style.css";
+
+const adapter = await createCryptoAdapter();
 
 export function TradingScreen() {
   return (
     <div style={{ height: 640 }}>
-      <OpenChartsProvider adapter={createDemoAdapter()}>
+      <OpenChartsProvider adapter={adapter}>
         <Terminal />
       </OpenChartsProvider>
     </div>
@@ -186,9 +188,9 @@ export function TradingScreen() {
 }
 ```
 
-That runs the full terminal against the bundled demo data — nothing else to
-configure. Swap `createDemoAdapter()` for your own adapter to point it at a real
-backend ([Integrating OpenCharts](#integrating-opencharts)). React 18.2+ is the
+That runs the full terminal as a paper account on live Binance USDT-M data; no
+API keys. Pass your own adapter to point it at a real backend
+([Integrating OpenCharts](#integrating-opencharts)). React 18.2+ is the
 only peer dependency; the stylesheet is precompiled, so your app does not need
 Tailwind.
 
@@ -214,83 +216,31 @@ npm run preview    # serve the production build locally
 
 ## What's real and what's simulated
 
-OpenCharts is a paper terminal, and being precise about this matters more than
-marketing copy:
-
 | Piece | Status |
 | --- | --- |
-| OHLC history (6 crypto pairs × 8 timeframes) | **Real** Binance klines, bundled as JSON |
-| Tick feed | **Real** 1m closes, replayed every 600 ms starting at the latest close and reversing at each end of the series (no price jumps) |
-| Bar timestamps | **Shifted** so the last real bar lands on the current period |
-| Bid/ask spread | **Derived** — synthesized around the replayed close |
-| Order fills, positions, P&L, margin | Real arithmetic against the in-browser engine |
-| Limit / stop orders | **Rest as PENDING** until a tick crosses their trigger, then fill — limits at their price or better, stops at the market that triggered them |
-| Order modify / cancel | Real, and restricted to pending orders |
-| Order validation | Real — quantity, price, side, stop placement, protective-level side and free margin are all checked, with the reason surfaced in a toast |
-| News tab | **Placeholder headlines**, labelled "Sample data" in the UI and attributed to no real outlet |
-| Economic calendar tab & technical-analysis gauge | TradingView embed widgets — real data, loaded from TradingView's CDN. The calendar has a toggle to a **sample** table, labelled as such |
-| Trade journal | **Working** — entries persist to `localStorage`, scoped per account |
-| Session replay | **Working** — plays the bundled 1m history for the charted symbol with play/pause/speed/seek |
-| Trade calculator | Present in the code but never mounted |
-| Account state (balance, positions, orders, fills, closed trades) | **Browser-local persistence** — scoped to the current browser profile; not server-synced |
-| Drawings, chart prefs, templates, sound mute | Persisted in `localStorage` |
+| Prices, candles, funding | **Live** Binance USDⓈ-M futures public data |
+| Order fills, positions, margin, liquidation | **Simulated** in the browser; rules and limitations in [docs/crypto-architecture.md](docs/crypto-architecture.md) |
+| Account, drawings, preferences, journal | Stored in this browser only |
+| Technical-analysis gauge | TradingView embed, where the build allows it |
+
+If Binance cannot be reached the app says so. There is no offline stand-in.
 
 ## How it works
 
-The UI is **backend-agnostic**. It talks to an internal `api` / `wsClient` pair,
-and those resolve against whichever `OpenChartsAdapter` is installed. The
-bundled demo backend is simply the adapter that ships by default:
+The UI talks to an internal `api` / `wsClient` pair, which resolve against the
+installed `OpenChartsAdapter`:
 
 ```
-                ┌─────────────────────────────────────────────────────────┐
-                │                    Terminal UI                          │
-                │     Chart · OrderTicket · Watchlist · Script Editor · …           │
-                └─────────────┬─────────────────────────────┬─────────────┘
-                              │ api.*                       │ wsClient.subscribe()
-                ┌─────────────▼─────────────┐ ┌─────────────▼─────────────┐
-                │   services/api.ts         │ │   services/ws.ts          │
-                │   (internal facade)       │ │   (adapter events →       │
-                │                           │ │    terminal channels)     │
-                └─────────────┬─────────────┘ └─────────────┬─────────────┘
-                              │                             │
-                ┌─────────────▼─────────────────────────────▼─────────────┐
-                │   OpenChartsAdapter  (adapter/types.ts)                 │
-                │   marketData · trading? · storage?                      │
-                │   installed by <OpenChartsProvider adapter={…}>         │
-                └─────────────┬───────────────────────────────────────────┘
-                              │ default: createDemoAdapter()
-                ┌─────────────▼───────────────────────────────────────────┐
-                │   adapter/demo.ts  →  services/demo/                    │
-                │   engine.ts    paper trading (positions, P&L, SL/TP)    │
-                │   feed.ts      replays real ticks as a live stream      │
-                │   candles.ts   serves bundled OHLC (shifted to now)     │
-                │   bus.ts       in-process pub/sub                       │
-                │   instruments.ts / data/   real OHLC + symbol specs     │
-                └─────────────────────────────────────────────────────────┘
+Terminal UI
+  → services/api.ts · services/ws.ts
+  → OpenChartsAdapter (adapter/types.ts)
+  → crypto/adapter.ts  →  crypto/paper (account)  →  crypto/core (engine)
+                                                 →  crypto/data (Binance)
 ```
 
-- **`services/api.ts`** — the internal facade every component reads and writes
-  through. Each method resolves against the installed adapter, mapping the
-  small public `OpenChartsAdapter` contract onto the calls the UI makes.
-- **`services/ws.ts`** — subscribes to the adapter's market-data and trading
-  streams and republishes them on the four channels the terminal consumes
-  (`market-data`, `positions`, `orders`, `account`). It also owns the
-  connection lifecycle.
-- **`adapter/demo.ts`** — the bundled backend expressed through the public
-  contract, and the reference implementation for writing your own.
-- **`services/demo/engine.ts`** — the paper-trading engine and single source of
-  truth for the demo account, positions and orders. It marks positions to
-  market on every tick.
-- **`services/demo/feed.ts`** — replays the bundled 1-minute closes for every
-  symbol as a forward-moving tick stream, every 600 ms, and drives
-  `engine.mark()`.
-- **`services/demo/candles.ts`** — serves the bundled history, time-shifted so
-  the most recent bar aligns to "now" (OHLC values stay real; only the timeline
-  is normalized).
-
-Because the UI only ever sees `api` and `wsClient`, swapping the demo for a real
-backend is a matter of installing a different adapter — **no UI component
-changes**.
+Swapping the backend means installing a different adapter — **no UI component
+changes**. The paper account is described in
+[docs/crypto-architecture.md](docs/crypto-architecture.md).
 
 ## Built on Lightweight Charts
 
@@ -346,7 +296,6 @@ yourself.
 docs/ARCHITECTURE.md        # module map, data flow and change-placement guide
 src/
 ├─ index.ts                 # the package's main entry (provider, terminal, panels, types)
-├─ demo.ts                  # the "/demo" entry: createDemoAdapter()
 ├─ notifications.ts         # onNotification(), the public notification stream
 ├─ main.tsx                 # hosted-demo entry: mounts Root, chunk-reload guard
 ├─ Root.tsx                 # hosted-demo root: installs an adapter, renders <Terminal />
@@ -360,9 +309,7 @@ src/
 │     ├─ chart-data.ts       # candle normalization and series data
 │     ├─ chart-history.ts    # historical candle loading
 │     ├─ chart-sync.ts       # shared time-range synchronization
-│     ├─ MarketInfoPanels.tsx # calendar and news panels
 │     ├─ ScriptWorkspacePanels.tsx # local script draft editor and Strategy Tester UI
-│     ├─ mock-market-data.ts # explicitly labelled sample fixtures
 │     └─ use*.ts             # focused chart behavior hooks
 ├─ lib/
 │  ├─ chart-plugins/        # lightweight-charts plugins used by the chart
@@ -383,7 +330,6 @@ src/
 │  ├─ types.ts             #   the OpenChartsAdapter contract
 │  ├─ provider.tsx         #   <OpenChartsProvider adapter={...}>
 │  ├─ registry.ts          #   the installed adapter, read by api / wsClient
-│  ├─ demo.ts              #   the bundled backend, as a reference adapter
 │  └─ conformance.ts       #   a test suite adapter authors can run
 ├─ services/
 │  ├─ api.ts                # internal facade, resolves against the adapter
@@ -395,11 +341,9 @@ src/
 │  ├─ queries.ts            # TanStack Query hooks
 │  ├─ store.tsx             # zustand stores (auth + trading state)
 │  ├─ schemas.ts            # zod schemas / shared types
-│  └─ demo/                 # engine, feed, candles, bus, instruments, bundled data
 ├─ __tests__/               # Vitest unit tests
 └─ styles/
 scripts/
-└─ fetch-demo-data.mjs      # refresh the bundled real OHLC
 ```
 
 ## Building on OpenCharts
@@ -473,7 +417,7 @@ payload was 4.94 MB before the candle data was made lazy — see
 
 The paper engine is the part worth breaking carefully — its order lifecycle,
 margin maths and rounding are covered in
-[`src/__tests__/engine.test.ts`](src/__tests__/engine.test.ts).
+[`src/crypto/core/engine.test.ts`](src/crypto/core/engine.test.ts).
 
 ### Where state lives
 
@@ -481,7 +425,7 @@ margin maths and rounding are covered in
   selected symbol, live ticks).
 - **TanStack Query** (`services/queries.ts`) — everything fetched through `api`,
   keyed by `queryKeys`.
-- **The channel bus** (`services/demo/bus.ts`) — `services/ws.ts` republishes
+- **The channel bus** (`services/bus.ts`) — `services/ws.ts` republishes
   adapter events on the `market-data`, `positions`, `orders` and `account`
   channels; `components/MarketDataBridge.tsx`, mounted by the provider, is the
   single place they land in React.
@@ -497,9 +441,6 @@ margin maths and rounding are covered in
   plain object with real signatures, so calling a method it does not implement
   is a compile error. New backend capabilities belong in the adapter contract
   (`adapter/types.ts`) first, then a facade method that maps onto it.
-- **Candle data loads lazily.** `services/demo/candles.ts` imports each
-  `<SYMBOL>_<tf>.json` on demand, so `getHistory` is async and the feed primes
-  the 1m series before it starts ticking.
 - **Never touch `localStorage` directly** — use
   [`lib/safe-storage.ts`](src/lib/safe-storage.ts). Raw access throws in private
   mode, when site data is blocked, and on quota exhaustion.
@@ -510,20 +451,6 @@ margin maths and rounding are covered in
   the replay picker on a day with no data.
 - **React runs in `StrictMode`**, so chart effects mount twice in development —
   every series, primitive and subscription needs a working cleanup path.
-- **The demo engine persists locally in the current browser profile.** This is not server-synced, multi-device storage or a production trading ledger.
-
-## Refreshing the bundled market data
-
-The demo OHLC lives in `src/services/demo/data/` as JSON, fetched from the public
-**Binance klines** endpoint (no API key required):
-
-```bash
-node scripts/fetch-demo-data.mjs
-```
-
-This re-pulls up to 1000 bars per symbol per timeframe and rewrites the bundled files
-plus `data/manifest.json`. The candles are genuine market history — OpenCharts
-never ships synthetic OHLC.
 
 ## Integrating OpenCharts
 
@@ -672,20 +599,8 @@ Pair it with `showNotifications={false}` to replace the built-in toasts.
 
 ### A worked example
 
-[`examples/binance-adapter/`](examples/binance-adapter/) is a complete live
-adapter for Binance's public API in a single file: REST klines, book-ticker
-websocket streams, reconnect with backoff, composed with the bundled paper
-engine so you can trade live prices risk-free.
-
-```bash
-VITE_ADAPTER=binance npm run dev
-```
-
-[`examples/okx-adapter/`](examples/okx-adapter/) does the same for OKX on top
-of the `okx-api` client library (`VITE_ADAPTER=okx npm run dev`).
-
-It is the same terminal in the screenshot above, with nothing patched — only a
-different adapter installed.
+[`src/crypto/adapter.ts`](src/crypto/adapter.ts) maps the Binance paper account
+onto the contract, and is what the hosted app runs.
 
 ## Hyperliquid broker
 
@@ -707,7 +622,7 @@ adapter contract: `createHyperliquidAdapter()` supplies market data, trading and
 - **Wallet and onboarding** (`wallet/`, `onboarding/`): connect, approve the agent key, approve the fee,
   deposit and withdraw. Nothing opens until the user asks for it.
 - **UI** (`ui/`): the shell (top bar, dialogs), the order ticket, watchlist and depth panel that replace the
-  generic ones when this adapter is installed. They load lazily, so the demo bundle does not grow.
+  generic ones when this adapter is installed. They load lazily, so the paper-account bundle does not grow.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module map and data flow.
 
@@ -720,11 +635,11 @@ Copy `.env.example` to `.env.local`. Everything starting with `VITE_` is public,
 | `VITE_HL_BUILDER_ADDRESS` | Your builder (fee) address. **Setting it makes Hyperliquid the default adapter.** |
 | `VITE_HL_BUILDER_FEE` | Platform fee in tenths of a basis point, 0 to 100 (default 100 = 0.10% per side, Hyperliquid's perps maximum) |
 | `VITE_HL_NETWORK` | `mainnet` (default) or `testnet` |
-| `VITE_ADAPTER` | Force a backend: `hyperliquid`, `binance`, `okx` or `demo`. Overrides the default above. |
+| `VITE_ADAPTER` | Force a backend: `hyperliquid` or `binance`. Overrides the default above. |
 | `VITE_FEE_CONFIG_URL` | Optional JSON for a remote fee kill switch and banner message |
 | `VITE_GEO_CHECK_URL` | Optional geo-check endpoint used by the compliance gate |
 
-With neither `VITE_ADAPTER` nor `VITE_HL_BUILDER_ADDRESS` set, the app runs the bundled demo exactly as before.
+With neither `VITE_ADAPTER` nor `VITE_HL_BUILDER_ADDRESS` set, the app runs the Binance paper account.
 
 ### Run it on testnet
 
@@ -789,16 +704,7 @@ nothing. The Hyperliquid adapter is not part of the npm package's core entry; on
   the platform fee.
 - Third-party (HIP-3) markets carry a risk badge. Stocks, forex and commodities show an informational note
   outside their usual hours: trading stays available, but the price follows an oracle that can be stale.
-- Sample-data panels (news, calendar) and the simulated depth ladder are not shown.
-
-## Adding instruments
-
-Demo instruments are defined in `src/services/demo/instruments.ts` (currently
-BTCUSD, ETHUSD, SOLUSD, BNBUSD, XRPUSD and ADAUSD). To add one:
-
-1. Add a `Symbol` entry (name, tick size, contract size, etc.).
-2. Add its trading pair to the `SYMBOLS` map in `scripts/fetch-demo-data.mjs`.
-3. Run `node scripts/fetch-demo-data.mjs` to fetch and bundle its history.
+- The simulated depth ladder is not shown.
 
 ## Configuration
 
@@ -806,15 +712,15 @@ Everything works with no configuration. Optional environment variables:
 
 | Variable | Effect |
 | --- | --- |
-| `VITE_ADAPTER` | `binance` or `okx` runs against live Binance or OKX prices, `hyperliquid` runs the [Hyperliquid broker](#hyperliquid-broker), `demo` forces the bundled demo |
+| `VITE_ADAPTER` | `binance` (default, paper account) or `hyperliquid` ([broker](#hyperliquid-broker)) |
 | `VITE_API_URL` | Base URL used by the legacy HTTP client in `src/services/api/` |
 
 **OpenCharts ships no analytics or telemetry.** Nothing leaves the browser
 except the requests your adapter makes, and the TradingView embeds below.
 
-Note that the Calendar tab and the technical-analysis gauge load TradingView's
-embed scripts from TradingView's CDN — they need no key, but they are third-party
-network requests. Drop those components if you want a strictly offline build.
+Note that the technical-analysis gauge loads TradingView's
+embed script from TradingView's CDN — it needs no key, but it is a third-party
+network request. Drop that component if you want a strictly offline build.
 
 ## Scripts
 
@@ -831,7 +737,6 @@ network requests. Drop those components if you want a strictly offline build.
 | `npm run test` | Run the Vitest unit tests |
 | `npm run test:watch` | Run tests in watch mode |
 | `npm run lint` | ESLint 9 (flat config in `eslint.config.js`) |
-| `node scripts/fetch-demo-data.mjs` | Refresh bundled real OHLC |
 
 ## Tech stack
 
@@ -850,33 +755,10 @@ and Vitest.
 
 ## Known limitations
 
-- **Paper-account persistence is browser-local** — balance, positions, orders,
-  fills and closed trades are restored from versioned `localStorage` state in
-  the same browser profile. This is not server-synced, multi-device storage or
-  a production trading ledger. The bundled demo engine still models one
-  account; it is not a multi-account wallet.
-- **Timeline is normalized** — bundled history is shifted so the latest bar is
-  "now", and the tick replay loops when it reaches the end of the 1m series.
-  OHLC values are real; the timestamps are remapped to feel live.
-- **One position per fill.** The engine is hedging-style: a buy and a sell on the
-  same symbol coexist rather than netting off.
-- **Crypto-only demo symbols** out of the box (the data source is Binance). Wire
-  your own adapter for FX, futures or equities.
-- **No news or sentiment integration.** The News tab shows labelled sample
-  items. Components that fabricated market analysis — a sentiment gauge and
-  "STRONG BUY" trade signals derived from a hash of the symbol name — were
-  deleted rather than left for someone to wire up.
-- **Replay covers roughly the last 16 hours.** The session buffer is the bundled
-  1m history for the charted symbol, so picking an earlier date reports an empty
-  session rather than inventing data.
-- **Challenge/risk-rule price levels stay inert** because the demo account reports no risk limits.
-- **Coverage is logic-first.** The paper engine, indicators, replay, journal,
-  storage, ids, live P&L and the event bus are covered, plus the order ticket
-  and positions table at the component level. The chart itself is verified by
-  driving the running app, not by unit tests. Playwright is a declared dev
-  dependency but no end-to-end specs are checked in.
-- The production `build` runs Vite only; run `npm run typecheck` separately for
-  full type checking.
+See [docs/crypto-architecture.md](docs/crypto-architecture.md) for the paper
+account's simplifications. In short: state lives in one browser, maintenance
+tiers are approximate, and triggers run only while a tab is open (closed time is
+replayed from 1-minute candles). There is no news or calendar integration.
 
 ## Contributing
 
@@ -890,7 +772,7 @@ Good places to start:
 - **Indicators and drawing tools** — the two most self-contained additions; see
   [Building on OpenCharts](#building-on-opencharts).
 - **Data adapters** for other exchanges or brokers, written against the
-  `OpenChartsAdapter` contract — [`examples/binance-adapter/`](examples/binance-adapter/)
+  `OpenChartsAdapter` contract — [`src/crypto/adapter.ts`](src/crypto/adapter.ts)
   is the template, and the conformance suite tells you when it is right.
 - **Themes and layout customization** — the chart palette lives in
   `pages/trading/constants.ts` and the design tokens in `tailwind.config.js`.
@@ -904,7 +786,7 @@ of the codebase and what makes a reviewable PR. Please also read the
 [`SECURITY.md`](SECURITY.md) rather than in a public issue.
 
 The one architectural rule: UI code talks to `api` and `wsClient`, never to an
-adapter or the demo layer directly, and backends plug in only through the
+adapter directly, and backends plug in only through the
 `OpenChartsAdapter` contract. That is what keeps the terminal backend-agnostic.
 
 ## Acknowledgements

@@ -25,18 +25,17 @@ beforeEach(() => {
 afterEach(() => __clearAdapter());
 
 describe("chooseAdapter", () => {
-  it("defaults to the demo", () => {
-    expect(chooseAdapter({})).toBe("demo");
-    expect(chooseAdapter({ VITE_HL_BUILDER_ADDRESS: "  " })).toBe("demo");
+  it("defaults to the Binance paper account", () => {
+    expect(chooseAdapter({})).toBe("binance");
+    expect(chooseAdapter({ VITE_HL_BUILDER_ADDRESS: "  " })).toBe("binance");
   });
   it("makes Hyperliquid the default once a builder address is configured", () => {
     expect(chooseAdapter({ VITE_HL_BUILDER_ADDRESS: "0x3333333333333333333333333333333333333333" })).toBe("hyperliquid");
   });
   it("lets VITE_ADAPTER override either way", () => {
     expect(chooseAdapter({ VITE_ADAPTER: "hyperliquid" })).toBe("hyperliquid");
-    expect(chooseAdapter({ VITE_ADAPTER: "demo", VITE_HL_BUILDER_ADDRESS: "0x3333333333333333333333333333333333333333" })).toBe("demo");
-    expect(chooseAdapter({ VITE_ADAPTER: "Binance" })).toBe("binance");
-    expect(chooseAdapter({ VITE_ADAPTER: "nonsense" })).toBe("demo");
+    expect(chooseAdapter({ VITE_ADAPTER: "Binance", VITE_HL_BUILDER_ADDRESS: "0x3333333333333333333333333333333333333333" })).toBe("binance");
+    expect(chooseAdapter({ VITE_ADAPTER: "nonsense" })).toBe("binance");
   });
 });
 

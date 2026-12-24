@@ -3,7 +3,7 @@
 OpenCharts is a terminal (charts, panels, order flow) that talks to a backend through one contract, the
 `OpenChartsAdapter` in `src/adapter/types.ts`. The Hyperliquid broker is an adapter plus a small amount of UI
 that appears only when that adapter is installed. Nothing in the terminal imports Hyperliquid code
-statically, so the default demo bundle does not carry it.
+statically, so the paper-account bundle does not carry it.
 
 ## Module map
 
@@ -12,7 +12,7 @@ statically, so the default demo bundle does not carry it.
 | Contract | `src/adapter/{types,registry,provider}.ts(x)` | The adapter interface, the module-level registry, and `<OpenChartsProvider>` (query cache, stream bridge, boot) |
 | Backtesting | `src/services/backtest/*` | Deterministic candle-price-action engine, worker entry point, strategy contracts, walk-forward validation and Monte Carlo analysis |
 | Terminal | `src/terminal/*`, `src/pages/trading/*` | Shared state (`TerminalProvider`), the default layout, and the panels |
-| App root | `src/Root.tsx`, `src/adapterChoice.ts` | Picks demo, Binance or Hyperliquid from env; loads the last two lazily |
+| App root | `src/Root.tsx`, `src/adapterChoice.ts` | Picks the Binance paper account or Hyperliquid from env; loads either lazily |
 | Config and session | `hyperliquid/{config,session,types}.ts` | Network, builder code and fee clamp; the zustand session (address, agent key, status); shared types |
 | Market data | `hyperliquid/{info,ws,symbols,marketData}.ts` | REST client with retry and cache, one WebSocket, market registry (core and HIP-3), the `MarketDataSource` |
 | Trading | `hyperliquid/{exchange,orders,accountState,trading}.ts` | Order planning and signing, account reads and mappers, the `TradingGateway` with leverage controls |
@@ -84,7 +84,7 @@ flowchart LR
    `guardBuilderFeeErrors` moves the session to `needs-builder-approval` and opens the "fee settings changed"
    dialog. This works for every order path, not just the ticket.
 5. Fills and position changes arrive over the user WebSocket (or a REST poll when it cannot connect) and flow
-   into the same stores the demo uses.
+   into the same stores the paper account uses.
 
 ### Where state lives
 
@@ -127,10 +127,8 @@ The chart and bottom-panel code is split by responsibility:
 - `chart-data.ts`: candle timestamp normalization, sorting, de-duplication and candle/volume series preparation.
 - `chart-history.ts`: scroll-triggered historical candle fetching and gap handling.
 - `chart-sync.ts`: visible calendar-time range synchronization for charts in the same workspace.
-- `MarketInfoPanels.tsx`: calendar and news tab presentation.
 - `ScriptWorkspacePanels.tsx`: local script draft editor (editing only; no script runtime) and Strategy Tester UI. The tester runs candle-price-action backtests through `src/services/backtest/backtest.worker.ts`; the engine, walk-forward and Monte Carlo logic live under `src/services/backtest/`. The panel still combines historical-range loading, controls and result presentation, so it remains a candidate for staged UI extraction. `useBacktestWorker.ts` owns lazy worker creation, task correlation and cleanup; `backtest-formatters.ts` owns display-only formatting.
-- `mock-market-data.ts`: sample economic-calendar and news fixtures; these are not live feeds.
-- `useIndicators.ts`, `useChallengeLevels.ts`, `useNewsOverlay.ts`, `useSlTpDrag.ts`: isolated chart behavior hooks.
+- `useIndicators.ts`, `useChallengeLevels.ts`, `useSlTpDrag.ts`: isolated chart behavior hooks.
 
 ### Change placement rules
 

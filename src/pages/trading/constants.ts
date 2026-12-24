@@ -5,7 +5,7 @@ export type Timeframe = (typeof TIMEFRAMES)[number];
 
 /**
  * Master switch for session replay (HUD + scrubber). Backed by the demo replay
- * provider in services/demo/replay.ts: the buffer is the bundled 1m history for
+ * provider in services/replay.ts: the buffer is the 1m history for
  * the charted symbol and the transport state is broadcast on the same channel
  * the real backend used.
  */

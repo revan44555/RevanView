@@ -1,6 +1,6 @@
 import { getAdapter } from "../adapter/registry.ts";
 import { uid } from "../lib/uid.ts";
-import { publish } from "./demo/bus.ts";
+import { publish } from "./bus.ts";
 
 /**
  * Session replay.
@@ -47,7 +47,7 @@ type SessionState = {
 let session: SessionState | null = null;
 
 /** Symbol to play back when the caller does not name one. */
-const DEFAULT_SYMBOL = "BTCUSD";
+const DEFAULT_SYMBOL = "BTCUSDT";
 
 /** Enough 1m bars to cover a trading day with room to spare. */
 const SESSION_BAR_LIMIT = 2000;

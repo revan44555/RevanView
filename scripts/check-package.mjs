@@ -3,8 +3,7 @@
  * Verifies the npm package is shaped the way `package.json` promises.
  *
  * Checks every `exports` target exists after `npm run build:lib`, that the
- * stylesheet is present, that the core entry carries none of the bundled demo
- * data, and that dependencies stayed external instead of being bundled in. It
+ * stylesheet is present and that dependencies stayed external instead of being bundled in. It
  * runs in CI so a packaging regression fails a pull request rather than an
  * integrator's install.
  */
@@ -25,7 +24,7 @@ for (const [subpath, target] of Object.entries(pkg.exports)) {
 
 // The core entry may delegate to shared chunks (lazy panels make the bundler split
 // the shared code out of index.js). Check index.js plus every chunk it imports
-// STATICALLY; dynamically imported chunks (candle data, lazy panels) are excluded.
+// STATICALLY; dynamically imported chunks (lazy panels) are excluded.
 function readStaticGraph(entry) {
   const seen = new Set();
   const queue = [entry];
@@ -43,9 +42,6 @@ function readStaticGraph(entry) {
   return text;
 }
 const core = readStaticGraph("index.js");
-if (/USD_(1m|5m|15m|30m|1h|4h|1d|1w)/.test(core)) {
-  failures.push("dist-lib/index.js references bundled candle data; it belongs in the demo entry");
-}
 
 // A dependency bundled into the library ships a second copy into every host.
 for (const dep of [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.peerDependencies ?? {})]) {
@@ -63,4 +59,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log(`Package check passed: ${Object.keys(pkg.exports).length} exports, deps external, core free of demo data.`);
+console.log(`Package check passed: ${Object.keys(pkg.exports).length} exports, deps external.`);

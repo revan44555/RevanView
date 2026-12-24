@@ -10,7 +10,7 @@ import { defineConfig } from "vite";
  * Three entry points, kept separate so an application only pays for what it
  * imports:
  *   index        providers, panels, the adapter contract
- *   demo         the bundled demo backend and its candle data
+ *   crypto       the USDT-M paper account on Binance data
  *   conformance  the adapter test suite (needs vitest)
  *
  * Every dependency is external: the host's bundler resolves and dedupes them,
@@ -60,7 +60,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: path.resolve(__dirname, "src/index.ts"),
-        demo: path.resolve(__dirname, "src/demo.ts"),
+        crypto: path.resolve(__dirname, "src/crypto/adapter.ts"),
         conformance: path.resolve(__dirname, "src/adapter/conformance.ts"),
       },
       formats: ["es"],
@@ -68,7 +68,7 @@ export default defineConfig({
     rollupOptions: {
       external: isExternal,
       output: {
-        // Stable, readable chunk names for the lazily loaded candle data.
+        // Stable, readable chunk names.
         chunkFileNames: "chunks/[name]-[hash].js",
       },
     },
