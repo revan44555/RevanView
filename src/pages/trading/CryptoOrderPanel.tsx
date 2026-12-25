@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { getAdapter } from "../../adapter/registry.ts";
 import type { LeverageSettings } from "../../adapter/types.ts";
+import { askForAccount, demoAccounts } from "../../components/axin/account-panel.ts";
 import { DisconnectedTradingBanner } from "../../components/ConnectionIndicator.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { roundToStep } from "../../crypto/core/math.ts";
@@ -43,6 +44,8 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
   const placeOrder = usePlaceOrder();
 
   const terms = derivatives.terms(symbol);
+  const switchable = Boolean(demoAccounts());
+  const noAccount = switchable && !accountId;
   const price = (type === "MARKET" ? undefined : positive(level)) ?? (tick ? (tick.bid + tick.ask) / 2 : undefined);
   const entered = positive(amount);
   const quantity = entered && price ? roundToStep(unit === "quote" ? entered / price : entered, terms.quantityStep, "down") : 0;
@@ -73,6 +76,7 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
   };
 
   const submit = (side: "BUY" | "SELL") => {
+    if (askForAccount()) return;
     if (!isFeedConnected || !accountId) return;
     if (!(quantity > 0)) return toast.warning("Geçersiz miktar", `En az ${terms.minQuantity} ${terms.baseAsset}`);
     if (type !== "MARKET" && !positive(level)) return toast.warning("Fiyat eksik", "Geçerli bir fiyat girin");
@@ -191,24 +195,27 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
       {!isFeedConnected && <DisconnectedTradingBanner />}
       <div className="grid grid-cols-2 gap-2">
         {(["BUY", "SELL"] as const).map((side) => (
-          <Button key={side} variant={side === "BUY" ? "buy" : "sell"} className="w-full" loading={placeOrder.isPending} disabled={!accountId || !isFeedConnected || placeOrder.isPending} onClick={() => submit(side)}>
+          <Button key={side} variant={side === "BUY" ? "buy" : "sell"} className="w-full" loading={placeOrder.isPending} disabled={(!accountId && !noAccount) || !isFeedConnected || placeOrder.isPending} onClick={() => submit(side)}>
             {confirming === pending(side) ? "Onayla" : side === "BUY" ? "Al / Long" : "Sat / Short"}
           </Button>
         ))}
       </div>
 
-      <button
-        type="button"
-        onClick={() => {
-          if (window.confirm("Demo hesap sıfırlansın mı? Tüm pozisyon, emir ve geçmiş silinir.")) {
-            derivatives.reset();
-            window.location.reload();
-          }
-        }}
-        className="w-full text-center text-[10px] text-muted-foreground underline"
-      >
-        Demo hesabı sıfırla
-      </button>
+      {noAccount && <p className="text-center text-[11px] text-muted-foreground">Demo hesabınız yok. Al veya Sat’a basınca açabilirsiniz.</p>}
+      {!switchable && (
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("Demo hesap sıfırlansın mı? Tüm pozisyon, emir ve geçmiş silinir.")) {
+              derivatives.reset();
+              window.location.reload();
+            }
+          }}
+          className="w-full text-center text-[10px] text-muted-foreground underline"
+        >
+          Demo hesabı sıfırla
+        </button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /** A deterministic, offline MarketSource so UI tests run the real crypto adapter. */
 import { createCryptoAdapter } from "@/crypto/adapter";
+import { browserStore } from "@/crypto/paper/storage";
 import type { Instrument } from "@/crypto/core/types";
 import type { Kline, MarketSource, StreamEvent } from "@/crypto/data/source";
 
@@ -41,4 +42,4 @@ export function fakeMarket(): MarketSource {
   };
 }
 
-export const createTestAdapter = () => createCryptoAdapter({ source: fakeMarket() });
+export const createTestAdapter = () => createCryptoAdapter({ source: fakeMarket(), store: browserStore() });

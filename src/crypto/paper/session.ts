@@ -2,7 +2,7 @@
  * The running paper account: live prices into the engine, the account on disk,
  * and whatever happened while the app was not looking.
  */
-import { Engine, emptyState } from "../core/engine.ts";
+import { Engine, emptyState, STARTING_BALANCE } from "../core/engine.ts";
 import { CryptoError, type EngineEvent, type EngineState, type Instrument } from "../core/types.ts";
 import type { FundingEvent, Kline, MarketSource, SourceState, StreamEvent } from "../data/source.ts";
 import { browserStore, electLeader, type StateStore } from "./storage.ts";
@@ -38,6 +38,8 @@ export interface Session {
   /** Run a change against the freshest saved state and persist the result. */
   command<T>(run: (engine: Engine) => T): T;
   reset(): void;
+  /** Change which account is active; `apply` does it in the store. */
+  switchAccount(apply: () => void): void;
   /** Settles when the latest catch-up is done. */
   synced(): Promise<void>;
 }
@@ -64,6 +66,8 @@ export async function createSession(options: SessionOptions): Promise<Session> {
   let lastSaved = 0;
   let stopElection = () => {};
   let stopWatching = () => {};
+  // The saved account changed while history was being replayed into the old one.
+  let stale = false;
 
   const save = () => {
     lastSaved = now();
@@ -95,6 +99,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
   /** Replay everything since the engine last saw each exposed symbol. */
   const catchUp = async (): Promise<void> => {
     const until = now();
+    const account = engine.state;
     const steps: Array<{ time: number; symbol: string; bar?: Kline; funding?: FundingEvent }> = [];
     for (const symbol of exposed()) {
       const seen = engine.state.seenAt[symbol];
@@ -108,6 +113,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       for (const bar of bars) steps.push({ time: bar.time, symbol, bar });
       for (const f of funding) steps.push({ time: f.time, symbol, funding: f });
     }
+    if (engine.state !== account) return;
     // In time order across symbols, because cross margin links them.
     steps.sort((a, b) => a.time - b.time);
     engine.passive = false;
@@ -124,6 +130,15 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     if (!leader || !started || syncing) return;
     engine.passive = true;
     engine.state = store.load();
+    // With no gap to replay (a new account, a quick switch) there is nothing to wait for.
+    const gap = exposed().some((symbol) => byName.has(symbol) && now() - (engine.state.seenAt[symbol] ?? now()) >= MINUTE);
+    if (!gap) {
+      engine.passive = false;
+      for (const symbol of exposed()) engine.state.seenAt[symbol] = now();
+      save();
+      resubscribe();
+      return;
+    }
     let retry: ReturnType<typeof setTimeout>;
     syncing = new Promise<void>((resolve) => {
       const attempt = () => {
@@ -139,6 +154,10 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     }).finally(() => {
       syncing = null;
       resubscribe();
+      if (stale) {
+        stale = false;
+        goLive();
+      }
     });
   };
 
@@ -207,7 +226,11 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       });
       stopWatching = store.onExternalChange(() => {
         const before = engine.state;
+        const held = store.current?.();
         engine.state = store.load();
+        if (syncing) stale = true;
+        // The other tab switched accounts: this one has to catch the new one up.
+        else if (store.current && store.current() !== held) goLive();
         resubscribe();
         for (const listener of [...reloadListeners]) listener(before);
       });
@@ -259,6 +282,10 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       const prices = engine.passive;
       // Another tab may have saved since we last looked.
       engine.state = store.load();
+      if (store.current && !store.current()) {
+        engine.passive = prices;
+        throw new CryptoError("NO_ACCOUNT", "Demo hesabınız yok");
+      }
       engine.passive = false;
       try {
         const result = run(engine);
@@ -271,9 +298,18 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       }
     },
     reset() {
-      engine.state = emptyState();
+      const { startingBalance, defaults } = engine.state;
+      engine.state = { ...emptyState(startingBalance ?? STARTING_BALANCE), startingBalance, defaults };
       save();
       resubscribe();
+    },
+    switchAccount(apply) {
+      if (syncing) throw new CryptoError("SYNCING", "Hesap güncelleniyor, birkaç saniye sonra tekrar deneyin");
+      if (leader) save();
+      apply();
+      engine.state = store.load();
+      if (leader) goLive();
+      else resubscribe();
     },
     synced: () => syncing ?? Promise.resolve(),
   };

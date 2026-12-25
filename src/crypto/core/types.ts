@@ -107,6 +107,10 @@ export interface EngineState {
   /** Time up to which prices were processed, per symbol. */
   seenAt: Record<string, number>;
   fundedAt: Record<string, number>;
+  /** What this account was opened with; absent on accounts saved before there were several. */
+  startingBalance?: number;
+  /** Leverage and margin mode for symbols the trader has not set. */
+  defaults?: SymbolSettings;
 }
 
 export interface AccountSnapshot {

@@ -200,8 +200,32 @@ export interface DerivativesControls {
   reset(): void;
 }
 
+export interface DemoAccount extends LeverageSettings {
+  id: string;
+  name: string;
+  balance: number;
+  startingBalance: number;
+  active: boolean;
+}
+
+export interface NewDemoAccount extends LeverageSettings {
+  name: string;
+  balance: number;
+}
+
+/** Optional: practice accounts the trader creates, switches and deletes. */
+export interface DemoAccountControls {
+  list(): DemoAccount[];
+  create(input: NewDemoAccount): void;
+  select(id: string): void;
+  remove(id: string): void;
+  /** Fires after any of the above, a reset, or a change in another tab. */
+  subscribe(handler: () => void): Unsubscribe;
+}
+
 export interface TradingGateway {
   derivatives?: DerivativesControls;
+  demoAccounts?: DemoAccountControls;
   getAccounts(): Promise<Account[]>;
   getPositions(accountId: string): Promise<Position[]>;
   getOrders(accountId: string, status?: string): Promise<Order[]>;

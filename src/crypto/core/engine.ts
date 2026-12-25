@@ -96,7 +96,12 @@ export class Engine {
   }
 
   settingsFor(symbol: string): SymbolSettings {
-    return this.state.settings[symbol] ?? DEFAULT_SETTINGS;
+    const own = this.state.settings[symbol];
+    if (own) return own;
+    const defaults = this.state.defaults ?? DEFAULT_SETTINGS;
+    // An account opened at 100x must still trade a market that stops at 20x.
+    const max = this.options.instrument(symbol)?.maxLeverage ?? defaults.leverage;
+    return { leverage: Math.min(defaults.leverage, max), marginMode: defaults.marginMode };
   }
 
   unrealized(position: EnginePosition): number {

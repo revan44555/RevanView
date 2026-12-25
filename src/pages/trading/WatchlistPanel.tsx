@@ -1,3 +1,4 @@
+import { askForAccount } from "../../components/axin/account-panel.ts";
 import { roundToStep } from "../../crypto/core/math.ts";
 import { lazy, Suspense, useState, useCallback, useMemo } from "react";
 import { Plus, Search } from "lucide-react";
@@ -181,6 +182,7 @@ function GenericWatchlistPanel({
               return;
             }
             if (!accountId) {
+              if (askForAccount()) return;
               toast.warning("No Account", "Select an account first");
               return;
             }

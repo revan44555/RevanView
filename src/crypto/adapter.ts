@@ -1,15 +1,16 @@
 /** Maps the crypto session onto the terminal's adapter contract. */
-import type { ConnectionState, MarketEvent, OpenChartsAdapter, OrderModification, OrderTerms, TradingEvent } from "../adapter/types.ts";
+import type { ConnectionState, MarketEvent, NewDemoAccount, OpenChartsAdapter, OrderModification, OrderTerms, TradingEvent } from "../adapter/types.ts";
 import { safeStorage } from "../lib/safe-storage.ts";
 import type { Account, ClosedPosition, Order, PlaceOrderInput, Position, Symbol } from "../services/schemas.ts";
-import { STARTING_BALANCE, type Engine } from "./core/engine.ts";
+import { emptyState, STARTING_BALANCE, type Engine } from "./core/engine.ts";
 import { decimalsOf } from "./core/math.ts";
 import { CryptoError, type EngineEvent, type EngineOrder, type EnginePosition, type Instrument, type OrderRequest } from "./core/types.ts";
 import { createBinanceFutures } from "./data/binanceFutures.ts";
 import type { MarketSource } from "./data/source.ts";
+import { browserAccounts, FIRST_ACCOUNT_ID, type AccountBook } from "./paper/accounts.ts";
 import { createSession, type SessionOptions } from "./paper/session.ts";
 
-export const ACCOUNT_ID = "00000000-0000-4000-8000-000000000001";
+export const ACCOUNT_ID = FIRST_ACCOUNT_ID;
 const CUSTOM_KEY = "rv-custom-pairs";
 const TICK_MS = 250;
 const ACCOUNT_MS = 500;
@@ -36,10 +37,10 @@ function customSymbols(): string[] {
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-function toOrder(o: EngineOrder): Order {
+function toOrder(o: EngineOrder, accountId: string): Order {
   return {
     id: o.id,
-    accountId: ACCOUNT_ID,
+    accountId,
     symbolName: o.symbol,
     side: o.side,
     type: o.type === "MARKET" ? "MARKET" : o.type === "LIMIT" ? "LIMIT" : "STOP",
@@ -63,10 +64,10 @@ const listed = (o: EngineOrder) => !o.closePosition;
 /** A level ten times the market is not a risk worth showing. */
 const reachable = (level: number | null, mark: number) => (level != null && level < mark * 10 ? level : null);
 
-function toPosition(engine: Engine, p: EnginePosition): Position {
+function toPosition(engine: Engine, p: EnginePosition, accountId: string): Position {
   return {
     id: p.id,
-    accountId: ACCOUNT_ID,
+    accountId,
     symbolName: p.symbol,
     side: p.quantity > 0 ? "LONG" : "SHORT",
     quantity: Math.abs(p.quantity),
@@ -135,8 +136,15 @@ export interface CryptoAdapterOptions extends Omit<SessionOptions, "source" | "s
 export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): Promise<OpenChartsAdapter> {
   const source = options.source ?? createBinanceFutures();
   const symbols = [...DEFAULT_SYMBOLS.map(([base]) => `${base}USDT`), "BTCDOMUSDT", ...customSymbols()];
-  const session = await createSession({ ...options, source, symbols });
+  // A caller with its own store keeps one account; the browser gets the account book.
+  const book: AccountBook | null = options.store ? null : browserAccounts();
+  const session = await createSession({ ...options, ...(book ? { store: book } : {}), source, symbols });
   const engine = () => session.engine;
+  const activeId = () => (book ? (book.current() ?? "") : ACCOUNT_ID);
+  const order = (o: EngineOrder) => toOrder(o, activeId());
+  const positionOf = (p: EnginePosition) => toPosition(engine(), p, activeId());
+  const accountsChanged = new Set<() => void>();
+  const announce = () => accountsChanged.forEach((handler) => handler());
 
   const handlers = new Set<(event: MarketEvent) => void>();
   const emit = (event: MarketEvent) => handlers.forEach((handler) => handler(event));
@@ -181,54 +189,62 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
     const a = engine().account();
     const now = new Date().toISOString();
     return {
-      id: ACCOUNT_ID, userId: "local", templateId: "paper", label: "Paper USDT-M", status: "ACTIVE",
+      id: activeId(), userId: "local", templateId: "paper", label: book?.list().find((m) => m.id === activeId())?.name ?? "Paper USDT-M", status: "ACTIVE",
       balance: a.wallet, equity: a.equity, margin: a.used, freeMargin: a.available, phase: "LIVE",
       startDate: now, createdAt: now, updatedAt: now, isHftMode: false,
-      template: { name: "Paper USDT-M", startingBalance: STARTING_BALANCE, instrumentType: "CRYPTO" },
+      template: { name: "Paper USDT-M", startingBalance: engine().state.startingBalance ?? STARTING_BALANCE, instrumentType: "CRYPTO" },
     };
   };
 
   const tradingHandlers = new Set<(event: TradingEvent) => void>();
   const send = (event: TradingEvent) => tradingHandlers.forEach((handler) => handler(event));
   const accountChanged = () => {
+    if (!activeId()) return;
     const a = account();
-    send({ type: "account.updated", accountId: ACCOUNT_ID, equity: a.equity, balance: a.balance, freeMargin: a.freeMargin, marginUsed: a.margin });
+    send({ type: "account.updated", accountId: a.id, equity: a.equity, balance: a.balance, freeMargin: a.freeMargin, marginUsed: a.margin });
   };
 
   const positionChanged = (p: EnginePosition, type: "position.opened" | "position.updated") => {
-    const entity = toPosition(engine(), p);
-    send({ type, accountId: ACCOUNT_ID, positionId: p.id, entity, unrealizedPnl: entity.unrealizedPnl, quantity: entity.quantity, averagePrice: entity.entryPrice });
+    const entity = positionOf(p);
+    send({ type, accountId: activeId(), positionId: p.id, entity, unrealizedPnl: entity.unrealizedPnl, quantity: entity.quantity, averagePrice: entity.entryPrice });
   };
 
   session.subscribe((event: EngineEvent) => {
     if (event.type === "position") {
-      if (event.change === "closed") send({ type: "position.closed", accountId: ACCOUNT_ID, positionId: event.position.id });
+      if (event.change === "closed") send({ type: "position.closed", accountId: activeId(), positionId: event.position.id });
       else positionChanged(event.position, event.change === "opened" ? "position.opened" : "position.updated");
     } else if (event.type === "order") {
       const o = event.order;
       if (!listed(o)) return;
       const type = o.status === "OPEN" ? "order.placed" : o.status === "FILLED" ? "order.filled" : o.status === "CANCELED" ? "order.canceled" : "order.rejected";
-      send({ type, accountId: ACCOUNT_ID, orderId: o.id, entity: toOrder(o) });
-      if (o.status === "REJECTED") send({ type: "notice", accountId: ACCOUNT_ID, level: "error", title: "Emir reddedildi", message: `${o.symbol}: ${o.reason ?? ""}` });
+      send({ type, accountId: activeId(), orderId: o.id, entity: order(o) });
+      if (o.status === "REJECTED") send({ type: "notice", accountId: activeId(), level: "error", title: "Emir reddedildi", message: `${o.symbol}: ${o.reason ?? ""}` });
     } else if (event.type === "liquidation") {
-      send({ type: "notice", accountId: ACCOUNT_ID, level: "error", title: "Likidasyon", message: `${event.symbols.join(", ")} pozisyonu likide edildi, kayıp ${event.loss.toFixed(2)} USDT` });
+      send({ type: "notice", accountId: activeId(), level: "error", title: "Likidasyon", message: `${event.symbols.join(", ")} pozisyonu likide edildi, kayıp ${event.loss.toFixed(2)} USDT` });
     }
     accountChanged();
   });
 
   // Another tab traded: tell this screen what changed.
+  let shownId = activeId();
   session.onReload((before) => {
+    // Another tab picked a different account: the screen reloads it whole.
+    if (activeId() !== shownId) {
+      shownId = activeId();
+      announce();
+      return;
+    }
     const state = engine().state;
     const held = new Set(Object.values(state.positions).map((p) => p.id));
     const had = new Set(Object.values(before.positions).map((p) => p.id));
     for (const p of Object.values(before.positions)) {
-      if (!held.has(p.id)) send({ type: "position.closed", accountId: ACCOUNT_ID, positionId: p.id });
+      if (!held.has(p.id)) send({ type: "position.closed", accountId: activeId(), positionId: p.id });
     }
     for (const p of Object.values(state.positions)) positionChanged(p, had.has(p.id) ? "position.updated" : "position.opened");
-    for (const o of state.orders.filter(listed)) send({ type: "order.placed", accountId: ACCOUNT_ID, orderId: o.id, entity: toOrder(o) });
+    for (const o of state.orders.filter(listed)) send({ type: "order.placed", accountId: activeId(), orderId: o.id, entity: order(o) });
     const wasOpen = new Set(before.orders.map((o) => o.id));
     for (const o of state.done.filter(listed).filter((o) => wasOpen.has(o.id))) {
-      send({ type: o.status === "FILLED" ? "order.filled" : "order.canceled", accountId: ACCOUNT_ID, orderId: o.id, entity: toOrder(o) });
+      send({ type: o.status === "FILLED" ? "order.filled" : "order.canceled", accountId: activeId(), orderId: o.id, entity: order(o) });
     }
     accountChanged();
   });
@@ -259,6 +275,34 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
       quoteAsset: instrument.quote,
       positionQuantity: engine().state.positions[symbol]?.quantity ?? 0,
     };
+  };
+
+  const changeAccount = (apply: () => void) => {
+    session.switchAccount(apply);
+    shownId = activeId();
+    announce();
+  };
+
+  const demoAccounts = book && {
+    list: () =>
+      book.list().map(({ id, name }) => {
+        const active = id === activeId();
+        const state = active ? engine().state : book.peek(id);
+        const { leverage, marginMode } = state.defaults ?? { leverage: 10, marginMode: "cross" as const };
+        return { id, name, active, leverage, marginMode, balance: state.wallet, startingBalance: state.startingBalance ?? STARTING_BALANCE };
+      }),
+    create({ name, balance, leverage, marginMode }: NewDemoAccount) {
+      if (!(balance >= 1 && balance <= 1e9)) throw new CryptoError("BAD_BALANCE", "Bakiye 1 ile 1 milyar USDT arasında olmalı");
+      if (!(leverage >= 1 && leverage <= 125)) throw new CryptoError("BAD_LEVERAGE", "Kaldıraç 1 ile 125 arasında olmalı");
+      const title = name.trim().slice(0, 40) || `Hesap ${book.list().length + 1}`;
+      changeAccount(() => book.create(title, { ...emptyState(balance), startingBalance: balance, defaults: { leverage: Math.round(leverage), marginMode } }));
+    },
+    select: (id: string) => changeAccount(() => book.select(id)),
+    remove: (id: string) => changeAccount(() => book.remove(id)),
+    subscribe(handler: () => void) {
+      accountsChanged.add(handler);
+      return () => accountsChanged.delete(handler);
+    },
   };
 
   return {
@@ -307,23 +351,24 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
     },
 
     trading: {
-      getAccounts: async () => [account()],
-      getPositions: async () => Object.values(engine().state.positions).map((p) => toPosition(engine(), p)),
+      ...(demoAccounts ? { demoAccounts } : {}),
+      getAccounts: async () => (activeId() ? [account()] : []),
+      getPositions: async () => Object.values(engine().state.positions).map(positionOf),
       getOrders: async (_accountId, status) =>
-        [...engine().state.orders, ...engine().state.done].filter(listed).map(toOrder).filter((o) => !status || o.status === status),
+        [...engine().state.orders, ...engine().state.done].filter(listed).map(order).filter((o) => !status || o.status === status),
       async getClosedPositions(_accountId, page = 1) {
         const pageSize = 50;
         const rows = engine().state.trades;
         const start = (Math.max(1, Math.floor(page) || 1) - 1) * pageSize;
         const data: ClosedPosition[] = rows.slice(start, start + pageSize).map((t) => ({
-          id: t.id, accountId: ACCOUNT_ID, symbolName: t.symbol, side: t.side, quantity: t.quantity,
+          id: t.id, accountId: activeId(), symbolName: t.symbol, side: t.side, quantity: t.quantity,
           entryPrice: t.entryPrice, exitPrice: t.exitPrice, realizedPnl: t.grossPnl, commission: t.fees, swap: t.funding,
           openedAt: iso(t.openedAt), closedAt: iso(t.closedAt), isPartialClose: t.partial,
         }));
         return { data, total: rows.length, page, pageSize, totalPages: Math.max(1, Math.ceil(rows.length / pageSize)) };
       },
-      placeOrder: async (input) => toOrder(session.command((e) => e.place(toRequest(input)))),
-      modifyOrder: async (id, changes) => toOrder(session.command((e) => e.modifyOrder(id, orderChanges(changes)))),
+      placeOrder: async (input) => order(session.command((e) => e.place(toRequest(input)))),
+      modifyOrder: async (id, changes) => order(session.command((e) => e.modifyOrder(id, orderChanges(changes)))),
       cancelOrder: async (id) => session.command((e) => e.cancel(id)),
       cancelAllOrders: async () => session.command((e) => {
         for (const order of e.state.orders.filter(listed)) e.cancel(order.id);
@@ -340,7 +385,7 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
         const position = Object.values(e.state.positions).find((p) => p.id === positionId);
         if (!position) throw new CryptoError("POSITION_NOT_FOUND", "Position not found");
         e.protect(position.symbol, levels);
-        return toPosition(e, position);
+        return positionOf(position);
       }),
       subscribe(handler) {
         tradingHandlers.add(handler);
@@ -362,6 +407,7 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
         reset() {
           session.reset();
           accountChanged();
+          announce();
         },
       },
     },

@@ -7,6 +7,8 @@ export const STATE_KEY = "revanview:crypto-account";
 export interface StateStore {
   load(): EngineState;
   save(state: EngineState): void;
+  /** With several accounts: the one loaded, or null when there is none. */
+  current?(): string | null;
   /** Called when another tab saved. */
   onExternalChange(handler: () => void): () => void;
 }

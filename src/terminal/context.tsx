@@ -12,6 +12,8 @@ import {
   PositionModifyDialog,
 } from "../components/TradingDialogs.tsx";
 import { useChartDrawings } from "../hooks/useChartDrawings.ts";
+import { askForAccount } from "../components/axin/account-panel.ts";
+import { DemoAccountHost } from "../components/axin/DemoAccounts.tsx";
 import {
   getChartPreferencesFromStorage,
   updateChartPreferences,
@@ -274,6 +276,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
   const quickOrder = useCallback(
     (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => {
       if (!activeAccountId) {
+        if (askForAccount()) return;
         toast.warning("No Account", "Select an account before placing orders");
         return;
       }
@@ -360,6 +363,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
 
   const requireTradingReady = useCallback((): string | null => {
     if (!activeAccountId) {
+      if (askForAccount()) return null;
       toast.warning("No Account", "Select an account first");
       return null;
     }
@@ -503,6 +507,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
       {children}
 
       {/* Dialogs live with the state so any composition of panels gets them. */}
+      <DemoAccountHost />
       <PositionModifyDialog
         key={modifyingPosition?.id ?? "no-position"}
         position={modifyingPosition}

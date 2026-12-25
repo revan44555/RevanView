@@ -143,6 +143,11 @@ export const useTradingStore = create<TradingState>((set, get) => ({
     const accounts = await api.getMyAccounts();
     if (requestId !== _accountsRequestId) return;
     set({ accounts });
+    // No account left: nothing on screen may still belong to the old one.
+    if (accounts.length === 0 && get().activeAccountId) {
+      safeStorage.removeItem("active_account");
+      set({ activeAccountId: null, positions: [], orders: [] });
+    }
     const currentId = get().activeAccountId;
     // Auto-select first account if none selected OR if current selection isn't in the list
     const currentValid = currentId && accounts.some((account) => account.id === currentId);
