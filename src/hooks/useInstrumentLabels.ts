@@ -24,9 +24,9 @@ export function useInstrumentLabels() {
     instrumentType,
     isFutures,
     /** "lots" for forex/crypto, "contracts" for futures, "shares" for equities */
-    unitLabel: isFutures ? "contracts" : instrumentType === "EQUITIES" ? "shares" : "lots",
+    unitLabel: isFutures ? "contracts" : instrumentType === "EQUITIES" ? "shares" : instrumentType === "CRYPTO" ? "adet" : "lots",
     /** Capitalised version for use at sentence start */
-    unitLabelCap: isFutures ? "Contracts" : instrumentType === "EQUITIES" ? "Shares" : "Lots",
+    unitLabelCap: isFutures ? "Contracts" : instrumentType === "EQUITIES" ? "Shares" : instrumentType === "CRYPTO" ? "Adet" : "Lots",
     /**
      * Format a quantity with its unit label.
      * Futures quantities are shown as integers; forex as decimals.
@@ -36,6 +36,9 @@ export function useInstrumentLabels() {
         ? `${Math.round(qty)} contracts`
         : instrumentType === "EQUITIES"
           ? `${Math.round(qty)} shares`
-          : `${qty.toFixed(2)} lots`,
+          : instrumentType === "CRYPTO"
+            ? // Coin sizes go to many places: two would round 0.004 BTC to nothing.
+              `${Number(qty.toFixed(8))} adet`
+            : `${qty.toFixed(2)} lots`,
   };
 }

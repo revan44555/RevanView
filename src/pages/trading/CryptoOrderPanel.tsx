@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { getAdapter } from "../../adapter/registry.ts";
 import type { LeverageSettings } from "../../adapter/types.ts";
 import { DisconnectedTradingBanner } from "../../components/ConnectionIndicator.tsx";
@@ -36,6 +37,7 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
     setPrices({ symbol, level, takeProfit, stopLoss, ...change });
   const setLevel = (v: string) => setPrice({ level: v });
   const [reduceOnly, setReduceOnly] = useState(false);
+  const [more, setMore] = useState(false);
   const [confirming, setConfirming] = useState("");
   const [, setRevision] = useState(0);
   const placeOrder = usePlaceOrder();
@@ -163,26 +165,27 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
         <p className="mt-1 text-[10px] text-muted-foreground">≈ {quantity} {terms.baseAsset} · Kullanılabilir {formatCurrency(terms.available)}</p>
       </div>
 
-      {!reduceOnly && (
+      {/* Optional settings stay folded so the ticket reads at a glance. */}
+      <button type="button" aria-expanded={more} onClick={() => { if (more) { setReduceOnly(false); setPrice({ takeProfit: "", stopLoss: "" }); } setMore(!more); }} className="flex w-full items-center justify-between text-xs text-muted-foreground">
+        <span>Kâr al / Zarar durdur{terms.positionQuantity !== 0 ? " · Azaltma" : ""}</span>
+        <ChevronDown className={cn("h-4 w-4", more && "rotate-180")} />
+      </button>
+      {more && !reduceOnly && (
         <div className="grid grid-cols-2 gap-2">
           {field("Kâr al", takeProfit, (v) => setPrice({ takeProfit: v }))}
           {field("Zarar durdur", stopLoss, (v) => setPrice({ stopLoss: v }))}
         </div>
       )}
-
-      {terms.positionQuantity !== 0 && (
-        <label className="flex items-center gap-2 text-xs">
-          <input type="checkbox" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} />
+      {more && terms.positionQuantity !== 0 && (
+        <label className="flex min-h-11 items-center gap-2 text-xs">
+          <input type="checkbox" className="h-5 w-5 !min-h-5 !min-w-5 shrink-0" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} />
           Sadece pozisyon azalt ({terms.positionQuantity > 0 ? "Long" : "Short"} {Math.abs(terms.positionQuantity)} {terms.baseAsset})
         </label>
       )}
 
-      <div className="space-y-1 rounded-lg bg-secondary p-2 text-[11px]">
-        {row("Pozisyon değeri", long ? formatCurrency(long.notional) : "—")}
-        {row("Teminat", long ? formatCurrency(Math.max(long.margin, short?.margin ?? 0)) : "—")}
-        {row("Komisyon", long ? formatCurrency(long.fee) : "—")}
-        {row("Likidasyon (Long)", liq(long?.liquidation))}
-        {row("Likidasyon (Short)", liq(short?.liquidation))}
+      <div className="space-y-1 text-[11px]">
+        {row("Teminat · Komisyon", long ? `${formatCurrency(Math.max(long.margin, short?.margin ?? 0))} · ${formatCurrency(long.fee)}` : "—")}
+        {row("Likidasyon Long · Short", `${liq(long?.liquidation)} · ${liq(short?.liquidation)}`)}
       </div>
 
       {!isFeedConnected && <DisconnectedTradingBanner />}

@@ -68,7 +68,7 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
           <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
           <span className="max-w-[8rem] truncate">{selectedSymbol}</span>
         </span>
-        <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 w-11 shrink-0 appearance-none rounded-lg bg-transparent !px-0 text-center text-sm font-semibold text-foreground">
+        <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 w-11 shrink-0 appearance-none rounded-lg !border-0 bg-transparent !px-0 !ring-0 text-center text-sm font-semibold text-foreground">
           {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
         </select>
         <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>

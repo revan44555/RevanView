@@ -585,7 +585,7 @@ export function ChartPanel({
         background: { type: ColorType.Solid, color: colors.background },
         textColor: colors.text,
         fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Cascadia Code', monospace",
-        fontSize: 11,
+        fontSize: window.matchMedia?.("(max-width: 767px)").matches ? 10 : 11,
       },
       grid: {
         vertLines: { color: colors.grid, style: LineStyle.Solid },
@@ -616,7 +616,8 @@ export function ChartPanel({
         borderVisible: true,
         entireTextOnly: false,
         ticksVisible: true,
-        minimumWidth: 80,
+        // Phones size the axis to its labels, so short prices leave more room for candles.
+        minimumWidth: window.matchMedia?.("(max-width: 767px)").matches ? 0 : 80,
       },
       localization: { timeFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframeRef.current] ?? 60_000).timeFormatter },
       timeScale: {

@@ -135,25 +135,7 @@ export function BottomPanel({
     );
   };
 
-  const handlePartialClose = (positionId: string, quantity: number) => {
-    if (!accountId || isDemo) {
-      if (isDemo) toast.warning("Demo Mode", "Trading actions are disabled in demo mode");
-      return;
-    }
-    if (!isFeedConnected) {
-      toast.warning("No Data Feed", "Cannot close positions while disconnected");
-      return;
-    }
-    if (closePosition.isPending) return;
-    closePosition.mutate(
-      { positionId, accountId, quantity },
-      {
-        onSuccess: () => toast.success("Partial Close", `Closed ${quantity} of the position`),
-        onError: (err: unknown) => toast.error("Partial Close Failed", getErrorMessage(err)),
-      },
-    );
-  };
-
+  const [confirmingAll, setConfirmingAll] = useState(false);
   const handleCloseAll = () => {
     if (!accountId || isDemo) {
       if (isDemo) toast.warning("Demo Mode", "Trading actions are disabled in demo mode");
@@ -163,6 +145,8 @@ export function BottomPanel({
       toast.warning("No Data Feed", "Cannot close positions while disconnected");
       return;
     }
+    if (!confirmingAll) return setConfirmingAll(true);
+    setConfirmingAll(false);
     closeAllPositions.mutate(accountId, {
       onSuccess: () => toast.success("All Closed", "All positions have been closed"),
       onError: (err: unknown) => toast.error("Close All Failed", getErrorMessage(err)),
@@ -256,17 +240,18 @@ export function BottomPanel({
               variant="destructive"
               size="sm"
               onClick={handleCloseAll}
+              onBlur={() => setConfirmingAll(false)}
               className="text-[10px] h-5"
               disabled={closeAllPositions.isPending || isDemo || !isFeedConnected}
             >
-              Tümünü Kapat
+              {confirmingAll ? "Onayla: hepsini kapat" : "Tümünü Kapat"}
             </Button>
           </div>
         )}
 
         {accountSummary && <div className="ml-auto">{accountSummary}</div>}
 
-        {!accountSummary && activeAccount &&
+        {!accountSummary && !mobileExpanded && activeAccount &&
           (tab === "positions" || tab === "orders" || tab === "history") &&
           !(tab === "positions" && openPositions.length > 0) && (
             <span className="ml-auto text-[10px] text-muted-foreground font-mono px-2">
@@ -282,7 +267,6 @@ export function BottomPanel({
             positions={openPositions}
             onClose={handleClosePosition}
             onModify={onModifyPosition as unknown as ((p: { id: string }) => void) | undefined}
-            onPartialClose={handlePartialClose}
             onSelectSymbol={onSelectPositionSymbol}
           />
         )}

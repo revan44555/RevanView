@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { toast } from "../../services/toast.ts";
-import { X, Scissors } from "lucide-react";
 import { formatNumber, priceDecimals, formatCurrency, formatDate, cn, pnlClass } from "../../lib/utils.ts";
 
 interface PositionRow {
@@ -28,17 +26,15 @@ export function PositionsTable({
   positions,
   onClose,
   onModify,
-  onPartialClose,
   onSelectSymbol,
 }: {
   positions: PositionRow[];
   onClose: (id: string) => void;
   onModify?: (p: PositionRow) => void;
-  onPartialClose?: (id: string, quantity: number) => void;
   onSelectSymbol?: (symbolName: string) => void;
 }) {
-  const [partialCloseId, setPartialCloseId] = useState<string | null>(null);
-  const [partialQty, setPartialQty] = useState("");
+  // Closing takes two taps: the first one only arms the button.
+  const [closingId, setClosingId] = useState<string | null>(null);
 
   // Optional exchange detail: columns appear only when the adapter supplies it.
   const showLiq = positions.some((p) => p.liquidationPx !== undefined || p.liquidationPrice !== undefined);
@@ -47,31 +43,11 @@ export function PositionsTable({
 
   if (positions.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
+      <div className="hidden h-full items-center justify-center text-muted-foreground text-xs md:flex">
         Açık pozisyon yok
       </div>
     );
   }
-
-  const handlePartialSubmit = (positionId: string, maxQty: number) => {
-    const qty = parseFloat(partialQty);
-    // Explain the rejection instead of swallowing the click: an out-of-range
-    // value previously looked identical to a successful partial close.
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.warning("Invalid Quantity", "Enter a positive quantity to close");
-      return;
-    }
-    if (qty >= maxQty) {
-      toast.warning(
-        "Quantity Too Large",
-        `Enter less than ${maxQty} — use Close to exit the whole position`,
-      );
-      return;
-    }
-    onPartialClose?.(positionId, qty);
-    setPartialCloseId(null);
-    setPartialQty("");
-  };
 
   return (
     <table lang="tr" className="rv-cards w-full text-[11px]">
@@ -140,84 +116,44 @@ export function PositionsTable({
             </td>
             <td data-label="Zaman" className="text-muted-foreground">{formatDate(p.openedAt)}</td>
             <td className="rv-actions">
-              {partialCloseId === p.id ? (
-                <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    value={partialQty}
-                    onChange={(e) => setPartialQty(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    placeholder={`Max ${p.quantity}`}
-                    min={0}
-                    max={p.quantity}
-                    step="any"
-                    className="w-16 h-5 text-[10px] rounded border border-border bg-background px-1 font-mono"
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handlePartialSubmit(p.id, p.quantity);
-                      if (e.key === "Escape") {
-                        setPartialCloseId(null);
-                        setPartialQty("");
-                      }
-                    }}
-                  />
+              <div className="flex gap-1">
+                {onModify && closingId !== p.id && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      handlePartialSubmit(p.id, p.quantity);
+                      onModify(p);
                     }}
-                    className="px-1 py-0.5 text-[9px] rounded bg-warning/20 text-warning hover:bg-warning/30"
+                    className="px-1.5 py-0.5 text-[10px] rounded bg-accent/20 text-accent hover:bg-accent/30"
                   >
-                    Go
+                    Düzenle
                   </button>
+                )}
+                {closingId === p.id && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      setPartialCloseId(null);
-                      setPartialQty("");
+                      setClosingId(null);
                     }}
-                    className="px-1 py-0.5 text-[9px] rounded bg-secondary text-muted-foreground hover:bg-secondary/80"
+                    className="px-1.5 py-0.5 text-[10px] rounded bg-secondary text-muted-foreground"
                   >
-                    <X className="h-2.5 w-2.5" />
+                    Vazgeç
                   </button>
-                </div>
-              ) : (
-                <div className="flex gap-1">
-                  {onModify && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onModify(p);
-                      }}
-                      className="px-1.5 py-0.5 text-[10px] rounded bg-accent/20 text-accent hover:bg-accent/30"
-                    >
-                      Düzenle
-                    </button>
+                )}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (closingId !== p.id) return setClosingId(p.id);
+                    setClosingId(null);
+                    onClose(p.id);
+                  }}
+                  className={cn(
+                    "px-1.5 py-0.5 text-[10px] rounded",
+                    closingId === p.id ? "bg-destructive text-white font-semibold" : "bg-destructive/20 text-destructive hover:bg-destructive/30",
                   )}
-                  {onPartialClose && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPartialCloseId(p.id);
-                        setPartialQty("");
-                      }}
-                      className="px-1.5 py-0.5 text-[10px] rounded bg-warning/20 text-warning hover:bg-warning/30 flex items-center gap-0.5"
-                      title="Kısmi kapatma"
-                    >
-                      <Scissors className="h-2.5 w-2.5" /> Kısmi
-                    </button>
-                  )}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onClose(p.id);
-                    }}
-                    className="px-1.5 py-0.5 text-[10px] rounded bg-destructive/20 text-destructive hover:bg-destructive/30"
-                  >
-                    Kapat
-                  </button>
-                </div>
-              )}
+                >
+                  {closingId === p.id ? "Kapatmayı onayla" : "Kapat"}
+                </button>
+              </div>
             </td>
           </tr>
         ))}

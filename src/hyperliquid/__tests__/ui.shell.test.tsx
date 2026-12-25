@@ -132,15 +132,12 @@ describe("positions table: exchange detail", () => {
     expect(screen.queryByText("Funding")).toBeNull();
   });
 
-  it("closing and partial closing go through the callbacks", async () => {
+  it("closing goes through the callback after a confirmation", async () => {
     const onClose = vi.fn();
-    const onPartial = vi.fn();
-    render(<PositionsTable positions={[base]} onClose={onClose} onPartialClose={onPartial} />);
+    render(<PositionsTable positions={[base]} onClose={onClose} />);
     await userEvent.click(screen.getByRole("button", { name: "Kapat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Kapatmayı onayla" }));
     expect(onClose).toHaveBeenCalledWith("BTC");
-    await userEvent.click(screen.getByRole("button", { name: /kısmi/i }));
-    await userEvent.type(screen.getByPlaceholderText(/max 0\.5/i), "0.1{Enter}");
-    expect(onPartial).toHaveBeenCalledWith("BTC", 0.1);
   });
 });
 

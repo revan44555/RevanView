@@ -86,7 +86,7 @@ test.describe("trading a HIP-3 Forex market (xyz:EUR)", () => {
 
     await page.getByRole("button", { name: /^Kapat$/ }).filter({ visible: true }).first().click();
     // A confirmation may be shown before closing.
-    const confirm = page.getByRole("button", { name: /^(Confirm|Close position|Yes)/ }).filter({ visible: true });
+    const confirm = page.getByRole("button", { name: /^(Confirm|Close position|Yes|Kapatmayı onayla)/ }).filter({ visible: true });
     if (await confirm.first().isVisible().catch(() => false)) await confirm.first().click();
 
     await expect.poll(() => hl.fake.position("xyz:EUR")).toBeUndefined();

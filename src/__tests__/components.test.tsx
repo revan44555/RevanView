@@ -172,51 +172,17 @@ describe("PositionsTable", () => {
     expect(screen.getByText(/Açık pozisyon yok/)).toBeInTheDocument();
   });
 
-  it("closes a position through the callback", async () => {
+  it("asks before closing a position", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<PositionsTable positions={[makePosition()]} onClose={onClose} />);
 
     await user.click(screen.getByRole("button", { name: "Kapat" }));
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Vazgeç" }));
+    await user.click(screen.getByRole("button", { name: "Kapat" }));
+    await user.click(screen.getByRole("button", { name: "Kapatmayı onayla" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledWith("pos-1");
-  });
-
-  it("explains a partial close larger than the position instead of doing nothing", async () => {
-    const user = userEvent.setup();
-    const onPartialClose = vi.fn();
-    render(
-      <PositionsTable
-        positions={[makePosition()]}
-        onClose={vi.fn()}
-        onPartialClose={onPartialClose}
-      />,
-    );
-
-    await user.click(screen.getByTitle(/kısmi kapatma/i));
-    await user.type(screen.getByPlaceholderText("Max 2"), "5");
-    await user.click(screen.getByRole("button", { name: "Go" }));
-
-    await waitFor(() => {
-      expect(toasts.list.some((t) => /Quantity Too Large/i.test(t.title))).toBe(true);
-    });
-    expect(onPartialClose).not.toHaveBeenCalled();
-  });
-
-  it("accepts a valid partial close", async () => {
-    const user = userEvent.setup();
-    const onPartialClose = vi.fn();
-    render(
-      <PositionsTable
-        positions={[makePosition()]}
-        onClose={vi.fn()}
-        onPartialClose={onPartialClose}
-      />,
-    );
-
-    await user.click(screen.getByTitle(/kısmi kapatma/i));
-    await user.type(screen.getByPlaceholderText("Max 2"), "1");
-    await user.click(screen.getByRole("button", { name: "Go" }));
-
-    expect(onPartialClose).toHaveBeenCalledWith("pos-1", 1);
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../../services/api";
 import { toast } from "../../services/toast";
-import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+import { cn, formatCurrency, formatNumber, priceDecimals } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
 import {
@@ -73,7 +73,7 @@ export function PositionModifyDialog({
 
   const handleModify = async () => {
     if (!isFeedConnected) {
-      toast.error("No Data Feed", "Cannot modify positions while disconnected from the data feed");
+      toast.error("Bağlantı yok", "Bağlantı yokken pozisyon değiştirilemez");
       return;
     }
     const mods: { takeProfit?: number | null; stopLoss?: number | null } = {};
@@ -90,13 +90,13 @@ export function PositionModifyDialog({
       mods.stopLoss = parseFloat(sl);
     }
     if (Object.keys(mods).length === 0) {
-      toast.info("No Changes", "No modifications to apply");
+      toast.info("Değişiklik yok", "Kaydedilecek bir şey yok");
       return;
     }
     setSaving(true);
     try {
       await api.modifyPosition(position.id, mods);
-      toast.success("Position Modified", "TP/SL updated successfully");
+      toast.success("Pozisyon güncellendi", "Kâr al / zarar durdur kaydedildi");
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -107,7 +107,7 @@ export function PositionModifyDialog({
           "The server didn't respond in time. Check your connection and try again.",
         );
       } else {
-        toast.error("Modify Failed", e.message || "Could not modify position");
+        toast.error("Güncellenemedi", e.message || "Pozisyon güncellenemedi");
       }
     } finally {
       setSaving(false);
@@ -116,18 +116,18 @@ export function PositionModifyDialog({
 
   const handlePartialClose = async () => {
     if (!isFeedConnected) {
-      toast.error("No Data Feed", "Cannot close positions while disconnected from the data feed");
+      toast.error("Bağlantı yok", "Bağlantı yokken pozisyon kapatılamaz");
       return;
     }
     const qty = parseFloat(partialQty);
     if (isNaN(qty) || qty <= 0 || qty > position.quantity) {
-      toast.warning("Invalid Quantity", `Enter a value between 0.01 and ${position.quantity}`);
+      toast.warning("Geçersiz miktar", `0 ile ${position.quantity} arasında bir değer girin`);
       return;
     }
     setSaving(true);
     try {
       await api.closePosition(position.id, qty);
-      toast.success("Partial Close", `Closed ${formatQty(qty)} of ${formatQty(position.quantity)}`);
+      toast.success("Kısmi kapatma", `${formatQty(position.quantity)} içinden ${formatQty(qty)} kapatıldı`);
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -138,7 +138,7 @@ export function PositionModifyDialog({
           "The server didn't respond in time. Check your connection and try again.",
         );
       } else {
-        toast.error("Close Failed", e.message || "Could not partially close position");
+        toast.error("Kapatılamadı", e.message || "Pozisyon kısmen kapatılamadı");
       }
     } finally {
       setSaving(false);
@@ -147,7 +147,7 @@ export function PositionModifyDialog({
 
   const handleSetBreakeven = () => {
     setSl(String(position.entryPrice));
-    toast.info("Breakeven", "Stop Loss set to entry price — click Save to apply");
+    toast.info("Başabaş", "Zarar durdur giriş fiyatına ayarlandı, kaydedin");
   };
 
   // Risk/reward calculation
@@ -172,7 +172,7 @@ export function PositionModifyDialog({
     : null;
 
   return (
-    <>
+    <div lang="tr" className="contents">
       <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-card border border-border rounded-xl shadow-2xl shadow-black/40 overflow-hidden">
@@ -192,9 +192,9 @@ export function PositionModifyDialog({
                 )}
               </div>
               <div>
-                <h3 className="text-sm font-semibold">Modify {position.symbolName}</h3>
+                <h3 className="text-sm font-semibold">{position.symbolName} · Düzenle</h3>
                 <p className="text-[10px] text-muted-foreground">
-                  {position.side} {position.quantity} @ {formatNumber(position.entryPrice, 5)}
+                  {position.side} {position.quantity} @ {formatNumber(position.entryPrice, priceDecimals(position.entryPrice))}
                 </p>
               </div>
             </div>
@@ -206,8 +206,8 @@ export function PositionModifyDialog({
           {/* Current Status */}
           <div className="px-5 py-3 grid grid-cols-3 gap-3 border-b border-border/40 text-center">
             <div>
-              <div className="text-[10px] text-muted-foreground">Current</div>
-              <div className="text-sm font-mono font-semibold">{formatNumber(currentPrice, 5)}</div>
+              <div className="text-[10px] text-muted-foreground">Güncel</div>
+              <div className="text-sm font-mono font-semibold">{formatNumber(currentPrice, priceDecimals(currentPrice))}</div>
             </div>
             <div>
               <div className="text-[10px] text-muted-foreground">P&L</div>
@@ -241,10 +241,10 @@ export function PositionModifyDialog({
             <div className="mx-5 mt-3 bg-destructive/10 border border-destructive/30 rounded px-3 py-2 text-center">
               <div className="flex items-center justify-center gap-1.5 text-destructive text-xs font-semibold">
                 <WifiOff className="h-3.5 w-3.5" />
-                Data Feed Disconnected
+                Bağlantı yok
               </div>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                Modifications disabled until connection is restored
+                Bağlantı gelene kadar değişiklik yapılamaz
               </p>
             </div>
           )}
@@ -260,7 +260,7 @@ export function PositionModifyDialog({
               )}
               onClick={() => setActiveTab("modify")}
             >
-              <SlidersHorizontal className="h-3 w-3 inline mr-1" /> Modify TP/SL
+              <SlidersHorizontal className="h-3 w-3 inline mr-1" /> Kâr al / Zarar durdur
             </button>
             <button
               className={cn(
@@ -271,7 +271,7 @@ export function PositionModifyDialog({
               )}
               onClick={() => setActiveTab("partial")}
             >
-              <ArrowLeftRight className="h-3 w-3 inline mr-1" /> Partial Close
+              <ArrowLeftRight className="h-3 w-3 inline mr-1" /> Kısmi kapat
             </button>
           </div>
 
@@ -283,7 +283,7 @@ export function PositionModifyDialog({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                      <Target className="h-3 w-3 text-buy" /> Take Profit
+                      <Target className="h-3 w-3 text-buy" /> Kâr al
                     </label>
                     {tpPnl !== null && (
                       <span
@@ -292,7 +292,7 @@ export function PositionModifyDialog({
                           tpPnl >= 0 ? "text-buy" : "text-sell",
                         )}
                       >
-                        Est: {tpPnl >= 0 ? "+" : ""}
+                        Tahmini: {tpPnl >= 0 ? "+" : ""}
                         {formatCurrency(tpPnl)}
                       </span>
                     )}
@@ -301,7 +301,7 @@ export function PositionModifyDialog({
                     type="number"
                     value={tp}
                     onChange={(e) => setTp(e.target.value)}
-                    placeholder={position.takeProfit ? String(position.takeProfit) : "Not set"}
+                    placeholder={position.takeProfit ? String(position.takeProfit) : "Yok"}
                     className="w-full text-sm font-mono"
                     step="0.00001"
                   />
@@ -312,7 +312,7 @@ export function PositionModifyDialog({
                       className="text-[10px] h-5 mt-1 text-muted-foreground"
                       onClick={() => setTp("")}
                     >
-                      Remove TP
+                      Kâr al’ı kaldır
                     </Button>
                   )}
                 </div>
@@ -321,7 +321,7 @@ export function PositionModifyDialog({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                      <Shield className="h-3 w-3 text-sell" /> Stop Loss
+                      <Shield className="h-3 w-3 text-sell" /> Zarar durdur
                     </label>
                     {slPnl !== null && (
                       <span
@@ -330,7 +330,7 @@ export function PositionModifyDialog({
                           slPnl >= 0 ? "text-buy" : "text-sell",
                         )}
                       >
-                        Est: {slPnl >= 0 ? "+" : ""}
+                        Tahmini: {slPnl >= 0 ? "+" : ""}
                         {formatCurrency(slPnl)}
                       </span>
                     )}
@@ -339,7 +339,7 @@ export function PositionModifyDialog({
                     type="number"
                     value={sl}
                     onChange={(e) => setSl(e.target.value)}
-                    placeholder={position.stopLoss ? String(position.stopLoss) : "Not set"}
+                    placeholder={position.stopLoss ? String(position.stopLoss) : "Yok"}
                     className="w-full text-sm font-mono"
                     step="0.00001"
                   />
@@ -350,7 +350,7 @@ export function PositionModifyDialog({
                       className="text-[10px] h-5 text-muted-foreground"
                       onClick={handleSetBreakeven}
                     >
-                      Breakeven ({formatNumber(position.entryPrice, 5)})
+                      Başabaş ({formatNumber(position.entryPrice, priceDecimals(position.entryPrice))})
                     </Button>
                     {sl && (
                       <Button
@@ -359,7 +359,7 @@ export function PositionModifyDialog({
                         className="text-[10px] h-5 text-muted-foreground"
                         onClick={() => setSl("")}
                       >
-                        Remove SL
+                        Zarar durduru kaldır
                       </Button>
                     )}
                   </div>
@@ -368,7 +368,7 @@ export function PositionModifyDialog({
                 {/* Risk/Reward */}
                 {riskReward !== null && (
                   <div className="bg-secondary/50 rounded-lg p-2 text-center">
-                    <span className="text-[10px] text-muted-foreground">Risk:Reward</span>
+                    <span className="text-[10px] text-muted-foreground">Risk:Ödül</span>
                     <span
                       className={cn(
                         "text-sm font-mono font-semibold ml-2",
@@ -390,7 +390,7 @@ export function PositionModifyDialog({
                   disabled={saving || !isFeedConnected}
                   loading={saving}
                 >
-                  {saving ? "Saving..." : !isFeedConnected ? "Disconnected" : "Save Changes"}
+                  {saving ? "Kaydediliyor…" : !isFeedConnected ? "Bağlantı yok" : "Kaydet"}
                 </Button>
               </>
             )}
@@ -399,7 +399,7 @@ export function PositionModifyDialog({
               <>
                 <div>
                   <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                    Close Volume ({unitLabel})
+                    Kapatılacak miktar ({unitLabel})
                   </label>
                   <input
                     type="number"
@@ -407,8 +407,8 @@ export function PositionModifyDialog({
                     onChange={(e) => setPartialQty(e.target.value)}
                     placeholder={`Max: ${position.quantity}`}
                     className="w-full mt-1 text-sm font-mono"
-                    step={isFutures ? "1" : "0.01"}
-                    min={isFutures ? "1" : "0.01"}
+                    step={isFutures ? "1" : "any"}
+                    min={isFutures ? "1" : "0"}
                     max={position.quantity}
                   />
                 </div>
@@ -420,11 +420,11 @@ export function PositionModifyDialog({
                     // For futures: snap to nearest integer, at least 1, at most position.quantity.
                     const amt = isFutures
                       ? Math.min(position.quantity, Math.max(1, Math.round(rawAmt)))
-                      : rawAmt;
+                      : Number(rawAmt.toFixed(8));
                     return (
                       <button
                         key={pct}
-                        onClick={() => setPartialQty(isFutures ? String(amt) : amt.toFixed(2))}
+                        onClick={() => setPartialQty(String(amt))}
                         className={cn(
                           "text-[10px] py-1.5 rounded border border-border transition-colors",
                           parseFloat(partialQty) === amt
@@ -434,7 +434,7 @@ export function PositionModifyDialog({
                       >
                         {pct}%
                         <div className="text-[9px] text-muted-foreground">
-                          {isFutures ? amt : amt.toFixed(2)}
+                          {amt}
                         </div>
                       </button>
                     );
@@ -449,17 +449,17 @@ export function PositionModifyDialog({
                   loading={saving}
                 >
                   {saving
-                    ? "Closing..."
+                    ? "Kapatılıyor…"
                     : !isFeedConnected
-                      ? "Disconnected"
-                      : `Close ${partialQty || "?"} ${unitLabel}`}
+                      ? "Bağlantı yok"
+                      : `${partialQty || "?"} ${unitLabel} kapat`}
                 </Button>
               </>
             )}
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

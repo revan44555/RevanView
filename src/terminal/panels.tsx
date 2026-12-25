@@ -99,7 +99,6 @@ export function Positions() {
     <PositionsTable
       positions={t.positions}
       onClose={(id) => t.closePosition(id)}
-      onPartialClose={(id, quantity) => t.closePosition(id, quantity)}
       onModify={(row) =>
         t.editPosition(t.positions.find((p) => p.id === row.id) ?? null)
       }

@@ -26,16 +26,24 @@ interface WatchlistStore extends Saved {
 
 const KEY = "rv-watchlists";
 
+/** Loaded and searchable, but not on "Tümü" until the user adds them with "+". */
+const NOT_LISTED = [
+  "TRX", "TON", "AVAX", "LINK", "DOT", "LTC", "BCH", "SUI", "NEAR", "APT", "ARB", "OP", "ATOM", "UNI", "AAVE",
+  "INJ", "FIL", "ETC", "ICP", "HBAR", "XLM", "1000SHIB", "1000PEPE",
+].map((base) => `${base}USDT`);
+
 function read(): Saved {
   try {
-    const saved = JSON.parse(safeStorage.getItem(KEY) ?? "null") as Partial<Saved> | null;
+    const saved = JSON.parse(safeStorage.getItem(KEY) ?? "null") as (Partial<Saved> & { trimmed?: boolean }) | null;
+    const hidden = Array.isArray(saved?.hidden) ? saved.hidden : [];
     return {
       lists: Array.isArray(saved?.lists) ? saved.lists : [],
-      hidden: Array.isArray(saved?.hidden) ? saved.hidden : [],
+      // Lists saved before "Tümü" was trimmed get the short list once.
+      hidden: saved?.trimmed ? hidden : [...new Set([...hidden, ...NOT_LISTED])],
       active: typeof saved?.active === "string" ? saved.active : null,
     };
   } catch {
-    return { lists: [], hidden: [], active: null };
+    return { lists: [], hidden: NOT_LISTED, active: null };
   }
 }
 
@@ -43,7 +51,7 @@ export const useWatchlists = create<WatchlistStore>((set, get) => {
   const save = (patch: Partial<Saved>) => {
     set(patch);
     const { lists, hidden, active } = get();
-    safeStorage.setItem(KEY, JSON.stringify({ lists, hidden, active }));
+    safeStorage.setItem(KEY, JSON.stringify({ lists, hidden, active, trimmed: true }));
   };
   return {
     ...read(),

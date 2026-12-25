@@ -504,7 +504,7 @@ export function TradingPage() {
             />
           ),
         }))}
-        settings={<ThemeToggle label="Tema değiştir" className="h-11 w-full px-3 text-left" />}
+        settings={<ThemeToggle className="h-10 w-10 justify-center rounded-full [&>svg]:h-5 [&>svg]:w-5" />}
       />
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
