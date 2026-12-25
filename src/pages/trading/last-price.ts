@@ -1,6 +1,8 @@
-import type { CandlestickData, ISeriesApi, ISeriesPrimitive, ISeriesPrimitiveAxisView, Time } from "lightweight-charts";
+import type { CandlestickData, ISeriesApi, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, Time } from "lightweight-charts";
 import { nextBarTime } from "../../adapter/intervals.ts";
 import { formatCountdown } from "./utils.ts";
+
+const FONT = "'JetBrains Mono', 'SF Mono', Menlo, monospace";
 
 export interface LastPriceState {
   bar: CandlestickData<Time> | null;
@@ -25,29 +27,38 @@ export function barCountdown(openSec: number, timeframe: string, now = Date.now(
 export function attachLastPrice(series: ISeriesApi<"Candlestick">, read: () => LastPriceState) {
   let redraw = () => {};
   let lineColor = "";
-  const view = (below: boolean): ISeriesPrimitiveAxisView => {
-    const color = () => {
-      const { bar, up, down } = read();
-      return bar && bar.close < bar.open ? down : up;
-    };
-    const y = () => {
-      const { bar } = read();
-      return bar ? series.priceToCoordinate(bar.close) : null;
-    };
-    return {
-      coordinate: () => (y() ?? -100) + (below ? 1 : 0),
-      text: () => {
-        const { bar, timeframe } = read();
-        if (!bar) return "";
-        return below ? barCountdown(bar.time as number, timeframe) : series.priceFormatter().format(bar.close);
-      },
-      textColor: () => "#ffffff",
-      backColor: color,
-      visible: () => y() !== null && (!below || read().showCountdown),
-      tickVisible: () => !below,
-    };
+  // Drawn over the price axis: one rounded tag, the price with the time under it.
+  const tag: IPrimitivePaneRenderer = {
+    draw: (target) => {
+      const { bar, timeframe, up, down, showCountdown } = read();
+      const y = bar ? series.priceToCoordinate(bar.close) : null;
+      if (!bar || y === null) return;
+      target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+        const price = series.priceFormatter().format(bar.close);
+        const left = showCountdown ? barCountdown(bar.time as number, timeframe) : "";
+        const width = mediaSize.width - 3;
+        const height = left ? 30 : 18;
+        const top = y - 9;
+        ctx.save();
+        ctx.fillStyle = bar.close < bar.open ? down : up;
+        ctx.beginPath();
+        ctx.roundRect(1, top, width, height, 5);
+        ctx.fill();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#0b0b0b";
+        ctx.font = `700 11px ${FONT}`;
+        ctx.fillText(price, 1 + width / 2, top + 9.5, width - 4);
+        if (left) {
+          ctx.globalAlpha = 0.75;
+          ctx.font = `500 9.5px ${FONT}`;
+          ctx.fillText(left, 1 + width / 2, top + 22, width - 4);
+        }
+        ctx.restore();
+      });
+    },
   };
-  const views = [view(false), view(true)];
+  const views: IPrimitivePaneView[] = [{ zOrder: () => "top", renderer: () => tag }];
   const primitive: ISeriesPrimitive<Time> = {
     attached: ({ requestUpdate }) => {
       redraw = requestUpdate;
@@ -60,7 +71,7 @@ export function attachLastPrice(series: ISeriesApi<"Candlestick">, read: () => L
       // Outside the paint that asked for it.
       queueMicrotask(() => series.applyOptions({ priceLineColor: color }));
     },
-    priceAxisViews: () => views,
+    priceAxisPaneViews: () => views,
   };
   series.attachPrimitive(primitive);
   const timer = setInterval(() => redraw(), 1000);

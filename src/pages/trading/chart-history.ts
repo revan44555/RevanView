@@ -1,7 +1,8 @@
+import { intervalMs } from "../../adapter/intervals.ts";
 import type { ISeriesApi, LogicalRange } from "lightweight-charts";
 import { api } from "../../services/api.ts";
 import type { Candle } from "../../services/schemas.ts";
-import { TF_INTERVAL_MS, type Timeframe } from "./constants.ts";
+import type { Timeframe } from "./constants.ts";
 
 const LOAD_MORE_THRESHOLD = 20; // trigger when fewer than N bars remain on the left
 const LOAD_MORE_WINDOW = 500; // how many interval-widths to fetch per extension
@@ -51,7 +52,7 @@ function fetchOlderRange(
   state: LoadMoreState,
   onLoaded: (bars: Candle[]) => void,
 ): void {
-  const windowMs = LOAD_MORE_WINDOW * (TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000);
+  const windowMs = LOAD_MORE_WINDOW * intervalMs(timeframe as Timeframe);
   api
     .getCandles(symbol, timeframe, undefined, { fromMs: toMs - windowMs, toMs })
     .then((bars) => {

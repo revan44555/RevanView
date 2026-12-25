@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient , type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type { JournalEntriesResponse } from "./api/journal";
 import type { MarketDataCandlesPayload } from "./api/market-data";
@@ -124,6 +124,15 @@ export function useEconomicCalendar(currencies: string[]) {
   });
 }
 
+/** Same key as useCandles, so what is fetched here is what it finds. */
+export function prefetchCandles(client: QueryClient, symbol: string, timeframe: string, limit: number, replayVersion = 0) {
+  void client.prefetchQuery({
+    queryKey: [...queryKeys.market.candles(symbol, timeframe), limit, replayVersion],
+    queryFn: () => api.getCandlesWithMeta(symbol, timeframe, limit),
+    staleTime: 30_000,
+  });
+}
+
 export function useCandles(
   symbol: string,
   timeframe: string,
@@ -146,7 +155,8 @@ export function useCandles(
     // limit in the key) is in-flight. Without this, switching from firstPaint
     // → deep limit causes a momentary empty array, which lets a live WS candle
     // paint as the only bar before history arrives.
-    placeholderData: (prev) => prev,
+    // Only while the same view deepens: another timeframe's candles are not this one's.
+    placeholderData: (prev, last) => (last?.queryKey.includes(timeframe) && last.queryKey.includes(symbol) ? prev : undefined),
     // When the server signals the response is partial (backfill queued), poll
     // at 3 s until data fills in. Otherwise use the 5-min safety-net cadence.
     refetchInterval: (query) => (query.state.data?.metadata?.isPartial ? 3_000 : 5 * 60_000),

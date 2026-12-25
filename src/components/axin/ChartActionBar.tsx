@@ -1,13 +1,13 @@
 import { ArrowUpDown, Ellipsis, Pause, PencilLine, Play, Redo2, RotateCcw, SkipForward, Undo2, X } from "lucide-react";
 import { useTerminal } from "../../terminal/use-terminal.ts";
-import { TimeframeSelect } from "../../pages/trading/TimeframeSelect.tsx";
+import { TimeframePicker } from "../../pages/trading/TimeframePicker.tsx";
 import { BAR_SPEEDS, REPLAY_QUANTITIES, type BarReplay } from "../../pages/trading/use-bar-replay.ts";
 import { sendChartCommand } from "../../lib/chart-events.ts";
 import { SymbolIcon } from "./SymbolIcon.tsx";
 import { cn, formatCurrency } from "../../lib/utils.ts";
 
 const tool = "flex h-12 w-11 shrink-0 items-center justify-center rounded-lg active:bg-secondary disabled:opacity-35";
-const button = "flex h-12 min-w-11 items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary disabled:opacity-35";
+const button = "flex h-12 min-w-9 items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary disabled:opacity-35";
 
 /**
  * Phone toolbar under the chart: symbol, interval, draw, trade, analysis, undo.
@@ -23,7 +23,7 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
   if (replay.mode === "pick") {
     return (
       <div className="flex h-12 items-center justify-between pl-3 pr-1">
-        <span className="text-sm font-medium text-primary">Başlangıç için grafikte bir çubuğa dokunun</span>
+        <span className="text-sm font-medium text-primary">Çizgiyi mumun üstüne getirip Başlat’a basın</span>
         <button type="button" aria-label="Tekrardan çık" onClick={replay.stop} className={button}><X className="h-5 w-5" /></button>
       </div>
     );
@@ -45,6 +45,7 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
           </span>
           {position && <button type="button" onClick={replay.closePosition} className="h-9 rounded-lg bg-secondary px-3 font-medium">Kapat</button>}
         </div>
+        <TimeframePicker value={timeframe} onChange={setTimeframe} className={cn(button, "text-sm font-semibold")} />
         <button type="button" aria-label="Başlangıcı yeniden seç" onClick={replay.start} className={button}><RotateCcw className="h-5 w-5" /></button>
         <button type="button" aria-label={replay.playing ? "Duraklat" : "Oynat"} onClick={replay.toggle} disabled={replay.atEnd} className={button}>
           {replay.playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
@@ -55,7 +56,7 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
         </select>
         <button type="button" onClick={replay.sell} className="h-10 min-w-12 rounded-lg bg-sell px-2 text-sm font-bold text-white active:opacity-80">SAT</button>
         <button type="button" onClick={replay.buy} className="h-10 min-w-12 rounded-lg bg-buy px-2 text-sm font-bold text-white active:opacity-80">AL</button>
-        <button type="button" aria-label="Tekrardan çık" onClick={replay.stop} className={button}><X className="h-5 w-5" /></button>
+        <button type="button" aria-label="Tekrardan çık" onClick={replay.stop} className={cn(button, "text-xs font-bold text-primary")}>Canlı</button>
       </div>
     );
   }
@@ -68,7 +69,7 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
           <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
           <span className="max-w-[8rem] truncate">{selectedSymbol}</span>
         </span>
-        <TimeframeSelect value={timeframe} onChange={setTimeframe} className="h-12 w-11 shrink-0 appearance-none rounded-lg !border-0 bg-transparent !px-0 !ring-0 text-center text-sm font-semibold text-foreground" />
+        <TimeframePicker value={timeframe} onChange={setTimeframe} className="h-12 min-w-11 shrink-0 rounded-lg px-1 text-sm font-semibold active:bg-secondary" />
         <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
         <button type="button" aria-label="İşlem" onClick={onTrade} className={tool}>
           <span className="flex h-7 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>

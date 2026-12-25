@@ -1,7 +1,8 @@
 // ── Trading Page Constants ────────────────────────────────────────────────────
 
 export const TIMEFRAMES = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"] as const;
-export type Timeframe = (typeof TIMEFRAMES)[number];
+/** One of the above, or a custom one such as "45m". */
+export type Timeframe = (typeof TIMEFRAMES)[number] | (string & {});
 /** The ones with their own button on the PC toolbar; the rest are in its menu. */
 export const QUICK_TIMEFRAMES: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 
@@ -196,25 +197,6 @@ export const DRAWING_COLORS = [
 
 export const DRAWING_WIDTHS = [1, 2, 3, 4] as const;
 
-/** Timeframe interval in milliseconds */
-export const TF_INTERVAL_MS: Record<Timeframe, number> = {
-  "1m": 60_000,
-  "3m": 3 * 60_000,
-  "5m": 5 * 60_000,
-  "15m": 15 * 60_000,
-  "30m": 30 * 60_000,
-  "1h": 60 * 60_000,
-  "2h": 2 * 60 * 60_000,
-  "4h": 4 * 60 * 60_000,
-  "6h": 6 * 60 * 60_000,
-  "8h": 8 * 60 * 60_000,
-  "12h": 12 * 60 * 60_000,
-  "1d": 24 * 60 * 60_000,
-  "3d": 3 * 24 * 60 * 60_000,
-  "1w": 7 * 24 * 60 * 60_000,
-  // Months vary; nextBarTime() is exact, this is for spacing and gap checks.
-  "1M": 30 * 24 * 60 * 60_000,
-};
 
 export const KNOWN_CURRENCIES = [
   "EUR",

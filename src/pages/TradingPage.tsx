@@ -1,3 +1,4 @@
+import { api } from "../services/api.ts";
 import type { Position } from "../services/schemas.ts";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { Camera, Eraser, LayoutGrid, Layers, Rewind, Settings2 } from "lucide-react";
@@ -96,7 +97,11 @@ export function TradingPage() {
   } = useTerminal();
 
   useSavedTheme();
-  const barReplay = useBarReplay(candles ?? [], `${selectedSymbol}:${timeframe}`, symbolInfo?.contractSize || 1);
+  const loadReplay = useCallback(
+    (tf: string, fromMs: number, toMs: number) => api.getCandles(selectedSymbol, tf, undefined, { fromMs, toMs }),
+    [selectedSymbol],
+  );
+  const barReplay = useBarReplay(candles ?? [], { symbol: selectedSymbol, timeframe, contractSize: symbolInfo?.contractSize || 1, load: loadReplay });
   const replaying = barReplay.candles != null;
   // The practice position is drawn like a real one; live positions and orders are hidden meanwhile.
   const replayPositions = useMemo<Position[]>(() => {

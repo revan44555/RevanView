@@ -1,3 +1,4 @@
+import { intervalMs } from "../../adapter/intervals.ts";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 import {
@@ -12,7 +13,6 @@ import {
 import { queryKeys } from "../../services/queries.ts";
 import {
   CHART_COLORS,
-  TF_INTERVAL_MS,
   type Timeframe,
 } from "./constants.ts";
 import {
@@ -76,7 +76,7 @@ export function requestGapRefetch(
 }
 
 export function intervalSecOf(tf: Timeframe): number {
-  return (TF_INTERVAL_MS[tf] ?? 60_000) / 1000;
+  return intervalMs(tf) / 1000;
 }
 
 function paintServerVolume(live: LiveCandleData, barTime: Time, ctx: RtCtx): void {

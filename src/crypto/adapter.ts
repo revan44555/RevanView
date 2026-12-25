@@ -7,6 +7,7 @@ import { decimalsOf } from "./core/math.ts";
 import { CryptoError, type EngineEvent, type EngineOrder, type EnginePosition, type Instrument, type OrderRequest } from "./core/types.ts";
 import { createBinanceFutures } from "./data/binanceFutures.ts";
 import type { MarketSource } from "./data/source.ts";
+import { withCustomIntervals } from "./data/custom-intervals.ts";
 import { browserAccounts, FIRST_ACCOUNT_ID, type AccountBook } from "./paper/accounts.ts";
 import { liveBars } from "./data/live-bars.ts";
 import { createSession, type SessionOptions } from "./paper/session.ts";
@@ -135,7 +136,7 @@ export interface CryptoAdapterOptions extends Omit<SessionOptions, "source" | "s
 }
 
 export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): Promise<OpenChartsAdapter> {
-  const source = options.source ?? createBinanceFutures();
+  const source = withCustomIntervals(options.source ?? createBinanceFutures(), options.now);
   const symbols = [...DEFAULT_SYMBOLS.map(([base]) => `${base}USDT`), "BTCDOMUSDT", ...customSymbols()];
   // A caller with its own store keeps one account; the browser gets the account book.
   const book: AccountBook | null = options.store ? null : browserAccounts();

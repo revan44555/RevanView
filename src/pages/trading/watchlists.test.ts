@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useWatchlists } from "./watchlists.ts";
 
 describe("watchlists", () => {
-  beforeEach(() => useWatchlists.setState({ lists: [], hidden: [], active: null }));
+  beforeEach(() => useWatchlists.setState({ lists: [], hidden: [], pinned: [], active: null }));
 
   it("keeps each named list's pairs apart from the others and from the main list", () => {
     const store = useWatchlists.getState();

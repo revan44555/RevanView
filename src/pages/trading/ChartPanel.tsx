@@ -1,3 +1,4 @@
+import { intervalMs } from "../../adapter/intervals.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import {
@@ -50,7 +51,6 @@ import {
   type DrawingTool,
   type MagnetMode,
   mergeChartColors,
-  TF_INTERVAL_MS,
   type Timeframe,
 } from "./constants.ts";
 import { ChartContextMenu } from "./ChartContextMenu.tsx";
@@ -87,6 +87,7 @@ import {
   type MutableRef as Ref,
 } from "./chart-realtime.ts";
 import { attachLastPrice } from "./last-price.ts";
+import { ReplayPicker } from "./ReplayPicker.tsx";
 
 // ── Props ────────────────────────────────────────────────────
 
@@ -256,6 +257,7 @@ export function ChartPanel({
   // re-bind against the live chart — without it they'd capture null refs on
   // mount (the create-effect runs after them) and never attach.
   const [chartEpoch, setChartEpoch] = useState(0);
+  const [chartApi, setChartApi] = useState<{ chart: IChartApi; series: ISeriesApi<"Candlestick"> } | null>(null);
 
   // OHLCV legend state
   const [legend, setLegend] = useState<OhlcvLegend | null>(null);
@@ -381,7 +383,7 @@ export function ChartPanel({
   const handleCloneDrawing = useCallback(() => {
     const d = selectedDrawing;
     if (!d) return;
-    const offsetSec = ((TF_INTERVAL_MS[timeframe] ?? 60_000) / 1000) * 5;
+    const offsetSec = (intervalMs(timeframe) / 1000) * 5;
     onAddDrawing({
       ...d,
       id: crypto.randomUUID(),
@@ -507,6 +509,12 @@ export function ChartPanel({
     [onAddDrawing, pipDigits, timeframe, selectedSymbol],
   );
 
+  // A selected drawing's toolbar would cover the replay controls.
+  const picking = Boolean(onPickBar);
+  useEffect(() => {
+    if (picking) drawingManagerRef.current?.setSelection([]);
+  }, [picking]);
+
   useChartCommand("settings", () => setShowChartSettings(true));
   useChartCommand("object-tree", () => setShowObjectTree(true));
   useChartCommand("screenshot", () => {
@@ -516,7 +524,8 @@ export function ChartPanel({
 
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart || !onPickBar) return;
+    // A finger is too blunt to start replay on a tap; ReplayPicker handles touch.
+    if (!chart || !onPickBar || window.matchMedia?.("(pointer: coarse)").matches) return;
     const click = (param: { time?: Time }) => {
       if (typeof param.time === "number") onPickBar(param.time);
     };
@@ -594,9 +603,9 @@ export function ChartPanel({
         // Phones size the axis to its labels, so short prices leave more room for candles.
         minimumWidth: window.matchMedia?.("(max-width: 767px)").matches ? 0 : 80,
       },
-      localization: { timeFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframeRef.current] ?? 60_000).timeFormatter },
+      localization: { timeFormatter: chartTimeFormatters(intervalMs(timeframeRef.current)).timeFormatter },
       timeScale: {
-        tickMarkFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframeRef.current] ?? 60_000).tickMarkFormatter,
+        tickMarkFormatter: chartTimeFormatters(intervalMs(timeframeRef.current)).tickMarkFormatter,
         borderColor: colors.grid,
         timeVisible: true,
         secondsVisible: timeframeRef.current === "1m",
@@ -687,7 +696,7 @@ export function ChartPanel({
       chart,
       series: candleSeries,
       container: containerRef.current,
-      intervalSec: (TF_INTERVAL_MS[timeframeRef.current] ?? 60_000) / 1000,
+      intervalSec: intervalMs(timeframeRef.current) / 1000,
       timeframe: timeframeRef.current,
       accountEquity: accountEquityRef.current,
       callbacks: {
@@ -749,6 +758,7 @@ export function ChartPanel({
 
     // Signal listener-binding hooks that a live chart instance now exists.
     setChartEpoch((e) => e + 1);
+    setChartApi({ chart, series: candleSeries });
 
     return () => {
       historyLoadCancelled = true;
@@ -859,9 +869,9 @@ export function ChartPanel({
   useEffect(() => {
     timeframeRef.current = timeframe;
     chartRef.current?.applyOptions({
-      localization: { timeFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframe] ?? 60_000).timeFormatter },
+      localization: { timeFormatter: chartTimeFormatters(intervalMs(timeframe)).timeFormatter },
       timeScale: {
-        tickMarkFormatter: chartTimeFormatters(TF_INTERVAL_MS[timeframe] ?? 60_000).tickMarkFormatter,
+        tickMarkFormatter: chartTimeFormatters(intervalMs(timeframe)).tickMarkFormatter,
         secondsVisible: timeframe === "1m",
         rightOffset: timeframe === "1m" ? 10 : 6,
         minBarSpacing: 0.5,
@@ -869,7 +879,7 @@ export function ChartPanel({
     });
     drawingManagerRef.current?.updateTimeframe(
       timeframe,
-      (TF_INTERVAL_MS[timeframe] ?? 60_000) / 1000,
+      intervalMs(timeframe) / 1000,
     );
   }, [timeframe]);
 
@@ -918,7 +928,19 @@ export function ChartPanel({
   // Update candle data from server (historical fetch / periodic sync)
   useEffect(() => {
     const series = candleSeriesRef.current;
-    if (!series || chartData.length === 0) return;
+    if (!series) return;
+    if (chartData.length === 0) {
+      // Still loading another view: better an empty chart than the old one's bars.
+      if (lastLoadKeyRef.current && lastLoadKeyRef.current !== `${selectedSymbol}:${timeframe}`) {
+        lastLoadKeyRef.current = "";
+        // Bookkeeping for the chart instance, as below.
+        // eslint-disable-next-line react-hooks/immutability
+        lastCandleRef.current = null;
+        series.setData([]);
+        volumeSeriesRef.current?.setData([]);
+      }
+      return;
+    }
     const ctx = makeRtCtx(series);
     const loadKey = `${selectedSymbol}:${timeframe}`;
     const isNewChart = lastLoadKeyRef.current !== loadKey;
@@ -929,8 +951,8 @@ export function ChartPanel({
     // external system this effect synchronises — not render state. The React
     // Compiler rule cannot tell the difference, and restructuring the real-time
     // sync around it would buy nothing but risk.
-    // eslint-disable-next-line react-hooks/immutability
     lastCandleRef.current = chartData[chartData.length - 1] ?? null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLegend(legendFromSeries(chartData, volumeData));
 
     const buffered = latestLiveCandleRef.current;
@@ -1012,7 +1034,7 @@ export function ChartPanel({
     // Replay shows a historical slice — its last bar is hours or days old by
     // design, so the staleness check would fire a refetch loop. Skip it.
     if (isReplaying) return;
-    const intervalSec = (TF_INTERVAL_MS[timeframe] ?? 60_000) / 1000;
+    const intervalSec = intervalMs(timeframe) / 1000;
     const id = setInterval(() => {
       if (!lastCandleRef.current) return;
       const staleSec = Date.now() / 1000 - (lastCandleRef.current.time as number);
@@ -1104,6 +1126,10 @@ export function ChartPanel({
         pipDigits={pipDigits}
         showOhlcLegend={chartPrefs.showOhlcLegend}
       />
+
+      {onPickBar && chartApi && window.matchMedia?.("(pointer: coarse)").matches && (
+        <ReplayPicker chart={chartApi.chart} series={chartApi.series} onPick={onPickBar} />
+      )}
 
       {/* Drag-to-edit tooltip */}
       {dragPrice && (

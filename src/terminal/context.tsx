@@ -1,3 +1,4 @@
+import { isTimeframe } from "../adapter/intervals.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useIsFeedConnected } from "../components/ConnectionIndicator.tsx";
@@ -28,6 +29,7 @@ import { api } from "../services/api.ts";
 import {
   useCancelOrder,
   useCandles,
+  prefetchCandles,
   useCloseAllPositions,
   useClosePosition,
   useCreateJournalEntry,
@@ -44,7 +46,7 @@ import { toast } from "../services/toast.ts";
 import {
   type DrawingTool,
   type MagnetMode,
-  TIMEFRAMES,
+  QUICK_TIMEFRAMES,
   type Timeframe,
 } from "../pages/trading/constants.ts";
 import { useReplayChartData } from "../pages/trading/useReplayChartData.ts";
@@ -67,7 +69,7 @@ import { getPipDigits } from "../pages/trading/utils.ts";
 /** Stored timeframe for a symbol, or the 15m default. */
 function readStoredTimeframe(symbol: string): Timeframe {
   const saved = safeStorage.getItem(`tf_${symbol}`);
-  return saved && TIMEFRAMES.includes(saved as Timeframe) ? (saved as Timeframe) : "15m";
+  return saved && isTimeframe(saved) ? saved : "15m";
 }
 
 function getErrorMessage(err: unknown): string {
@@ -313,6 +315,13 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
   }, [chartKey]);
 
   const { data: candles = [] } = useCandles(selectedSymbol, timeframe, candleLimit, replayVersion);
+  // The usual timeframes are fetched ahead, so switching to one shows at once.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      for (const tf of QUICK_TIMEFRAMES) prefetchCandles(queryClient, selectedSymbol, tf, firstPaintCandleLimit, replayVersion);
+    }, 1_200);
+    return () => window.clearTimeout(timer);
+  }, [queryClient, selectedSymbol, firstPaintCandleLimit, replayVersion]);
   const { replayCandles, replayTradeEvents } = useReplayChartData(activeAccountId);
   useReplayPlayback(activeAccountId ?? "");
 

@@ -12,6 +12,8 @@ interface Saved {
   lists: Watchlist[];
   /** Pairs taken off the "Tümü" list; they stay loaded, just not shown. */
   hidden: string[];
+  /** Pairs kept at the top of every list that shows them. */
+  pinned: string[];
   /** The open tab; null is "Tümü". */
   active: string | null;
 }
@@ -20,6 +22,7 @@ interface WatchlistStore extends Saved {
   create(name: string): void;
   remove(id: string): void;
   open(id: string | null): void;
+  togglePin(symbol: string): void;
   /** Puts a pair on the open tab, or takes it off. */
   setShown(symbol: string, show: boolean): void;
 }
@@ -41,17 +44,18 @@ function read(): Saved {
       // Lists saved before "Tümü" was trimmed get the short list once.
       hidden: saved?.trimmed ? hidden : [...new Set([...hidden, ...NOT_LISTED])],
       active: typeof saved?.active === "string" ? saved.active : null,
+      pinned: Array.isArray(saved?.pinned) ? saved.pinned : [],
     };
   } catch {
-    return { lists: [], hidden: NOT_LISTED, active: null };
+    return { lists: [], hidden: NOT_LISTED, pinned: [], active: null };
   }
 }
 
 export const useWatchlists = create<WatchlistStore>((set, get) => {
   const save = (patch: Partial<Saved>) => {
     set(patch);
-    const { lists, hidden, active } = get();
-    safeStorage.setItem(KEY, JSON.stringify({ lists, hidden, active, trimmed: true }));
+    const { lists, hidden, pinned, active } = get();
+    safeStorage.setItem(KEY, JSON.stringify({ lists, hidden, pinned, active, trimmed: true }));
   };
   return {
     ...read(),
@@ -63,6 +67,10 @@ export const useWatchlists = create<WatchlistStore>((set, get) => {
     },
     remove: (id) => save({ lists: get().lists.filter((l) => l.id !== id), active: null }),
     open: (active) => save({ active }),
+    togglePin: (symbol) => {
+      const { pinned } = get();
+      save({ pinned: pinned.includes(symbol) ? pinned.filter((s) => s !== symbol) : [...pinned, symbol] });
+    },
     setShown: (symbol, show) => {
       const { active, lists, hidden } = get();
       if (active === null) {

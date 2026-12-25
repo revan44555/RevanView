@@ -29,6 +29,10 @@ const TOUCH_HIT_SCALE = 2;
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_CANCEL_PX = 10;
 
+/** Size of a freshly placed position tool. */
+const POSITION_WIDTH_PX = 110;
+const POSITION_STEP_PX = 70;
+
 // TradingView keyboard shortcuts (Alt+key, matched on physical key code).
 const TOOL_SHORTCUTS: Record<string, DrawingTool> = {
   KeyT: "trendline",
@@ -712,6 +716,12 @@ export class DrawingToolsManager {
     e.stopPropagation();
     if (this.tool === "horizontal" || this.tool === "vertical" || this.tool === "text") {
       this.commitDrawing(this.makeNew(this.tool, pt, pt));
+      return;
+    }
+    if (this.tool === "long-position" || this.tool === "short-position") {
+      // As on TradingView: target a step away, stop mirrored, both draggable.
+      const end = this.toPoint({ x: pos.x + POSITION_WIDTH_PX, y: pos.y + (this.tool === "long-position" ? -POSITION_STEP_PX : POSITION_STEP_PX) });
+      if (end) this.commitDrawing(this.makeNew(this.tool, pt, end));
       return;
     }
     if (this.placing) {

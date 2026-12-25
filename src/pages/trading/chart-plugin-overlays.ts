@@ -1,10 +1,11 @@
+import { intervalMs } from "../../adapter/intervals.ts";
 import type { ISeriesApi, ISeriesPrimitive, Time } from "lightweight-charts";
 import { BandsIndicator } from "../../lib/chart-plugins/bands-indicator/bands-indicator.ts";
 import { CrosshairHighlightPrimitive } from "../../lib/chart-plugins/highlight-bar-crosshair/highlight-bar-crosshair.ts";
 import { SessionBreaks } from "../../lib/chart-plugins/session-breaks/session-breaks.ts";
 import { SessionHighlighting } from "../../lib/chart-plugins/session-highlighting/session-highlighting.ts";
 import { TooltipPrimitive } from "../../lib/chart-plugins/tooltip/tooltip.ts";
-import { TF_INTERVAL_MS, type Timeframe } from "./constants.ts";
+import type { Timeframe } from "./constants.ts";
 import { forexSessionColor } from "./forex-sessions.ts";
 
 
@@ -22,8 +23,8 @@ const EQUITY_CATEGORY = /stock|equit|share|etf|index|indices/i;
 // full session. Equities/indices reset at 09:30 New York (RTH open); forex,
 // crypto and everything else reset at 00:00 UTC.
 function buildSessionBreaks(ctx: PluginBuildCtx): ISeriesPrimitive<Time> | null {
-  const intervalMs = TF_INTERVAL_MS[ctx.timeframe] ?? 60_000;
-  if (intervalMs >= 86_400_000) return null;
+  const barMs = intervalMs(ctx.timeframe);
+  if (barMs >= 86_400_000) return null;
   return new SessionBreaks({
     color: ctx.isDark ? "rgba(130, 150, 190, 0.5)" : "rgba(90, 110, 150, 0.45)",
     sessionStart: EQUITY_CATEGORY.test(ctx.symbolCategory ?? "") ? "ny-0930" : "utc-midnight",

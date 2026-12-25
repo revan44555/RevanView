@@ -13,7 +13,7 @@ import {
   type MagnetMode,
   type Timeframe,
 } from "./constants.ts";
-import { TimeframeSelect } from "./TimeframeSelect.tsx";
+import { TimeframePicker } from "./TimeframePicker.tsx";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { DrawingToolsDropdown, PluginsDropdown } from "./ChartToolbarMenus.tsx";
@@ -266,14 +266,17 @@ export function ChartToolbar({
           </button>
         ))}
         {/* One of the less used ones shows its name; otherwise just an arrow. */}
-        {QUICK_TIMEFRAMES.includes(timeframe) ? (
-          <span className="relative flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary/80">
-            <ChevronDown className="h-3.5 w-3.5" />
-            <TimeframeSelect value={timeframe} disabled={isReplaying} onChange={onTimeframeChange} className="absolute inset-0 opacity-0" />
-          </span>
-        ) : (
-          <TimeframeSelect value={timeframe} disabled={isReplaying} onChange={onTimeframeChange} className="w-14 rounded-md !border-0 bg-primary px-1 py-1 text-xs font-medium text-primary-foreground" />
-        )}
+        <TimeframePicker
+          value={timeframe}
+          disabled={isReplaying}
+          onChange={onTimeframeChange}
+          className={cn(
+            "flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-medium",
+            QUICK_TIMEFRAMES.includes(timeframe) ? "text-muted-foreground hover:bg-secondary/80" : "bg-primary text-primary-foreground",
+          )}
+        >
+          {QUICK_TIMEFRAMES.includes(timeframe) ? <ChevronDown className="h-3.5 w-3.5" /> : undefined}
+        </TimeframePicker>
       </div>
 
       <ChartStyleSelects />

@@ -1,6 +1,7 @@
 import type { CandlestickData, Time } from "lightweight-charts";
 import type { CandleData } from "../../lib/indicators.ts";
-import { KNOWN_CURRENCIES, TF_INTERVAL_MS } from "./constants.ts";
+import { bucketStart } from "../../adapter/intervals.ts";
+import { KNOWN_CURRENCIES } from "./constants.ts";
 import type { Timeframe } from "./constants.ts";
 
 /** Derive pip (decimal) precision from symbolInfo.tickSize or symbol name */
@@ -87,12 +88,5 @@ export function extractCurrencies(symbol: string): string[] {
 
 /** Return the candle-bucket start (unix seconds) for a given timestamp */
 export function getCandleBucketTime(timestampMs: number, tf: Timeframe): number {
-  if (tf === "1M") {
-    const date = new Date(timestampMs);
-    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000;
-  }
-  const ms = TF_INTERVAL_MS[tf];
-  // The epoch began on a Thursday; exchange weeks open on Monday.
-  const offset = tf === "1w" ? 4 * 24 * 60 * 60_000 : 0;
-  return Math.floor((Math.floor((timestampMs - offset) / ms) * ms + offset) / 1000);
+  return bucketStart(timestampMs, tf) / 1000;
 }

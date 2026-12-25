@@ -1,7 +1,9 @@
 import { askForAccount } from "../../components/axin/account-panel.ts";
 import { roundToStep } from "../../crypto/core/math.ts";
 import { lazy, Suspense, useState, useCallback, useMemo } from "react";
-import { Plus, Search } from "lucide-react";
+import { Pin, Plus, Search, Trash2 } from "lucide-react";
+import { Sheet } from "../../components/axin/Sheet.tsx";
+import { useLongPress } from "../../hooks/useLongPress.ts";
 import { usePlaceOrder } from "../../services/queries.ts";
 import { formatNumber, cn } from "../../lib/utils.ts";
 import { WatchTrend } from "./WatchTrend.tsx";
@@ -11,7 +13,6 @@ import { toast } from "../../services/toast.ts";
 import { getAdapter, hasAdapter } from "../../adapter/registry.ts";
 import { useWatchlists } from "./watchlists.ts";
 import { AddPairs } from "./AddPairs.tsx";
-import { MarketDominance } from "./MarketDominance.tsx";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 
 // The Hyperliquid watchlist (categories, search, windowing, risk badges) is
@@ -69,6 +70,10 @@ function GenericWatchlistPanel({
   const createList = useWatchlists((w) => w.create);
   const removeList = useWatchlists((w) => w.remove);
   const setShown = useWatchlists((w) => w.setShown);
+  const pinned = useWatchlists((w) => w.pinned);
+  const togglePin = useWatchlists((w) => w.togglePin);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const hold = useLongPress(setMenuFor);
   const list = lists.find((l) => l.id === activeId);
   const isShown = useCallback(
     (name: string) => (list ? list.symbols.includes(name) : !hidden.includes(name)),
@@ -77,17 +82,19 @@ function GenericWatchlistPanel({
   const [adding, setAdding] = useState(false);
   const [searching, setSearching] = useState(false);
   const [newName, setNewName] = useState<string | null>(null);
-  const hasCatalog = Boolean(getAdapter().marketData.catalog);
 
   const filtered = useMemo(() => {
     const needle = filter.toLowerCase();
-    return symbols.filter(
+    const shown = symbols.filter(
       (sym) =>
         isShown(sym.name) &&
         sym.isActive !== false &&
         `${sym.name} ${sym.displayName ?? ""}`.toLowerCase().includes(needle),
     );
-  }, [symbols, filter, isShown]);
+    // Pinned first, in the order they were pinned.
+    const rank = (name: string) => (pinned.indexOf(name) + 1 || pinned.length + 1);
+    return shown.sort((a, b) => rank(a.name) - rank(b.name));
+  }, [symbols, filter, isShown, pinned]);
 
   if (adding) {
     return (
@@ -128,7 +135,6 @@ function GenericWatchlistPanel({
           <input autoFocus aria-label="Listede ara" placeholder="Ara..." value={filter} onChange={(e) => setFilter(e.target.value)} className="mb-2 w-full pr-2 text-sm" />
         )}
       </div>
-      {hasCatalog && <MarketDominance />}
       <div lang="tr" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-1.5 text-xs no-scrollbar">
         {[{ id: null, name: "Tümü" }, ...lists].map((tab) => (
           <button
@@ -208,15 +214,17 @@ function GenericWatchlistPanel({
           return (
             <div
               key={s.id || s.name}
+              {...hold.bind(s.name)}
               className={cn(
+                "select-none [-webkit-touch-callout:none]",
                 "w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-secondary border-b border-border/30 group",
                 s.name === selectedSymbol && "bg-secondary",
               )}
             >
-              <button onClick={() => onSelect(s.name)} className="flex flex-1 min-w-0 items-center gap-2 text-left">
+              <button onClick={() => !hold.held() && onSelect(s.name)} className="flex flex-1 min-w-0 items-center gap-2 text-left">
                 <SymbolIcon symbol={s.name} />
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{s.name}</span>
+                  <span className="flex items-center gap-1 font-semibold"><span className="truncate">{s.name}</span>{pinned.includes(s.name) && <Pin aria-label="Sabit" className="h-3 w-3 shrink-0 text-primary" />}</span>
                   <span className="block truncate text-[10px] text-muted-foreground">{s.displayName || s.category}</span>
                 </span>
               </button>
@@ -263,6 +271,19 @@ function GenericWatchlistPanel({
           )}
         </div>
       </div>
+      {menuFor && (
+        <Sheet onClose={() => setMenuFor(null)}>
+          <div role="menu" aria-label={menuFor} lang="tr" onClick={(e) => e.stopPropagation()} className="w-full rounded-t-2xl border border-border bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:w-72 md:rounded-2xl">
+            <p className="flex items-center gap-2 px-3 py-2 text-sm font-bold"><SymbolIcon symbol={menuFor} /> {menuFor}</p>
+            <button type="button" role="menuitem" onClick={() => { togglePin(menuFor); setMenuFor(null); }} className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm active:bg-secondary">
+              <Pin className="h-4 w-4" /> {pinned.includes(menuFor) ? "Sabitlemeyi kaldır" : "Üste sabitle"}
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setShown(menuFor, false); setMenuFor(null); }} className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm text-sell active:bg-secondary">
+              <Trash2 className="h-4 w-4" /> Listeden sil
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }
