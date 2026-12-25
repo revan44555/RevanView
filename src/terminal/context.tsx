@@ -82,6 +82,7 @@ function getErrorMessage(err: unknown): string {
 function deepLimitFor(timeframe: Timeframe): number {
   switch (timeframe) {
     case "1m":
+    case "3m":
       return 3_000;
     case "5m":
       return 5_000;
@@ -97,6 +98,10 @@ function deepLimitFor(timeframe: Timeframe): number {
       return 2_000;
     case "1w":
       return 520;
+    case "3d":
+      return 800;
+    case "1M":
+      return 120;
     default:
       return 5_000;
   }

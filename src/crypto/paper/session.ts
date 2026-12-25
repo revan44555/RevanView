@@ -82,7 +82,8 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     const held = exposed().filter((s) => byName.has(s));
     const next = {
       quotes: [...new Set([...visible, ...held])],
-      trades: held,
+      // The charted symbols too: every trade moves the live candle.
+      trades: [...new Set([...held, ...[...candles.values()].map((c) => c.symbol)])],
       candles: [...candles.values()].map(({ symbol, timeframe }) => ({ symbol, timeframe })),
     };
     const key = JSON.stringify(next);
@@ -170,7 +171,8 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     if (leader && held) engine.state.seenAt[event.symbol] = now();
     if (event.type === "quote") {
       // Without a trade stream the middle of the book is the last price.
-      engine.update(event.symbol, { bid: event.bid, ask: event.ask, ...(held ? {} : { last: (event.bid + event.ask) / 2 }) });
+      const traded = held || [...candles.values()].some((c) => c.symbol === event.symbol);
+      engine.update(event.symbol, { bid: event.bid, ask: event.ask, ...(traded ? {} : { last: (event.bid + event.ask) / 2 }) });
     } else if (event.type === "trade") {
       engine.update(event.symbol, { last: event.price });
     } else {

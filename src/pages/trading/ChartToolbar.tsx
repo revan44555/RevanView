@@ -7,12 +7,13 @@ import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts"
 import { cn } from "../../lib/utils.ts";
 import {
   REPLAY_ENABLED,
-  TIMEFRAMES,
+  QUICK_TIMEFRAMES,
   type DrawingLine,
   type DrawingTool,
   type MagnetMode,
   type Timeframe,
 } from "./constants.ts";
+import { TimeframeSelect } from "./TimeframeSelect.tsx";
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { ReplayHUD } from "./ReplayHUD.tsx";
 import { DrawingToolsDropdown, PluginsDropdown } from "./ChartToolbarMenus.tsx";
@@ -246,7 +247,7 @@ export function ChartToolbar({
 
       {/* Timeframe Selector — locked to 1m while a replay session is active */}
       <div className="hidden md:flex items-center ml-1 shrink-0">
-        {TIMEFRAMES.map((tf) => (
+        {QUICK_TIMEFRAMES.map((tf) => (
           <button
             key={tf}
             onClick={() => onTimeframeChange(tf)}
@@ -264,6 +265,15 @@ export function ChartToolbar({
             {tf}
           </button>
         ))}
+        {/* One of the less used ones shows its name; otherwise just an arrow. */}
+        {QUICK_TIMEFRAMES.includes(timeframe) ? (
+          <span className="relative flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary/80">
+            <ChevronDown className="h-3.5 w-3.5" />
+            <TimeframeSelect value={timeframe} disabled={isReplaying} onChange={onTimeframeChange} className="absolute inset-0 opacity-0" />
+          </span>
+        ) : (
+          <TimeframeSelect value={timeframe} disabled={isReplaying} onChange={onTimeframeChange} className="w-14 rounded-md !border-0 bg-primary px-1 py-1 text-xs font-medium text-primary-foreground" />
+        )}
       </div>
 
       <ChartStyleSelects />

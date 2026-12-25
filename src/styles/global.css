@@ -366,7 +366,7 @@
   .axin-canvas { padding: 0 0 calc(5.75rem + env(safe-area-inset-bottom, 0px)); }
   .axin-chartcard { min-height: 0; }
   nav[aria-label="Mobil çalışma alanı"] button { flex-direction: row; min-height: 36px; gap: 4px; padding-block: 2px; }
-  .axin-layoutbar, .axin-bidask, .axin-newsbtn { display: none !important; }
+  .axin-layoutbar, .axin-newsbtn { display: none !important; }
 }
 
 /* Watchlist wordmark: a slow band of accent colour flowing across the name. */

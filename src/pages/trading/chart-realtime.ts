@@ -56,7 +56,6 @@ export interface RtCtx {
   gapAt: MutableRef<number>;
   bidLine: MutableRef<IPriceLine | null>;
   askLine: MutableRef<IPriceLine | null>;
-  midLine: MutableRef<IPriceLine | null>;
   colors: ChartColors;
   timeframe: Timeframe;
   symbol: string;
@@ -243,7 +242,6 @@ export function applyBidAskLines(
   if (!tick) {
     removePriceLineSafe(ctx.bidLine, series);
     removePriceLineSafe(ctx.askLine, series);
-    removePriceLineSafe(ctx.midLine, series);
     return;
   }
   upsertPriceLine(ctx.bidLine, series, prefs.showBidLine, {
@@ -264,16 +262,6 @@ export function applyBidAskLines(
     axisLabelVisible: true,
     title: "",
     axisLabelColor: ctx.colors.askLabelBg,
-    axisLabelTextColor: "#ffffff",
-  });
-  upsertPriceLine(ctx.midLine, series, !prefs.showBidLine && !prefs.showAskLine, {
-    price: (tick.bid + tick.ask) / 2,
-    color: "#E08A3C99",
-    lineWidth: 1,
-    lineStyle: LineStyle.Dashed,
-    axisLabelVisible: true,
-    title: "",
-    axisLabelColor: "#A85B22",
     axisLabelTextColor: "#ffffff",
   });
 }

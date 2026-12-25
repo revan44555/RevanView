@@ -1,6 +1,6 @@
 import type { CandlestickData, Time } from "lightweight-charts";
 import type { CandleData } from "../../lib/indicators.ts";
-import { KNOWN_CURRENCIES } from "./constants.ts";
+import { KNOWN_CURRENCIES, TF_INTERVAL_MS } from "./constants.ts";
 import type { Timeframe } from "./constants.ts";
 
 /** Derive pip (decimal) precision from symbolInfo.tickSize or symbol name */
@@ -64,6 +64,7 @@ export function toIndicatorCandles(candles: CandlestickData<Time>[]): CandleData
 /** Format seconds remaining as M:SS or H:MM:SS */
 export function formatCountdown(totalSec: number): string {
   if (totalSec <= 0) return "0:00";
+  if (totalSec >= 86_400) return `${Math.floor(totalSec / 86_400)}g ${Math.floor((totalSec % 86_400) / 3600)}s`;
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = Math.floor(totalSec % 60);
@@ -86,19 +87,12 @@ export function extractCurrencies(symbol: string): string[] {
 
 /** Return the candle-bucket start (unix seconds) for a given timestamp */
 export function getCandleBucketTime(timestampMs: number, tf: Timeframe): number {
-  const SEC = 1000;
-  const intervals: Record<Timeframe, number> = {
-    "1m": 60 * SEC,
-    "5m": 5 * 60 * SEC,
-    "15m": 15 * 60 * SEC,
-    "30m": 30 * 60 * SEC,
-    "1h": 60 * 60 * SEC,
-    "4h": 4 * 60 * 60 * SEC,
-    "1d": 24 * 60 * 60 * SEC,
-    "1w": 7 * 24 * 60 * 60 * SEC,
-  };
-  const ms = intervals[tf];
+  if (tf === "1M") {
+    const date = new Date(timestampMs);
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / 1000;
+  }
+  const ms = TF_INTERVAL_MS[tf];
   // The epoch began on a Thursday; exchange weeks open on Monday.
-  const offset = tf === "1w" ? 4 * 24 * 60 * 60 * SEC : 0;
+  const offset = tf === "1w" ? 4 * 24 * 60 * 60_000 : 0;
   return Math.floor((Math.floor((timestampMs - offset) / ms) * ms + offset) / 1000);
 }

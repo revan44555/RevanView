@@ -1,6 +1,6 @@
 import { ArrowUpDown, Ellipsis, Pause, PencilLine, Play, Redo2, RotateCcw, SkipForward, Undo2, X } from "lucide-react";
 import { useTerminal } from "../../terminal/use-terminal.ts";
-import { TIMEFRAMES, type Timeframe } from "../../pages/trading/constants.ts";
+import { TimeframeSelect } from "../../pages/trading/TimeframeSelect.tsx";
 import { BAR_SPEEDS, REPLAY_QUANTITIES, type BarReplay } from "../../pages/trading/use-bar-replay.ts";
 import { sendChartCommand } from "../../lib/chart-events.ts";
 import { SymbolIcon } from "./SymbolIcon.tsx";
@@ -68,9 +68,7 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
           <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
           <span className="max-w-[8rem] truncate">{selectedSymbol}</span>
         </span>
-        <select aria-label="Zaman dilimi" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)} className="h-12 w-11 shrink-0 appearance-none rounded-lg !border-0 bg-transparent !px-0 !ring-0 text-center text-sm font-semibold text-foreground">
-          {TIMEFRAMES.map((tf) => <option key={tf} value={tf}>{tf}</option>)}
-        </select>
+        <TimeframeSelect value={timeframe} onChange={setTimeframe} className="h-12 w-11 shrink-0 appearance-none rounded-lg !border-0 bg-transparent !px-0 !ring-0 text-center text-sm font-semibold text-foreground" />
         <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
         <button type="button" aria-label="İşlem" onClick={onTrade} className={tool}>
           <span className="flex h-7 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>

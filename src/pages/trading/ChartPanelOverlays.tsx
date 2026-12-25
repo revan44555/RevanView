@@ -1,4 +1,4 @@
-import { Clock, ListTree } from "lucide-react";
+import { ListTree } from "lucide-react";
 import { cn } from "../../lib/utils.ts";
 import type { DrawingLine, Timeframe } from "./constants.ts";
 import {
@@ -15,8 +15,6 @@ type OhlcvLegend = {
   v: number;
   change: number;
 };
-
-type TickData = { bid: number; ask: number; timestamp: number };
 
 function OhlcvCell({
   label,
@@ -71,38 +69,20 @@ function OhlcvLegendRow({ legend, pipDigits }: { legend: OhlcvLegend; pipDigits:
   );
 }
 
-function BidAskRow({ tick, pipDigits }: { tick: TickData; pipDigits: number }) {
-  const spread = tick.bid >= 20 ? (tick.ask - tick.bid).toFixed(2) : ((tick.ask - tick.bid) * 10 ** pipDigits).toFixed(1);
-  return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[9px] font-mono md:gap-2 md:text-[10px]">
-      <span className="text-[#0ecb81]/80">{tick.bid.toFixed(pipDigits)}</span>
-      <span className="text-[#f6465d]/80">{tick.ask.toFixed(pipDigits)}</span>
-      <span className="text-muted-foreground/50">Spread</span>
-      <span className="text-foreground/50">{spread}</span>
-    </div>
-  );
-}
-
-// Symbol / timeframe / OHLCV / countdown header in the chart's top-left corner.
+// Symbol / timeframe / OHLCV header in the chart's top-left corner.
 // Extracted so the visibility branching doesn't inflate ChartPanel's CC.
 export function ChartLegendHeader({
   selectedSymbol,
   timeframe,
   legend,
-  countdown,
-  tick,
   pipDigits,
   showOhlcLegend,
-  showCountdown,
 }: {
   selectedSymbol: string;
   timeframe: Timeframe;
   legend: OhlcvLegend | null;
-  countdown: string;
-  tick?: TickData;
   pipDigits: number;
   showOhlcLegend: boolean;
-  showCountdown: boolean;
 }) {
   return (
     <div className="absolute left-2 right-20 top-2 z-10 max-w-[calc(100%-5.5rem)] pointer-events-none select-none md:left-14">
@@ -112,19 +92,7 @@ export function ChartLegendHeader({
         </span>
         <span className="hidden text-muted-foreground font-medium md:inline">{timeframe}</span>
         {legend && showOhlcLegend && <OhlcvLegendRow legend={legend} pipDigits={pipDigits} />}
-        {countdown && showCountdown && (
-          <span className="hidden text-muted-foreground/60 items-center gap-0.5 md:flex">
-            <Clock className="h-2.5 w-2.5 opacity-50" />
-            {countdown}
-          </span>
-        )}
       </div>
-      {/* Secondary info row: Bid / Ask / Spread */}
-      {tick && (
-        <div className="axin-bidask hidden md:block">
-          <BidAskRow tick={tick} pipDigits={pipDigits} />
-        </div>
-      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { CryptoError, type EngineEvent, type EngineOrder, type EnginePosition, t
 import { createBinanceFutures } from "./data/binanceFutures.ts";
 import type { MarketSource } from "./data/source.ts";
 import { browserAccounts, FIRST_ACCOUNT_ID, type AccountBook } from "./paper/accounts.ts";
+import { liveBars } from "./data/live-bars.ts";
 import { createSession, type SessionOptions } from "./paper/session.ts";
 
 export const ACCOUNT_ID = FIRST_ACCOUNT_ID;
@@ -170,12 +171,12 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
     }, TICK_MS - since);
   };
 
+  const onBar = liveBars(({ symbol, timeframe, bar }) =>
+    emit({ type: "candle", symbol, timeframe, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume, timestamp: bar.time }));
+
   session.onStream((event) => {
     if (event.type === "quote") tick(event.symbol, event.bid, event.ask);
-    else if (event.type === "kline") {
-      const { bar } = event;
-      emit({ type: "candle", symbol: event.symbol, timeframe: event.timeframe, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume, timestamp: bar.time });
-    }
+    else onBar(event);
   });
 
   const snapshot = async () => {

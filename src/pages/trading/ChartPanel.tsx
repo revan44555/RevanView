@@ -69,7 +69,6 @@ import { attachPlugins, detachPlugins } from "./chart-plugin-overlays.ts";
 import { addOrderOverlay, addPositionOverlay, clearPriceLines, type OverlayOpts, type SlTpMap } from "./chart-price-overlays.ts";
 import { buildReplayMarker } from "./chart-replay-markers.ts";
 import {
-  formatCountdown,
   getMinMove,
 } from "./utils.ts";
 import {
@@ -87,6 +86,7 @@ import {
   type RtCtx,
   type MutableRef as Ref,
 } from "./chart-realtime.ts";
+import { attachLastPrice } from "./last-price.ts";
 
 // ── Props ────────────────────────────────────────────────────
 
@@ -247,7 +247,6 @@ export function ChartPanel({
   const chartPluginsRef = useRef<ISeriesPrimitive<Time>[]>([]);
   const bidLineRef = useRef<IPriceLine | null>(null);
   const askLineRef = useRef<IPriceLine | null>(null);
-  const midLineRef = useRef<IPriceLine | null>(null);
 
   // ── SL/TP drag-to-edit state ──
   const slTpLinesRef = useRef<SlTpMap>(new Map());
@@ -260,12 +259,6 @@ export function ChartPanel({
 
   // OHLCV legend state
   const [legend, setLegend] = useState<OhlcvLegend | null>(null);
-  // Candle countdown state. `countdownText` blanks it for timeframes that have
-  // no meaningful countdown (1d, 1w) instead of the timer effect clearing state.
-  const [countdown, setCountdown] = useState("");
-  const countdownIntervalMs = TF_INTERVAL_MS[timeframe];
-  const countdownText =
-    countdownIntervalMs && countdownIntervalMs < 86_400_000 ? countdown : "";
   // True once the legend has been restored to the latest bar after the crosshair
   // left the series — prevents re-setting (and re-rendering) on every off-series
   // mouse move while the cursor sits outside the plotted data.
@@ -556,24 +549,6 @@ export function ChartPanel({
     };
   }, [replayTradeEvents, timeframe]);
 
-  // ── Candle close countdown timer ───────────────────────────
-  // Daily and weekly bars get no countdown; that is decided when rendering the
-  // legend (see `countdownText`) so the effect never has to blank the state.
-  useEffect(() => {
-    const intervalMs = TF_INTERVAL_MS[timeframe];
-    if (!intervalMs || intervalMs >= 86_400_000) return;
-    const tick = () => {
-      const now = Date.now();
-      const currentBucketStart = Math.floor(now / intervalMs) * intervalMs;
-      const nextBucketStart = currentBucketStart + intervalMs;
-      const remainingSec = Math.max(0, (nextBucketStart - now) / 1000);
-      setCountdown(formatCountdown(remainingSec));
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [timeframe]);
-
   // ── Create / destroy the chart instance ────────────────────
   useEffect(() => {
     if (!containerRef.current) return;
@@ -659,14 +634,9 @@ export function ChartPanel({
         precision: pipDigits,
         minMove,
       },
-      // Hide the candle's own last-value label and default close price-line.
-      // Candle close is the mid price ((bid+ask)/2) — with a 1-pip spread that
-      // sits half a pip below Ask, so the mid label stacks visually next to
-      // the Ask label and rounds to the same 5-decimal string. The explicit
-      // Bid/Ask price lines below are the authoritative right-edge prices for
-      // trading; the mid label is redundant and creates the "misaligned" look.
+      // The axis labels are drawn by attachLastPrice.
       lastValueVisible: false,
-      priceLineVisible: false,
+      priceLineVisible: true,
       priceLineWidth: 1,
       priceLineColor: "",
       priceLineStyle: LineStyle.Dotted,
@@ -795,7 +765,6 @@ export function ChartPanel({
       volumeSeriesRef.current = null;
       bidLineRef.current = null;
       askLineRef.current = null;
-      midLineRef.current = null;
       chartPluginsRef.current = [];
       // Clear per-chart state so it doesn't bleed into the recreated chart
       // (theme toggle also destroys/recreates the chart instance).
@@ -932,7 +901,6 @@ export function ChartPanel({
       gapAt: lastGapRefetchAtRef,
       bidLine: bidLineRef,
       askLine: askLineRef,
-      midLine: midLineRef,
       colors,
       timeframe,
       symbol: selectedSymbol,
@@ -1071,7 +1039,18 @@ export function ChartPanel({
     );
   }, [activePlugins, isDark, selectedSymbol, timeframe, symbolCategory]);
 
-  // ── Live bid/ask price tracking lines ──────────────────────
+  // ── Last price and time left in the bar ────────────────────
+  const lastPriceRef = useRef({ timeframe, up: colors.up, down: colors.down, showCountdown: true });
+  useEffect(() => {
+    lastPriceRef.current = { timeframe, up: colors.up, down: colors.down, showCountdown: chartPrefs.showCountdown && !isReplaying };
+  }, [timeframe, colors.up, colors.down, chartPrefs.showCountdown, isReplaying]);
+  useEffect(() => {
+    const series = candleSeriesRef.current;
+    if (!series) return;
+    return attachLastPrice(series, () => ({ ...lastPriceRef.current, bar: lastCandleRef.current }));
+  }, [chartEpoch]);
+
+  // ── Optional bid/ask price lines (off unless asked for) ──────────────────────
   // applyBidAskLines moves the existing price lines in-place (applyOptions) or
   // creates them — remove+create would force two full chart redraws per tick.
   useEffect(() => {
@@ -1122,11 +1101,8 @@ export function ChartPanel({
         selectedSymbol={selectedSymbol}
         timeframe={timeframe}
         legend={legend && !chartPrefs.showVolumeBars ? { ...legend, v: 0 } : legend}
-        countdown={countdownText}
-        tick={tick}
         pipDigits={pipDigits}
         showOhlcLegend={chartPrefs.showOhlcLegend}
-        showCountdown={chartPrefs.showCountdown}
       />
 
       {/* Drag-to-edit tooltip */}

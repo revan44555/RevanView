@@ -27,7 +27,6 @@ function makeContext(initial = {
     gapAt: { current: Date.now() },
     bidLine: { current: null },
     askLine: { current: null },
-    midLine: { current: null },
     colors: CHART_COLORS.dark,
     timeframe: "1m",
     symbol: "BTCUSDT",

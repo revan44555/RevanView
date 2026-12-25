@@ -58,12 +58,12 @@ export function parseStream(data: unknown): StreamEvent[] {
   if (!d || typeof d.s !== "string") return [];
   const symbol = d.s;
   if (d.e === "bookTicker") return [{ type: "quote", symbol, bid: Number(d.b), ask: Number(d.a) }];
-  if (d.e === "aggTrade") return [{ type: "trade", symbol, price: Number(d.p) }];
+  if (d.e === "aggTrade") return [{ type: "trade", symbol, price: Number(d.p), time: Number(d.T) }];
   if (d.e === "markPriceUpdate") return [{ type: "mark", symbol, price: Number(d.p), fundingRate: Number(d.r), nextFundingAt: Number(d.T) }];
   if (d.e === "kline") {
     const k = d.k as Record<string, unknown>;
     const bar = { time: Number(k.t), open: Number(k.o), high: Number(k.h), low: Number(k.l), close: Number(k.c), volume: Number(k.v) };
-    return [{ type: "kline", symbol, timeframe: String(k.i), bar }];
+    return [{ type: "kline", symbol, timeframe: String(k.i), bar, at: Number(d.E) }];
   }
   return [];
 }

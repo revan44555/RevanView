@@ -34,9 +34,9 @@ export interface FundingEvent {
 
 export type StreamEvent =
   | { type: "quote"; symbol: string; bid: number; ask: number }
-  | { type: "trade"; symbol: string; price: number }
+  | { type: "trade"; symbol: string; price: number; time?: number }
   | { type: "mark"; symbol: string; price: number; fundingRate: number; nextFundingAt: number }
-  | { type: "kline"; symbol: string; timeframe: string; bar: Kline };
+  | { type: "kline"; symbol: string; timeframe: string; bar: Kline; at?: number };
 
 /** The live data currently wanted. */
 export interface Subscription {
