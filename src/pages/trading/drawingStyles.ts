@@ -85,3 +85,8 @@ export function deleteTemplate(name: string): void {
     getTemplates().filter((t) => t.name !== name),
   );
 }
+
+/** Phones (portrait or landscape) get their own drawing controls. */
+export function isPhone(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px), (max-height: 500px)").matches;
+}

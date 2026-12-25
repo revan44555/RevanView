@@ -101,6 +101,16 @@ interface DragState {
   isTouch: boolean;
 }
 
+/** One finger drag while a tool is armed: it steers the cursor, it does not draw under the finger. */
+interface AimState {
+  finger: Pt;
+  from: Pt;
+  moved: boolean;
+}
+
+// A finger that travels less than this is a tap (which places the point).
+const TAP_SLOP_PX = 8;
+
 interface PlacingState {
   p1: DataPoint;
   startX: number;
@@ -148,6 +158,10 @@ export class DrawingToolsManager {
   private placing: PlacingState | null = null;
   private drag: DragState | null = null;
   private selectedIds: string[] = [];
+  // Touch placement: a crosshair the finger steers from anywhere on the pane.
+  private cursor: Pt | null = null;
+  private cursorEl: HTMLElement | null = null;
+  private aim: AimState | null = null;
   private hoveredId: string | null = null;
   private magnetMode: MagnetMode = "none";
   private stayInMode = false;
@@ -188,6 +202,7 @@ export class DrawingToolsManager {
 
   destroy(): void {
     this.clearLongPress();
+    this.hideCursor();
     this.container.removeEventListener("mousedown", this.handleMouseDown, true);
     this.container.removeEventListener("dblclick", this.handleDblClick);
     this.container.removeEventListener("contextmenu", this.handleContextMenu);
@@ -209,8 +224,61 @@ export class DrawingToolsManager {
   setTool(tool: DrawingTool): void {
     if (this.tool === tool) return;
     this.tool = tool;
+    // The selected drawing’s toolbar would sit on top of the chart being drawn on.
+    if (tool !== "none") this.select([]);
     this.cancelPlacement();
     this.applyCursor(null);
+    if (tool !== "none" && window.matchMedia?.("(pointer: coarse)").matches) this.showCursor();
+    else this.hideCursor();
+  }
+
+  // ── Touch cursor ───────────────────────────────────────────────────
+
+  private paneCenter(): Pt {
+    const rect = this.container.getBoundingClientRect();
+    const scale = this.chart.timeScale();
+    return { x: scale.width() / 2, y: (rect.height - scale.height()) / 2 };
+  }
+
+  private showCursor(at: Pt = this.paneCenter()): void {
+    this.cursor = at;
+    if (!this.cursorEl) {
+      const el = document.createElement("div");
+      el.dataset.drawCursor = "";
+      el.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5";
+      el.innerHTML =
+        '<i style="position:absolute;left:-2000px;width:4000px;top:0;border-top:1px dashed #2962ff"></i>' +
+        '<i style="position:absolute;top:-2000px;height:4000px;left:0;border-left:1px dashed #2962ff"></i>' +
+        '<i style="position:absolute;left:-7px;top:-7px;width:10px;height:10px;border:2px solid #2962ff;border-radius:50%"></i>';
+      this.container.style.position = "relative";
+      this.container.style.overflow = "hidden";
+      this.container.appendChild(el);
+      this.cursorEl = el;
+    }
+    this.cursorEl.style.transform = `translate(${at.x}px, ${at.y}px)`;
+  }
+
+  private hideCursor(): void {
+    this.cursorEl?.remove();
+    this.cursorEl = null;
+    this.cursor = null;
+    this.aim = null;
+  }
+
+  private moveAim(finger: Pt): void {
+    const aim = this.aim!;
+    const dx = finger.x - aim.finger.x;
+    const dy = finger.y - aim.finger.y;
+    if (!aim.moved && Math.hypot(dx, dy) < TAP_SLOP_PX) return;
+    aim.moved = true;
+    const rect = this.container.getBoundingClientRect();
+    const scale = this.chart.timeScale();
+    const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
+    this.showCursor({
+      x: clamp(aim.from.x + dx, scale.width()),
+      y: clamp(aim.from.y + dy, rect.height - scale.height()),
+    });
+    if (this.placing) this.placingMove(this.cursor!, false);
   }
 
   setMagnetMode(mode: MagnetMode): void {
@@ -410,14 +478,23 @@ export class DrawingToolsManager {
   // ── Touch handlers ─────────────────────────────────────────────────
 
   private handleTouchStart = (e: TouchEvent): void => {
-    if (e.touches.length !== 1) return; // pinch / two-finger → chart
+    if (e.touches.length !== 1) {
+      this.aim = null; // pinch / two-finger → chart
+      return;
+    }
     const t = e.touches[0]!;
     const pos = this.posFromClient(t.clientX, t.clientY);
     if (!pos) return;
     if (this.tool !== "none") {
-      this.placementStart(pos, evtFromTouch(e));
+      // Take the gesture over so the chart does not pan while aiming.
+      e.preventDefault();
+      e.stopPropagation();
+      this.clearMeasure();
+      if (!this.cursor) this.showCursor();
+      this.aim = { finger: pos, from: this.cursor!, moved: false };
       return;
     }
+    this.clearMeasure();
     const hit = this.selectionStart(pos, evtFromTouch(e), true);
     if (hit) this.startLongPress(hit.id, pos);
   };
@@ -426,6 +503,13 @@ export class DrawingToolsManager {
     if (e.touches.length !== 1) return;
     const t = e.touches[0]!;
     const pos = this.posFromClient(t.clientX, t.clientY);
+    if (this.aim) {
+      e.preventDefault();
+      // The finger may leave the pane; the cursor is clamped to it.
+      const rect = this.container.getBoundingClientRect();
+      this.moveAim({ x: t.clientX - rect.left, y: t.clientY - rect.top });
+      return;
+    }
     this.cancelLongPressIfMoved(pos);
     if (this.drag) {
       e.preventDefault(); // keep the page/chart from scrolling mid-drag
@@ -437,6 +521,16 @@ export class DrawingToolsManager {
 
   private handleTouchEnd = (e: TouchEvent): void => {
     this.clearLongPress();
+    if (this.aim) {
+      const tapped = !this.aim.moved && e.type === "touchend";
+      this.aim = null;
+      if (tapped && this.cursor) {
+        // The browser must not replay this tap as a mouse click.
+        if (e.cancelable) e.preventDefault();
+        this.placementStart(this.cursor, evtFromTouch(e));
+      }
+      return;
+    }
     if (this.drag) {
       this.endDrag();
       return;
@@ -599,6 +693,7 @@ export class DrawingToolsManager {
     this.clearMeasure();
     if (this.tool !== "none") {
       this.tool = "none";
+      this.hideCursor();
       this.cancelPlacement();
       this.applyCursor(null);
       this.cb.onToolFinished();
@@ -650,6 +745,7 @@ export class DrawingToolsManager {
     };
     this.primitive.setPreview(this.measureResult);
     this.tool = "none";
+    this.hideCursor();
     this.applyCursor(null);
     this.cb.onToolFinished();
   }
@@ -684,6 +780,7 @@ export class DrawingToolsManager {
     if (this.stayInMode && this.tool !== "none") return; // keep tool armed
     this.select([d.id]);
     this.tool = "none";
+    this.hideCursor();
     this.applyCursor(null);
     this.cb.onToolFinished();
   }

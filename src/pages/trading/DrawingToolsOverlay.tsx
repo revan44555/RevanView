@@ -24,6 +24,7 @@ import {
 import {
   type DrawingTemplate,
   getTemplates,
+  isPhone,
   saveTemplate,
   setTypeDefault,
 } from "./drawingStyles.ts";
@@ -152,7 +153,61 @@ function LineStyleButtons({
   );
 }
 
-export function DrawingFloatingToolbar({
+const STYLE_NAMES: Record<DrawingLineStyle, string> = { solid: "Düz", dashed: "Kesikli", dotted: "Noktalı" };
+
+// One row on phones: width and style cycle on tap, colours open above the bar.
+function PhoneDrawingToolbar({ drawing, onUpdate, onClone, onRemove, onOpenSettings }: DrawingToolbarProps) {
+  const patch = (p: Partial<DrawingLine>) => onUpdate({ ...drawing, ...p });
+  const [colors, setColors] = useState(false);
+  const width = drawing.width ?? 2;
+  const style = drawing.lineStyle ?? "solid";
+  const button = "flex h-10 min-w-0 flex-1 items-center justify-center rounded";
+  const nextWidth = DRAWING_WIDTHS[(DRAWING_WIDTHS.indexOf(width as (typeof DRAWING_WIDTHS)[number]) + 1) % DRAWING_WIDTHS.length]!;
+  const nextStyle = LINE_STYLES[(LINE_STYLES.findIndex((s) => s.style === style) + 1) % LINE_STYLES.length]!.style;
+  return (
+    <div lang="tr" className="absolute inset-x-2 bottom-9 z-30 rounded-lg border border-border bg-card shadow-xl">
+      {colors && (
+        <div className="flex justify-between border-b border-border px-1 py-1">
+          {DRAWING_COLORS.map((c) => (
+            <button key={c} type="button" aria-label={`Renk ${c}`} onClick={() => { patch({ color: c }); setColors(false); }} className="flex h-10 min-w-0 flex-1 items-center justify-center">
+              <span className={cn("h-6 w-6 rounded-full border border-border", drawing.color === c && "ring-2 ring-primary")} style={{ backgroundColor: c }} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div role="toolbar" aria-label="Seçili çizim" className="flex items-center px-1 py-0.5 text-muted-foreground">
+        <button type="button" aria-label="Renk" aria-expanded={colors} onClick={() => setColors(!colors)} className={button}>
+          <span className="h-5 w-5 rounded-full border border-border" style={{ backgroundColor: drawing.color }} />
+        </button>
+        <button type="button" aria-label={`Kalınlık ${width}`} onClick={() => patch({ width: nextWidth })} className={button}>
+          <span className="block w-5 rounded-full bg-current" style={{ height: width }} />
+        </button>
+        <button type="button" aria-label={`Çizgi: ${STYLE_NAMES[style]}`} onClick={() => patch({ lineStyle: nextStyle })} className={button}>
+          <svg width="22" height="4" viewBox="0 0 22 4" aria-hidden="true">
+            <line x1="1" y1="2" x2="21" y2="2" stroke="currentColor" strokeWidth="2" strokeDasharray={LINE_STYLES.find((s) => s.style === style)?.dash || undefined} />
+          </svg>
+        </button>
+        <button type="button" aria-label="Kilitle" aria-pressed={Boolean(drawing.locked)} onClick={() => patch({ locked: !drawing.locked })} className={cn(button, drawing.locked && "text-primary")}>
+          {drawing.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+        </button>
+        {(drawing.type === "horizontal" || drawing.type === "trendline") && (
+          <button type="button" aria-label="Fiyat alarmı" aria-pressed={Boolean(drawing.alertEnabled)} onClick={() => patch({ alertEnabled: !drawing.alertEnabled })} className={cn(button, drawing.alertEnabled && "text-primary")}>
+            <Bell className="h-4 w-4" />
+          </button>
+        )}
+        <button type="button" aria-label="Kopyala" onClick={onClone} className={button}><Copy className="h-4 w-4" /></button>
+        <button type="button" aria-label="Ayarlar" onClick={onOpenSettings} className={button}><Settings2 className="h-4 w-4" /></button>
+        <button type="button" aria-label="Sil" onClick={onRemove} className={cn(button, "text-[#f6465d]")}><Trash2 className="h-4 w-4" /></button>
+      </div>
+    </div>
+  );
+}
+
+export function DrawingFloatingToolbar(props: DrawingToolbarProps) {
+  return isPhone() ? <PhoneDrawingToolbar key={props.drawing.id} {...props} /> : <DesktopDrawingToolbar {...props} />;
+}
+
+function DesktopDrawingToolbar({
   drawing,
   onUpdate,
   onClone,
@@ -161,7 +216,7 @@ export function DrawingFloatingToolbar({
 }: DrawingToolbarProps) {
   const patch = (p: Partial<DrawingLine>) => onUpdate({ ...drawing, ...p });
   return (
-    <div className="absolute bottom-10 left-2 right-2 md:bottom-auto md:top-2 md:left-1/2 md:right-auto md:-translate-x-1/2 z-30 axin-drawbar flex flex-wrap md:flex-nowrap items-center justify-center gap-1 px-2 py-1 rounded-lg bg-card border border-border shadow-xl [&>*]:shrink-0">
+    <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 axin-drawbar flex flex-nowrap items-center justify-center gap-1 px-2 py-1 rounded-lg bg-card border border-border shadow-xl [&>*]:shrink-0">
       <ColorSwatches current={drawing.color} onPick={(color) => patch({ color })} />
       <Divider />
       <WidthButtons current={drawing.width ?? 2} onPick={(width) => patch({ width })} />
@@ -228,7 +283,7 @@ function ExtendToggles({
   patch: (p: Partial<DrawingLine>) => void;
 }) {
   return (
-    <SettingsRow label="Extend">
+    <SettingsRow label="Uzat">
       <div className="flex items-center gap-3 text-xs">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -236,7 +291,7 @@ function ExtendToggles({
             checked={drawing.extendLeft ?? false}
             onChange={(e) => patch({ extendLeft: e.target.checked })}
           />
-          Left
+          Sola
         </label>
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -244,7 +299,7 @@ function ExtendToggles({
             checked={drawing.extendRight ?? false}
             onChange={(e) => patch({ extendRight: e.target.checked })}
           />
-          Right
+          Sağa
         </label>
       </div>
     </SettingsRow>
@@ -261,7 +316,7 @@ function FillControls({
   patch: (p: Partial<DrawingLine>) => void;
 }) {
   return (
-    <SettingsRow label="Fill">
+    <SettingsRow label="Dolgu">
       <div className="flex items-center gap-2">
         <input
           type="color"
@@ -291,7 +346,7 @@ function ArrowheadToggles({
   patch: (p: Partial<DrawingLine>) => void;
 }) {
   return (
-    <SettingsRow label="Arrows">
+    <SettingsRow label="Oklar">
       <div className="flex items-center gap-3 text-xs">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -299,7 +354,7 @@ function ArrowheadToggles({
             checked={drawing.arrowStart ?? false}
             onChange={(e) => patch({ arrowStart: e.target.checked })}
           />
-          Start
+          Başta
         </label>
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -307,7 +362,7 @@ function ArrowheadToggles({
             checked={drawing.arrowEnd ?? false}
             onChange={(e) => patch({ arrowEnd: e.target.checked })}
           />
-          End
+          Sonda
         </label>
       </div>
     </SettingsRow>
@@ -325,7 +380,7 @@ function FibLevelsRow({
   const defaults = drawing.type === "fibextension" ? FIB_EXT_LEVELS : FIB_LEVELS;
   const current = drawing.fibLevels ?? [...defaults];
   return (
-    <SettingsRow label="Levels">
+    <SettingsRow label="Seviyeler">
       <input
         type="text"
         defaultValue={current.join(", ")}
@@ -356,7 +411,7 @@ function NumRow({
       <input
         type="number"
         step="any"
-        value={value != null && Number.isFinite(value) ? value : ""}
+        value={value != null && Number.isFinite(value) ? Number(value.toPrecision(8)) : ""}
         onChange={(e) => {
           const v = Number.parseFloat(e.target.value);
           if (Number.isFinite(v)) onChange(v);
@@ -379,23 +434,23 @@ function CoordinateInputs({
   return (
     <>
       <NumRow
-        label={isPos ? "Entry" : "Price"}
+        label={isPos ? "Giriş" : "Fiyat"}
         value={drawing.price}
         onChange={(price) => patch({ price })}
       />
       {drawing.price2 != null && !isPos && (
-        <NumRow label="Price 2" value={drawing.price2} onChange={(price2) => patch({ price2 })} />
+        <NumRow label="Fiyat 2" value={drawing.price2} onChange={(price2) => patch({ price2 })} />
       )}
       {isPos && (
         <NumRow
-          label="Stop"
+          label="Zarar durdur"
           value={drawing.stopPrice}
           onChange={(stopPrice) => patch({ stopPrice })}
         />
       )}
       {isPos && (
         <NumRow
-          label="Target"
+          label="Hedef"
           value={drawing.targetPrice}
           onChange={(targetPrice) => patch({ targetPrice })}
         />
@@ -429,14 +484,14 @@ function TextFormatBar({
         type="color"
         value={drawing.color}
         onChange={(e) => patch({ color: e.target.value })}
-        title="Text color"
+        title="Yazı rengi"
         className="h-7 w-9 cursor-pointer rounded bg-transparent border border-border p-0.5"
       />
       <select
         value={drawing.fontSize ?? 14}
         onChange={(e) => patch({ fontSize: Number.parseInt(e.target.value, 10) })}
         className="h-7 rounded border border-border bg-secondary px-1.5 text-xs"
-        title="Font size"
+        title="Yazı boyutu"
       >
         {FONT_SIZES.map((s) => (
           <option key={s} value={s}>
@@ -509,7 +564,7 @@ function TextSettings({
       <textarea
         value={drawing.text ?? ""}
         onChange={(e) => patch({ text: e.target.value })}
-        placeholder="Text"
+        placeholder="Yazı"
         rows={5}
         style={{
           fontWeight: drawing.bold ? 700 : 400,
@@ -518,7 +573,7 @@ function TextSettings({
         className="min-h-[120px] w-full resize-y rounded-md border border-border bg-secondary px-2.5 py-2 text-sm leading-relaxed focus:outline-none focus:ring-1 focus:ring-primary/40"
       />
       <TextToggleRow
-        label="Background"
+        label="Arka plan"
         enabled={Boolean(drawing.textBg)}
         color={drawing.textBgColor ?? ""}
         fallback="#1e222d"
@@ -526,7 +581,7 @@ function TextSettings({
         onColor={(textBgColor) => patch({ textBgColor, textBg: true })}
       />
       <TextToggleRow
-        label="Border"
+        label="Çerçeve"
         enabled={Boolean(drawing.textBorder)}
         color={drawing.textBorderColor ?? ""}
         fallback={drawing.color}
@@ -547,7 +602,7 @@ function LineStyleSection({
 }) {
   return (
     <>
-      <SettingsRow label="Color">
+      <SettingsRow label="Renk">
         <input
           type="color"
           value={drawing.color}
@@ -555,10 +610,10 @@ function LineStyleSection({
           className="h-6 w-10 cursor-pointer bg-transparent border-0 p-0"
         />
       </SettingsRow>
-      <SettingsRow label="Width">
+      <SettingsRow label="Kalınlık">
         <WidthButtons current={drawing.width ?? 2} onPick={(width) => patch({ width })} />
       </SettingsRow>
-      <SettingsRow label="Style">
+      <SettingsRow label="Çizgi">
         <LineStyleButtons
           current={drawing.lineStyle ?? "solid"}
           onPick={(lineStyle) => patch({ lineStyle })}
@@ -591,24 +646,24 @@ function StyleTools({
     <div className="space-y-2 pt-1 border-t border-border/60">
       <div className="flex items-center gap-2">
         <button type="button" className={btn} onClick={() => setTypeDefault(drawing.type, drawing)}>
-          Set as default
+          Varsayılan yap
         </button>
         <button
           type="button"
           className={btn}
           onClick={() => {
-            const name = window.prompt("Template name")?.trim();
+            const name = window.prompt("Şablon adı")?.trim();
             if (name) {
               saveTemplate(name, drawing);
               setTemplates(getTemplates());
             }
           }}
         >
-          Save template
+          Şablon kaydet
         </button>
       </div>
       {templates.length > 0 && (
-        <SettingsRow label="Template">
+        <SettingsRow label="Şablon">
           <select
             value=""
             onChange={(e) => {
@@ -617,7 +672,7 @@ function StyleTools({
             }}
             className="bg-secondary text-xs rounded px-1.5 py-1 border border-border"
           >
-            <option value="">Apply…</option>
+            <option value="">Uygula…</option>
             {templates.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name}
@@ -630,6 +685,11 @@ function StyleTools({
   );
 }
 
+const TYPE_NAMES: Record<string, string> = {
+  trendline: "Çizgi", horizontal: "Yatay çizgi", vertical: "Dikey çizgi", channel: "Kanal", fibonacci: "Fib düzeltme", fibextension: "Fib uzatma",
+  rectangle: "Dikdörtgen", ellipse: "Elips", triangle: "Üçgen", arrow: "Ok", position: "Pozisyon", text: "Yazı",
+};
+
 export function DrawingSettingsDialog({
   drawing,
   currentTf,
@@ -641,10 +701,10 @@ export function DrawingSettingsDialog({
   const drag = useDragOffset();
   const isText = drawing.type === "text";
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40">
+    <div lang="tr" className="absolute inset-0 z-30 flex items-center justify-center bg-black/40">
       <div
         className={cn(
-          "rounded-lg bg-card border border-border shadow-2xl p-3 space-y-3",
+          "max-h-full overflow-y-auto rounded-lg bg-card border border-border shadow-2xl p-3 space-y-3",
           isText ? "w-80" : "w-64",
         )}
         style={drag.style}
@@ -653,9 +713,9 @@ export function DrawingSettingsDialog({
           onPointerDown={drag.onPointerDown}
           className="flex cursor-grab select-none items-center justify-between active:cursor-grabbing"
         >
-          <span className="flex items-center gap-1.5 text-sm font-semibold capitalize">
+          <span className="flex items-center gap-1.5 text-sm font-semibold">
             <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60" />
-            {drawing.type} settings
+            {TYPE_NAMES[drawing.type] ?? "Çizim"} ayarları
           </span>
           <button
             type="button"
@@ -675,7 +735,7 @@ export function DrawingSettingsDialog({
         <div className="pt-1 border-t border-border/60" />
         <CoordinateInputs drawing={drawing} patch={patch} />
 
-        <SettingsRow label="Visibility">
+        <SettingsRow label="Görünürlük">
           <select
             value={drawing.visibility === "tf" ? "tf" : "all"}
             onChange={(e) =>
@@ -687,8 +747,8 @@ export function DrawingSettingsDialog({
             }
             className="bg-secondary text-xs rounded px-1.5 py-1 border border-border"
           >
-            <option value="all">All timeframes</option>
-            <option value="tf">Only {drawing.createdTf ?? currentTf}</option>
+            <option value="all">Tümü</option>
+            <option value="tf">Sadece {drawing.createdTf ?? currentTf}</option>
           </select>
         </SettingsRow>
 
@@ -704,14 +764,14 @@ export function DrawingSettingsDialog({
             className="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-[#f6465d] hover:bg-[#f6465d]/10"
           >
             <Trash2 className="h-3 w-3" />
-            Delete
+            Sil
           </button>
           <button
             type="button"
             onClick={onClose}
             className="px-3 py-1 rounded text-xs bg-primary text-primary-foreground hover:opacity-90"
           >
-            Done
+            Tamam
           </button>
         </div>
       </div>

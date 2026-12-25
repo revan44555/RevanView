@@ -18,15 +18,22 @@ import {
   Ruler,
   Spline,
   Square,
+  Star,
   TrendingUp,
   Triangle,
   Type,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDragOffset } from "../../hooks/useDragOffset.ts";
 import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
+import { safeStorage } from "../../lib/safe-storage.ts";
 import type { DrawingTool } from "./constants.ts";
+import { isPhone } from "./drawingStyles.ts";
+
+const FAVORITES_KEY = "rv-draw-favorites";
+const ALL_TOOLS = () => GROUPS.flatMap((g) => g.tools);
 
 interface ToolMeta {
   tool: DrawingTool;
@@ -155,7 +162,120 @@ function RailGroup({
   );
 }
 
-export function DrawingToolRail({
+/**
+ * Phone version: a full panel behind the pencil button, and a small rail at the
+ * left edge that holds only the tools the user starred.
+ */
+function PhoneDrawingTools({
+  drawingTool,
+  onDrawingTool,
+}: {
+  drawingTool: DrawingTool;
+  onDrawingTool: (t: DrawingTool) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [favorites, setFavorites] = useState<DrawingTool[]>(() => {
+    const saved = safeStorage.getJSON<DrawingTool[]>(FAVORITES_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  });
+  useChartCommand("draw-toggle", () => setOpen((v) => !v));
+
+  const toggleFavorite = (tool: DrawingTool) => {
+    const next = favorites.includes(tool) ? favorites.filter((t) => t !== tool) : [...favorites, tool];
+    setFavorites(next);
+    safeStorage.setJSON(FAVORITES_KEY, next);
+  };
+  const starred = ALL_TOOLS().filter((t) => favorites.includes(t.tool));
+  const active = ALL_TOOLS().find((t) => t.tool === drawingTool);
+
+  return (
+    <div lang="tr" className="contents">
+      {starred.length > 0 && !open && (
+        <div aria-label="Favori çizim araçları" role="toolbar" className="absolute left-1 top-1/2 z-20 flex max-h-[70%] -translate-y-1/2 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-card/90 p-0.5">
+          {starred.map((t) => (
+            <button
+              key={t.tool}
+              type="button"
+              aria-label={t.label}
+              aria-pressed={drawingTool === t.tool}
+              onClick={() => onDrawingTool(drawingTool === t.tool ? "none" : t.tool)}
+              className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded", drawingTool === t.tool ? "bg-primary/20 text-primary" : "text-muted-foreground")}
+            >
+              <t.icon className="h-4 w-4" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {active && !open && (
+        <div className="absolute inset-x-2 bottom-9 z-20 flex items-center gap-2 rounded-lg border border-border bg-card/95 py-1 pl-3 pr-1 text-[11px]">
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block font-semibold">{active.label}</span>
+            <span className="block text-muted-foreground">Sürükle: imleci taşı · Dokun: noktayı koy</span>
+          </span>
+          <button type="button" aria-label="Çizimi iptal et" onClick={() => onDrawingTool("none")} className="flex h-10 w-10 items-center justify-center rounded text-muted-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {open && (
+        <div role="dialog" aria-label="Çizim araçları" className="absolute inset-0 z-40 flex flex-col bg-background">
+          <div className="flex shrink-0 items-center justify-between border-b border-border py-1 pl-3 pr-1">
+            <h2 className="text-sm font-semibold">Çizim araçları</h2>
+            <button type="button" aria-label="Kapat" onClick={() => setOpen(false)} className="flex h-11 w-11 items-center justify-center rounded">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+            {GROUPS.map((g) => (
+              <section key={g.id}>
+                <h3 className="px-3 pb-1 pt-3 text-[11px] uppercase text-muted-foreground">{g.label}</h3>
+                {g.tools.map((t) => {
+                  const isFavorite = favorites.includes(t.tool);
+                  return (
+                    <div key={t.tool} className="flex items-center pr-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDrawingTool(t.tool);
+                          setOpen(false);
+                        }}
+                        className={cn("flex min-h-11 flex-1 items-center gap-3 px-3 text-left text-sm", drawingTool === t.tool && "text-primary")}
+                      >
+                        <t.icon className="h-5 w-5 shrink-0" />
+                        {t.label}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`${t.label}: favori`}
+                        aria-pressed={isFavorite}
+                        onClick={() => toggleFavorite(t.tool)}
+                        className={cn("flex h-11 w-11 items-center justify-center", isFavorite ? "text-amber-400" : "text-muted-foreground/50")}
+                      >
+                        <Star className={cn("h-4 w-4", isFavorite && "fill-current")} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DrawingToolRail(props: {
+  drawingTool: DrawingTool;
+  onDrawingTool: (t: DrawingTool) => void;
+}) {
+  const [phone] = useState(isPhone);
+  return phone ? <PhoneDrawingTools {...props} /> : <DesktopDrawingToolRail {...props} />;
+}
+
+function DesktopDrawingToolRail({
   drawingTool,
   onDrawingTool,
 }: {
@@ -163,10 +283,7 @@ export function DrawingToolRail({
   onDrawingTool: (t: DrawingTool) => void;
 }) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  // On phones the full rail covers a quarter of the chart, so it starts collapsed.
-  const [hidden, setHidden] = useState(
-    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px), (max-height: 500px)").matches,
-  );
+  const [hidden, setHidden] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const drag = useDragOffset();
 
@@ -202,7 +319,7 @@ export function DrawingToolRail({
         title="Show drawing tools"
         onClick={() => setHidden(false)}
         style={drag.style}
-        className="absolute left-1 top-1 z-20 hidden md:block rounded-md border border-border bg-card/90 p-1.5 text-muted-foreground backdrop-blur-sm hover:text-primary"
+        className="absolute left-1 top-1 z-20 rounded-md border border-border bg-card/90 p-1.5 text-muted-foreground backdrop-blur-sm hover:text-primary"
       >
         <PenTool className="h-4 w-4" />
       </button>
