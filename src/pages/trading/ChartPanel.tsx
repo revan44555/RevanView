@@ -89,7 +89,7 @@ import {
 import { attachLastPrice } from "./last-price.ts";
 import { TextEditor } from "./TextEditor.tsx";
 import { isPhone } from "./drawingStyles.ts";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Plus } from "lucide-react";
 import { ReplayPicker } from "./ReplayPicker.tsx";
 
 // ── Props ────────────────────────────────────────────────────
@@ -469,6 +469,9 @@ export function ChartPanel({
     chartEpoch,
   });
 
+  // Right end of the crosshair line on phones: its "+" opens the chart menu, as on TradingView.
+  const [plus, setPlus] = useState<{ x: number; y: number } | null>(null);
+
   // ── Chart context-menu actions ──
   const handleChartContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -476,6 +479,8 @@ export function ChartPanel({
       drawingMenuOpenedRef.current = false;
       return;
     }
+    // A long press on a phone only brings up the crosshair; its "+" has the menu.
+    if (isPhone()) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const raw = candleSeriesRef.current?.coordinateToPrice(e.clientY - rect.top);
     const price = typeof raw === "number" && Number.isFinite(raw) ? raw : null;
@@ -572,9 +577,9 @@ export function ChartPanel({
 
     const minMove = getMinMove(pipDigits);
 
-    // A finger covers the chart, so on phones the crosshair is one solid, bright line.
-    const bright = colors.crosshair === CHART_COLORS.dark.crosshair ? "#D9CDB2" : colors.crosshair === CHART_COLORS.light.crosshair ? "#4A4133" : colors.crosshair;
-    const crosshairLine = isPhone() ? { color: bright, style: LineStyle.Solid } : { color: colors.crosshair, style: LineStyle.Dashed };
+    // As on TradingView's phone chart: long, light dashes that stay readable under a finger.
+    const bright = colors.crosshair === CHART_COLORS.dark.crosshair ? "#B2B5BE" : colors.crosshair === CHART_COLORS.light.crosshair ? "#6A6D78" : colors.crosshair;
+    const crosshairLine = isPhone() ? { color: bright, style: LineStyle.LargeDashed } : { color: colors.crosshair, style: LineStyle.Dashed };
     const chart = createChart(containerRef.current, {
       layout: {
         background: { type: ColorType.Solid, color: colors.background },
@@ -678,6 +683,7 @@ export function ChartPanel({
 
     // Subscribe to crosshair move for OHLCV legend
     chart.subscribeCrosshairMove((param) => {
+      if (isPhone()) setPlus(param.point && !param.paneIndex ? { x: chart.timeScale().width(), y: param.point.y } : null);
       if (!param?.time) {
         restoreLegendOnLeave(legendRestoredRef, lastCandleRef, legendVolRef, setLegend);
         return;
@@ -1236,6 +1242,25 @@ export function ChartPanel({
       />
 
 
+      {plus && drawingTool === "none" && !onPickBar && (
+        <button
+          type="button"
+          aria-label="Bu fiyatta seçenekler"
+          style={{ left: plus.x - 28, top: plus.y - 18 }}
+          className="absolute z-30 flex h-9 w-9 items-center justify-center"
+          onClick={(e) => {
+            const price = candleSeriesRef.current?.coordinateToPrice(plus.y);
+            const rect = e.currentTarget.getBoundingClientRect();
+            setChartMenu({ x: rect.left, y: rect.bottom, price: typeof price === "number" ? price : null });
+          }}
+        >
+          {/* Backed by the chart's own colour: the line stops short of the +, with no box showing. */}
+          <span className="flex h-5 w-5 items-center justify-center" style={{ background: colors.background }}>
+            <Plus className="h-4 w-4 text-foreground" strokeWidth={2} />
+          </span>
+        </button>
+      )}
+
       {/* Chart-wide right-click menu (TradingView-style) */}
       {chartMenu && (
         <ChartContextMenu
@@ -1247,7 +1272,13 @@ export function ChartPanel({
           tick={tick}
           drawingsCount={visibleDrawings.length}
           indicatorsCount={activeIndicators.length}
-          onClose={() => setChartMenu(null)}
+          onClose={() => {
+            setChartMenu(null);
+            if (isPhone()) {
+              chartRef.current?.clearCrosshairPosition();
+              setPlus(null);
+            }
+          }}
           onResetView={handleResetView}
           onCopyPrice={handleCopyPrice}
           onAddAlert={handleAddAlert}
