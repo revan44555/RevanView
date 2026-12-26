@@ -20,8 +20,9 @@ export interface ResolvedFibLevel {
 
 /** A drawing with its anchor points resolved to pane pixel coordinates. */
 export interface ResolvedEntry {
-  /** Position tool: the zone the candles have lit. */
+  /** Position tool: how the candles have played through it, and that in pixels. */
   outcome?: PositionOutcome | null;
+  progress?: { x1: number; x2: number; y: number } | null;
   d: DrawingLine;
   x1: number | null;
   y1: number | null;

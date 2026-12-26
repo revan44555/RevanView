@@ -140,6 +140,7 @@ export function resolveEntry(d: DrawingLine, ctx: ResolveCtx, state: EntryState)
   }
   if (d.type === "position") {
     entry.outcome = positionOutcome(d, ctx.data, ctx.intervalSec);
+    entry.progress = progressPx(entry, ctx);
     entry.yStop = d.stopPrice != null ? ctx.series.priceToCoordinate(d.stopPrice) : null;
     entry.yTarget = d.targetPrice != null ? ctx.series.priceToCoordinate(d.targetPrice) : null;
   }
@@ -148,6 +149,18 @@ export function resolveEntry(d: DrawingLine, ctx: ResolveCtx, state: EntryState)
     entry.y3 = d.price3 != null ? ctx.series.priceToCoordinate(d.price3) : null;
   }
   return entry;
+}
+
+function progressPx(entry: ResolvedEntry, ctx: ResolveCtx): ResolvedEntry["progress"] {
+  const { outcome, x1, x2 } = entry;
+  if (!outcome || x1 === null || x2 === null) return null;
+  const from = timeToX(ctx, outcome.from);
+  const to = timeToX(ctx, outcome.to);
+  const y = ctx.series.priceToCoordinate(outcome.price);
+  if (from === null || to === null || y === null) return null;
+  // Never wider than the box; a single candle still shows as a sliver.
+  const left = Math.max(from, Math.min(x1, x2));
+  return { x1: left, x2: Math.min(Math.max(x1, x2), Math.max(to, left + 4)), y };
 }
 
 // Δprice / % / bar-count readout shown while drawing or selected (TV-style).

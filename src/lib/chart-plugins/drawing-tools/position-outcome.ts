@@ -1,10 +1,15 @@
 import type { DrawingLine } from "../../../pages/trading/constants";
 
-/** Which zone of a long/short box the market has lit, and whether that is final. */
+/** How far the market has played through a long/short box, as TradingView shades it. */
 export interface PositionOutcome {
   side: "gain" | "loss";
   /** True once the target or the stop was reached. */
   done: boolean;
+  /** Candle that filled the entry, and the latest (or the settling) one. */
+  from: number;
+  to: number;
+  /** Where price stands: the close, or the target or stop once reached. */
+  price: number;
 }
 
 interface Bar {
@@ -16,7 +21,7 @@ interface Bar {
 
 /**
  * Plays the candles inside the box against it: nothing until price comes to
- * the entry, then the side the close is on, until the target or stop is
+ * the entry, then it follows each new close, until the target or stop is
  * touched. A candle reaching both counts as stopped, since its path is unknown.
  */
 export function positionOutcome(d: DrawingLine, bars: readonly Bar[], intervalSec: number): PositionOutcome | null {
@@ -43,10 +48,12 @@ export function positionOutcome(d: DrawingLine, bars: readonly Bar[], intervalSe
     if (entering && (low > entry || high < entry)) continue;
     const best = up > 0 ? high : low;
     const worst = up > 0 ? low : high;
-    if ((worst - stopPrice) * up <= 0) return { side: "loss", done: true };
+    const at = bars[i]!.time as number;
+    const span: { from: number; to: number } = { from: result?.from ?? at, to: at };
+    if ((worst - stopPrice) * up <= 0) return { side: "loss", done: true, ...span, price: stopPrice };
     // On the entry candle the high may have come before the fill; trust only its close.
-    if (((entering ? close : best) - targetPrice) * up >= 0) return { side: "gain", done: true };
-    result = { side: (close - entry) * up >= 0 ? "gain" : "loss", done: false };
+    if (((entering ? close : best) - targetPrice) * up >= 0) return { side: "gain", done: true, ...span, price: targetPrice };
+    result = { side: (close - entry) * up >= 0 ? "gain" : "loss", done: false, ...span, price: close };
   }
   return result;
 }
