@@ -20,8 +20,9 @@ import {
   Triangle,
   Type,
   X,
+  GripHorizontal,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useDragOffset } from "../../hooks/useDragOffset.ts";
 import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
@@ -167,6 +168,37 @@ function RailGroup({
  * Phone version: a full panel behind the pencil button, and a small rail at the
  * left edge that holds only the tools the user starred.
  */
+/** Drag by a handle, keeping the whole panel inside what it floats over. */
+function useDragWithin() {
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const start = useRef<{ x: number; y: number; minX: number; maxX: number; minY: number; maxY: number; base: { x: number; y: number } } | null>(null);
+  const handle = {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      const panel = e.currentTarget.parentElement;
+      const area = panel?.offsetParent;
+      if (!panel || !area) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const p = panel.getBoundingClientRect();
+      const a = area.getBoundingClientRect();
+      start.current = { x: e.clientX, y: e.clientY, base: offset, minX: a.left - p.left, maxX: a.right - p.right, minY: a.top - p.top, maxY: a.bottom - p.bottom };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const s = start.current;
+      if (!s) return;
+      const dx = Math.min(s.maxX, Math.max(s.minX, e.clientX - s.x));
+      const dy = Math.min(s.maxY, Math.max(s.minY, e.clientY - s.y));
+      setOffset({ x: s.base.x + dx, y: s.base.y + dy });
+    },
+    onPointerUp: () => {
+      start.current = null;
+    },
+    onPointerCancel: () => {
+      start.current = null;
+    },
+  };
+  return { style: { transform: `translate(${offset.x}px, ${offset.y}px)` }, handle };
+}
+
 function PhoneDrawingTools({
   drawingTool,
   onDrawingTool,
@@ -182,6 +214,7 @@ function PhoneDrawingTools({
   // Opens on the starred tools; with none yet, on the lines.
   const [tab, setTab] = useState(() => (favorites.length > 0 ? "favorites" : "lines"));
   useChartCommand("draw-toggle", () => setOpen((v) => !v));
+  const rail = useDragWithin();
 
   const toggleFavorite = (tool: DrawingTool) => {
     const next = favorites.includes(tool) ? favorites.filter((t) => t !== tool) : [...favorites, tool];
@@ -194,19 +227,24 @@ function PhoneDrawingTools({
   return (
     <div lang="tr" className="contents">
       {starred.length > 0 && !open && (
-        <div aria-label="Favori çizim araçları" role="toolbar" className="absolute left-1 top-1/2 z-20 flex max-h-[70%] -translate-y-1/2 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-card/90 p-0.5">
-          {starred.map((t) => (
-            <button
-              key={t.tool}
-              type="button"
-              aria-label={t.label}
-              aria-pressed={drawingTool === t.tool}
-              onClick={() => onDrawingTool(drawingTool === t.tool ? "none" : t.tool)}
-              className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded", drawingTool === t.tool ? "bg-primary/20 text-primary" : "text-muted-foreground")}
-            >
-              <t.icon className="h-4 w-4" />
-            </button>
-          ))}
+        <div aria-label="Favori çizim araçları" role="toolbar" style={rail.style} className="rv-minirail absolute left-0 top-[30%] z-20 flex max-h-[65%] flex-col items-center rounded-md border border-border bg-card/90 py-0.5">
+          <span aria-label="Favorileri taşı" {...rail.handle} className="flex h-5 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/60">
+            <GripHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+          </span>
+          <div className="no-scrollbar flex min-h-0 flex-col overflow-y-auto">
+            {starred.map((t) => (
+              <button
+                key={t.tool}
+                type="button"
+                aria-label={t.label}
+                aria-pressed={drawingTool === t.tool}
+                onClick={() => onDrawingTool(drawingTool === t.tool ? "none" : t.tool)}
+                className={cn("flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded", drawingTool === t.tool ? "bg-primary/20 text-primary" : "text-muted-foreground")}
+              >
+                <t.icon className="h-4 w-4" />
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

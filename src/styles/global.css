@@ -242,7 +242,8 @@
     min-width: 44px;
   }
   /* The selected-drawing toolbar has many buttons; at 44px they filled the chart. */
-  .axin-drawbar button {
+  .axin-drawbar button,
+  .rv-minirail button {
     min-height: 30px;
     min-width: 30px;
   }
