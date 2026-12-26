@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeftToLine, ChevronDown, Ellipsis, GripVertical, Pause, PencilLine, Play, Redo2, Rewind, Undo2, X } from "lucide-react";
+import { ArrowLeftToLine, ChevronDown, Ellipsis, GripVertical, Pause, PencilLine, Play, Redo2, Undo2, X } from "lucide-react";
 import { useTerminal } from "../../terminal/use-terminal.ts";
 import { TimeframePicker } from "../../pages/trading/TimeframePicker.tsx";
 import { useWatchlists } from "../../pages/trading/watchlists.ts";
@@ -7,6 +7,7 @@ import { BAR_SPEEDS, REPLAY_QUANTITIES, type BarReplay } from "../../pages/tradi
 import { useDragOffset } from "../../hooks/useDragOffset.ts";
 import { getAdapter, hasAdapter } from "../../adapter/index.ts";
 import { sendChartCommand } from "../../lib/chart-events.ts";
+import { ReplayIcon } from "./ReplayIcon.tsx";
 import { SymbolIcon } from "./SymbolIcon.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Wheel } from "./Wheel.tsx";
@@ -105,19 +106,19 @@ export function ChartActionBar({ replay, onAnalysis }: {
       {/* As on TradingView: one full-width row of spaced controls, with undo and
           redo just past the right edge, a swipe away. */}
       <div className="no-scrollbar flex h-12 snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
-        {/* The pair takes the free room, so the interval sits next to the tools. */}
+        {/* Pair and interval on the left, the tools together on the right. */}
         <div className="flex w-full shrink-0 snap-start items-center pl-2 pr-1">
-          <Wheel className="min-w-0 flex-1" items={names} value={selectedSymbol} onPick={setSelectedSymbol} render={(name) => <><SymbolIcon symbol={name} /> {name}</>}>
+          <Wheel className="min-w-0" items={names} value={selectedSymbol} onPick={setSelectedSymbol} render={(name) => <><SymbolIcon symbol={name} /> {name}</>}>
             <span className="flex h-12 items-center gap-1.5 text-sm font-bold">
               <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} className="h-4 w-4" /></span>
               <span className="truncate">{selectedSymbol}</span>
             </span>
           </Wheel>
           <Wheel items={timeframes} value={timeframe} onPick={setTimeframe} render={(tf) => tf}>
-            <TimeframePicker value={timeframe} onChange={setTimeframe} className="h-12 min-w-11 shrink-0 rounded-lg px-1 text-sm font-semibold active:bg-secondary" />
+            <TimeframePicker value={timeframe} onChange={setTimeframe} className="ml-1.5 h-12 min-w-9 shrink-0 rounded-lg px-1 text-sm font-semibold active:bg-secondary" />
           </Wheel>
-          <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
-          <button type="button" aria-label="Çubuk Tekrarı" aria-pressed={replay.mode !== "off"} onClick={replay.mode === "off" ? replay.start : undefined} className={cn(tool, replay.mode !== "off" && "text-primary")}><Rewind className="h-5 w-5" /></button>
+          <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={cn(tool, "ml-auto")}><PencilLine className="h-5 w-5" /></button>
+          <button type="button" aria-label="Çubuk Tekrarı" aria-pressed={replay.mode !== "off"} onClick={replay.mode === "off" ? replay.start : undefined} className={cn(tool, replay.mode !== "off" && "text-primary")}><ReplayIcon className="h-6 w-6" /></button>
           <button type="button" aria-label="Analiz merkezi" onClick={onAnalysis} className={tool}><Ellipsis className="h-5 w-5" /></button>
         </div>
         <div className="flex shrink-0 snap-end items-center gap-3 border-l border-border px-3">

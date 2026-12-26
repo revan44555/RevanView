@@ -19,10 +19,12 @@ export function ReplayPicker({ chart, series, onAim, onPick }: {
     return range ? Math.min(last, Math.max(0, Math.round((range.from + range.to) / 2))) : last;
   });
   const drag = useRef<{ x: number; y: number; from: number; fromY: number; moved: boolean } | null>(null);
-  // Height of the crosshair; it starts in the upper third, clear of the thumb.
+  // Height of the RV mark; it starts in the upper third, clear of the thumb.
   const [height, setHeight] = useState(() => chart.paneSize().height);
   const [y, setY] = useState(() => height / 3);
   const [, repaint] = useState(0);
+  // A crosshair left by a long press would sit under the picker and read as a second line.
+  useEffect(() => chart.clearCrosshairPosition(), [chart]);
   useEffect(() => {
     const redraw = () => repaint((n) => n + 1);
     scale.subscribeVisibleLogicalRangeChange(redraw);
@@ -78,10 +80,8 @@ export function ReplayPicker({ chart, series, onAim, onPick }: {
         {x !== null && (
           <>
             <div className="absolute inset-y-0 right-0 bg-background/55" style={{ left: x + scale.options().barSpacing / 2 }} />
-            {/* The same crosshair a long press shows on the chart, marked RV. */}
-            <div className="absolute inset-y-0 border-l border-dashed" style={{ left: x, borderColor: chart.options().crosshair.vertLine.color }} />
-            <div className="absolute inset-x-0 border-t border-dashed" style={{ top: y, borderColor: chart.options().crosshair.horzLine.color }} />
-            <span className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground shadow-lg" style={{ left: x, top: y }}>
+            <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-yellow-400" style={{ left: x }} />
+            <span className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-yellow-400 text-[11px] font-bold text-black shadow-lg" style={{ left: x, top: y }}>
               RV
             </span>
             {time != null && (

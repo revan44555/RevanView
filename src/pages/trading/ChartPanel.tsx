@@ -572,6 +572,9 @@ export function ChartPanel({
 
     const minMove = getMinMove(pipDigits);
 
+    // A finger covers the chart, so on phones the crosshair is one solid, bright line.
+    const bright = colors.crosshair === CHART_COLORS.dark.crosshair ? "#D9CDB2" : colors.crosshair === CHART_COLORS.light.crosshair ? "#4A4133" : colors.crosshair;
+    const crosshairLine = isPhone() ? { color: bright, style: LineStyle.Solid } : { color: colors.crosshair, style: LineStyle.Dashed };
     const chart = createChart(containerRef.current, {
       layout: {
         background: { type: ColorType.Solid, color: colors.background },
@@ -586,16 +589,16 @@ export function ChartPanel({
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
-          color: colors.crosshair,
+          color: crosshairLine.color,
           width: 1,
-          style: LineStyle.Dashed,
+          style: crosshairLine.style,
           labelBackgroundColor: "#363a45",
           labelVisible: true,
         },
         horzLine: {
-          color: colors.crosshair,
+          color: crosshairLine.color,
           width: 1,
-          style: LineStyle.Dashed,
+          style: crosshairLine.style,
           labelBackgroundColor: "#363a45",
           labelVisible: true,
         },
