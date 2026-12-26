@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
 import type { IChartApi, ISeriesApi } from "lightweight-charts";
 
 /**
@@ -79,13 +78,14 @@ export function ReplayPicker({ chart, series, onAim, onPick }: {
         {x !== null && (
           <>
             <div className="absolute inset-y-0 right-0 bg-background/55" style={{ left: x + scale.options().barSpacing / 2 }} />
-            <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary" style={{ left: x }} />
-            <div className="absolute inset-x-0 border-t border-dashed border-primary/80" style={{ top: y }} />
-            <span className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg" style={{ left: x, top: y }}>
-              <Plus className="h-5 w-5" strokeWidth={2.5} />
+            {/* The same crosshair a long press shows on the chart, marked RV. */}
+            <div className="absolute inset-y-0 border-l border-dashed" style={{ left: x, borderColor: chart.options().crosshair.vertLine.color }} />
+            <div className="absolute inset-x-0 border-t border-dashed" style={{ top: y, borderColor: chart.options().crosshair.horzLine.color }} />
+            <span className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground shadow-lg" style={{ left: x, top: y }}>
+              RV
             </span>
             {time != null && (
-              <span className="absolute bottom-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-0.5 font-mono text-[11px] text-primary-foreground" style={{ left: Math.min(Math.max(x, 52), scale.width() - 52) }}>
+              <span className="absolute bottom-1 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[#363a45] px-2 py-0.5 font-mono text-[11px] text-white" style={{ left: Math.min(Math.max(x, 52), scale.width() - 52) }}>
                 {new Date(time * 1000).toLocaleString("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
               </span>
             )}

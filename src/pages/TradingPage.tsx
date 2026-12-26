@@ -1,10 +1,9 @@
 import { api } from "../services/api.ts";
 import type { Position } from "../services/schemas.ts";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { Wallet, Camera, Eraser, LayoutGrid, Layers } from "lucide-react";
+import { Camera, Eraser, LayoutGrid, Layers } from "lucide-react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { AccountSummary } from "../components/axin/AccountSummary.tsx";
-import { demoAccounts, useAccountPanel } from "../components/axin/account-panel.ts";
 import { ThemeToggle } from "../components/axin/ThemeToggle.tsx";
 import { useSavedTheme } from "../components/axin/use-saved-theme.ts";
 import { CommandPalette } from "../components/axin/CommandPalette.tsx";
@@ -436,7 +435,6 @@ export function TradingPage() {
           { label: "Nesne ağacı", icon: Layers, run: () => sendChartCommand("object-tree") },
           { label: "Çizimleri sil", icon: Eraser, run: clearDrawings },
         ]}
-        moreRows={demoAccounts() ? [{ label: "Demo hesaplar", icon: Wallet, run: () => useAccountPanel.getState().show(account ? "details" : "new") }] : []}
         trade={(closeMobileSheet) => (
           <OrderPanel
             symbol={selectedSymbol}
@@ -458,8 +456,7 @@ export function TradingPage() {
         )}
         portfolio={
           <>
-            {/* With an account the balance lives under "Daha"; without one, offer it here. */}
-            {!account && <AccountSummary />}
+            <AccountSummary />
             <BottomPanel
               tab={portfolioTab}
               onTabChange={(tab) => setPortfolioTab(tab as typeof portfolioTab)}

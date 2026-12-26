@@ -2,7 +2,7 @@ import { useTerminal } from "../../terminal/use-terminal.ts";
 import { formatCurrency, cn } from "../../lib/utils.ts";
 import { demoAccounts, useAccountPanel } from "./account-panel.ts";
 
-/** Balance and open P&L. Lives with the positions; with demo accounts it opens their panel. */
+/** Balance, plus open P&L in the compact form. Lives with the positions; with demo accounts it opens their panel. */
 export function AccountSummary({ compact = false }: { compact?: boolean }) {
   const { account, positionPnl } = useTerminal();
   const show = useAccountPanel((s) => s.show);
@@ -23,16 +23,16 @@ export function AccountSummary({ compact = false }: { compact?: boolean }) {
       Bakiye <span className="text-foreground">{formatCurrency(balance)}</span> <span className={tone}>{pnl}</span>
     </>
   ) : (
-    [["Bakiye", formatCurrency(balance), ""], ["Açık K/Z", pnl, tone]].map(([label, value, color]) => (
-      <span key={label} className="block text-left">
-        <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
-        <span className={cn("block font-mono text-sm font-medium tabular-nums", color)}>{value}</span>
+    (
+      <span className="block text-left">
+        <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">Bakiye</span>
+        <span className="block font-mono text-sm font-medium tabular-nums">{formatCurrency(balance)}</span>
       </span>
-    ))
+    )
   );
   const className = compact
     ? "whitespace-nowrap px-2 font-mono text-[11px] tabular-nums text-muted-foreground"
-    : "flex shrink-0 gap-4 px-3 py-2";
+    : "flex shrink-0 px-3 py-2";
   if (!switchable) return <div className={className}>{body}</div>;
   return (
     <button type="button" lang="tr" aria-haspopup="dialog" title="Hesap detayları" onClick={() => show("details")} className={cn(className, "rounded-md hover:bg-secondary")}>

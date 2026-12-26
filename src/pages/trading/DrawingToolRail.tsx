@@ -175,11 +175,12 @@ function PhoneDrawingTools({
   onDrawingTool: (t: DrawingTool) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState("all");
   const [favorites, setFavorites] = useState<DrawingTool[]>(() => {
     const saved = safeStorage.getJSON<DrawingTool[]>(FAVORITES_KEY, []);
     return Array.isArray(saved) ? saved : [];
   });
+  // Opens on the starred tools; with none yet, on the lines.
+  const [tab, setTab] = useState(() => (favorites.length > 0 ? "favorites" : "lines"));
   useChartCommand("draw-toggle", () => setOpen((v) => !v));
 
   const toggleFavorite = (tool: DrawingTool) => {
@@ -230,14 +231,17 @@ function PhoneDrawingTools({
             </button>
           </div>
           <div role="tablist" className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto px-3 py-2">
-            {[{ id: "all", label: "Tümü" }, ...GROUPS.filter((g) => g.id !== "text").map((g) => ({ id: g.id, label: g.short ?? g.label }))].map((g) => (
+            {[{ id: "favorites", label: "Favoriler" }, ...GROUPS.map((g) => ({ id: g.id, label: g.short ?? g.label }))].map((g) => (
               <button key={g.id} type="button" role="tab" aria-selected={tab === g.id} onClick={() => setTab(g.id)} className={cn("h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold", tab === g.id ? "bg-foreground text-background" : "bg-secondary text-muted-foreground")}>
                 {g.label}
               </button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pb-3">
-            {GROUPS.filter((g) => tab === "all" || g.id === tab).map((g) => (
+            {tab === "favorites" && starred.length === 0 && (
+              <p className="px-6 pt-10 text-center text-xs text-muted-foreground">Bir aracın yıldızına dokun, burada görünsün.</p>
+            )}
+            {(tab === "favorites" ? [{ id: "favorites", label: "Favoriler", tools: starred }] : GROUPS.filter((g) => g.id === tab)).map((g) => (
               <section key={g.id} className="px-3">
                 <h3 className="pb-2 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</h3>
                 <div className="grid grid-cols-3 gap-2">

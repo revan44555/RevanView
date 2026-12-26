@@ -23,8 +23,6 @@ interface MobileWorkspaceDockProps {
   tools?: { label: string; icon: typeof List; run: () => void }[];
   /** Extra tools listed under "Daha", each opening as its own panel. */
   extras?: { id: ExtraSheet; content: ReactNode }[];
-  /** Rows of "Daha" that open something of their own. */
-  moreRows?: { label: string; icon: typeof List; run: () => void }[];
   /** Small buttons at the top right of the "Daha" panel, e.g. the theme switch. */
   settings?: ReactNode;
 }
@@ -75,7 +73,6 @@ export function MobileWorkspaceDock({
   tools = [],
   extras = [],
   settings,
-  moreRows = [],
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
@@ -195,9 +192,6 @@ export function MobileWorkspaceDock({
                   {settings}
                 </div>
                 <div className={GROUP}>
-                  {moreRows.map(({ label, icon, run }) => (
-                    <Row key={label} icon={icon} label={label} onClick={() => { close(); run(); }} />
-                  ))}
                   {extras.map(({ id }) => (
                     <Row key={id} icon={EXTRA_ICONS[id]} label={TITLES[id]} onClick={() => setActiveSheet(id)} chevron />
                   ))}
