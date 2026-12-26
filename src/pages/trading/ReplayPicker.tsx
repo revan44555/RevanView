@@ -3,14 +3,15 @@ import { ChevronsLeftRight } from "lucide-react";
 import type { IChartApi, ISeriesApi } from "lightweight-charts";
 
 /**
- * Choosing the starting bar with a finger, as on TradingView: a tap or drag
- * only moves the line, and play in the replay bar confirms, so a slip costs
- * nothing.
+ * Choosing the starting bar with a finger: dragging anywhere moves the line,
+ * and one tap starts from the bar it stands on, wherever the tap lands, so the
+ * finger never has to hit the candle itself.
  */
-export function ReplayPicker({ chart, series, onAim }: {
+export function ReplayPicker({ chart, series, onAim, onPick }: {
   chart: IChartApi;
   series: ISeriesApi<"Candlestick">;
   onAim: (time: number) => void;
+  onPick: (time: number) => void;
 }) {
   const scale = chart.timeScale();
   const [index, setIndex] = useState(() => {
@@ -51,6 +52,7 @@ export function ReplayPicker({ chart, series, onAim }: {
         className="absolute left-0 top-0 z-[35] touch-none overflow-hidden"
         style={{ width: scale.width(), bottom: scale.height() }}
         onPointerDown={(e) => {
+          if (!e.isPrimary) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, from: index, moved: false };
         }}
@@ -63,9 +65,10 @@ export function ReplayPicker({ chart, series, onAim }: {
         onPointerUp={(e) => {
           const d = drag.current;
           drag.current = null;
-          if (!d || d.moved) return;
-          const logical = scale.coordinateToLogical(e.clientX - e.currentTarget.getBoundingClientRect().left);
-          if (logical !== null) move(logical);
+          if (e.isPrimary && d && !d.moved && time !== undefined) onPick(time);
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
         }}
       >
         {x !== null && (

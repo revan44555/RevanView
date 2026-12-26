@@ -1135,7 +1135,7 @@ export function ChartPanel({
       />
 
       {onPickBar && chartApi && window.matchMedia?.("(pointer: coarse)").matches && (
-        <ReplayPicker chart={chartApi.chart} series={chartApi.series} onAim={(time) => onAimBar?.(time)} />
+        <ReplayPicker chart={chartApi.chart} series={chartApi.series} onAim={(time) => onAimBar?.(time)} onPick={onPickBar} />
       )}
 
       {/* Drag-to-edit tooltip */}
