@@ -141,6 +141,15 @@ function hitPosition(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
   }
   if (dist(p, { x: xa, y: y1 }) <= tol.handle) return pointHit(e, x1 <= x2 ? "time" : "time2", "price");
   if (dist(p, { x: xb, y: y1 }) <= tol.handle) return pointHit(e, x1 <= x2 ? "time2" : "time", null);
+  // The whole stop or target edge takes hold of its level, not just the handle.
+  if (p.x >= xa - tol.handle && p.x <= xb + tol.handle) {
+    const toStop = yStop == null ? Infinity : Math.abs(p.y - yStop);
+    const toTarget = yTarget == null ? Infinity : Math.abs(p.y - yTarget);
+    // Never closer to the entry than to the edge, so a small box can still be moved.
+    if (Math.min(toStop, toTarget) <= tol.handle && Math.min(toStop, toTarget) < Math.abs(p.y - y1)) {
+      return pointHit(e, null, toStop <= toTarget ? "stopPrice" : "targetPrice");
+    }
+  }
   const ys = [y1, yStop ?? y1, yTarget ?? y1];
   const top = Math.min(...ys);
   const bot = Math.max(...ys);

@@ -1,3 +1,4 @@
+import type { PositionOutcome } from "./position-outcome";
 import type { DrawingLine, DrawingTool } from "../../../pages/trading/constants";
 
 /** A point in chart data space (unix-seconds time + price). */
@@ -19,6 +20,8 @@ export interface ResolvedFibLevel {
 
 /** A drawing with its anchor points resolved to pane pixel coordinates. */
 export interface ResolvedEntry {
+  /** Position tool: the zone the candles have lit. */
+  outcome?: PositionOutcome | null;
   d: DrawingLine;
   x1: number | null;
   y1: number | null;
@@ -43,6 +46,8 @@ export interface ResolvedEntry {
 
 /** Account context the position tool needs for $-risk / size readouts. */
 export interface DrawCtxInfo {
+  /** The price being dragged, ruled across the chart so it can be lined up with candles. */
+  guide?: { id: string; key: PriceKey } | null;
   accountEquity: number;
   priceFormat: (price: number) => string;
 }

@@ -503,7 +503,8 @@ export class DrawingToolsManager {
     }
     this.clearMeasure();
     const hit = this.selectionStart(pos, evtFromTouch(e), true);
-    if (hit) this.startLongPress(hit.id, pos);
+    // Holding a handle still before dragging it must not open the settings.
+    if (hit && hit.region.kind !== "point") this.startLongPress(hit.id, pos);
   };
 
   private handleTouchMove = (e: TouchEvent): void => {
@@ -552,6 +553,7 @@ export class DrawingToolsManager {
     const timer = window.setTimeout(() => {
       this.longPress = null;
       this.drag = null; // long-press opens settings instead of dragging
+      this.primitive.setGuide(null);
       this.applyCursor(null);
       this.cb.onRequestSettings?.(id);
     }, LONG_PRESS_MS);
@@ -849,6 +851,9 @@ export class DrawingToolsManager {
       isTouch,
       again,
     };
+    if (hit.region.kind === "point" && hit.region.priceKey) {
+      this.primitive.setGuide({ id: hit.id, key: hit.region.priceKey });
+    }
     // Resizing keeps the directional arrow; moving the body shows grabbing.
     this.applyCursor(hit.region.kind === "point" ? (hit.region.cursor ?? "grabbing") : "grabbing");
   }
@@ -1001,6 +1006,7 @@ export class DrawingToolsManager {
   private endDrag(): void {
     const drag = this.drag!;
     this.drag = null;
+    this.primitive.setGuide(null);
     this.applyCursor(null);
     if (!drag.moved) {
       if (drag.again && drag.isTouch && drag.origin.type === "text") this.cb.onEditText?.(drag.hit.id);

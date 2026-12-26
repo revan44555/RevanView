@@ -1,9 +1,10 @@
 import {
-  AlignCenter, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays,
+  AlignCenter, ArrowRight, CalendarDays,
   Circle, Clock, Crosshair, Equal, Info, Layers, Layers3, type LucideIcon, Magnet,
   Minus, MoveUpRight, MoveVertical, Pencil, Repeat, Ruler, SlidersHorizontal, Spline,
   Square, Trash2, TrendingUp, Triangle, Type,
 } from "lucide-react";
+import { LongPositionIcon, ShortPositionIcon } from "./PositionIcons.tsx";
 import { useRef, useState } from "react";
 import { useOutsideClick } from "./useOutsideClick.ts";
 import type { DrawingLine, DrawingTool, MagnetMode } from "./constants.ts";
@@ -88,8 +89,8 @@ const DRAWING_TOOLS = [
   { tool: "arrow" as const, icon: ArrowRight, label: "Arrow", shortcut: "" },
   { tool: "triangle" as const, icon: Triangle, label: "Triangle", shortcut: "" },
   { tool: "text" as const, icon: Type, label: "Text", shortcut: "" },
-  { tool: "long-position" as const, icon: ArrowUpRight, label: "Long Position", shortcut: "" },
-  { tool: "short-position" as const, icon: ArrowDownRight, label: "Short Position", shortcut: "" },
+  { tool: "long-position" as const, icon: LongPositionIcon, label: "Long Position", shortcut: "" },
+  { tool: "short-position" as const, icon: ShortPositionIcon, label: "Short Position", shortcut: "" },
   { tool: "measure" as const, icon: Ruler, label: "Measure", shortcut: "Alt+M" },
 ] satisfies Array<{ tool: DrawingTool; icon: LucideIcon; label: string; shortcut: string }>;
 

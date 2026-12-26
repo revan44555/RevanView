@@ -119,6 +119,7 @@ export class DrawingsPrimitive extends PluginBase {
   private _hoveredId: string | null = null;
   private _intervalSec = 60;
   private _accountEquity = 0;
+  private _guide: DrawCtxInfo["guide"] = null;
   private readonly _paneViews = [new DrawingsPaneView(this)];
   private _axisViews: PriceAxisLabelView[] = [];
 
@@ -139,6 +140,11 @@ export class DrawingsPrimitive extends PluginBase {
     this.requestUpdate();
   }
 
+  setGuide(guide: DrawCtxInfo["guide"]): void {
+    this._guide = guide;
+    this.requestUpdate();
+  }
+
   setHovered(id: string | null): void {
     if (this._hoveredId === id) return;
     this._hoveredId = id;
@@ -155,6 +161,7 @@ export class DrawingsPrimitive extends PluginBase {
   drawInfo(): DrawCtxInfo {
     return {
       accountEquity: this._accountEquity,
+      guide: this._guide,
       priceFormat: (p: number) => this.series.priceFormatter().format(p),
     };
   }

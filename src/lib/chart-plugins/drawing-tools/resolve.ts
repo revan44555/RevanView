@@ -1,5 +1,6 @@
 import type { IChartApi, ISeriesApi, Logical, SeriesOptionsMap, Time } from "lightweight-charts";
 import type { DrawingLine } from "../../../pages/trading/constants";
+import { positionOutcome } from "./position-outcome";
 import type { EntryState, ResolvedEntry, ResolvedFibLevel } from "./types";
 
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
@@ -138,6 +139,7 @@ export function resolveEntry(d: DrawingLine, ctx: ResolveCtx, state: EntryState)
     if (state === "selected" || state === "preview") entry.stats = trendlineStats(d, ctx);
   }
   if (d.type === "position") {
+    entry.outcome = positionOutcome(d, ctx.data, ctx.intervalSec);
     entry.yStop = d.stopPrice != null ? ctx.series.priceToCoordinate(d.stopPrice) : null;
     entry.yTarget = d.targetPrice != null ? ctx.series.priceToCoordinate(d.targetPrice) : null;
   }

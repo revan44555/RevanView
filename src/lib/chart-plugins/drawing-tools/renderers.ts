@@ -1,3 +1,4 @@
+import type { PositionOutcome } from "./position-outcome";
 import type { BitmapCoordinatesRenderingScope } from "fancy-canvas";
 import type { DrawingLine, DrawingLineStyle } from "../../../pages/trading/constants";
 import type { DrawCtxInfo, ResolvedEntry, ResolvedFibLevel } from "./types";
@@ -313,10 +314,16 @@ function renderPosition(
   const xa = Math.min(x1, x2);
   const xb = Math.max(x1, x2);
   // Unselected, the tool is just its two zones, so the candles stay readable.
-  posZone(scope, xa, xb, y1, yTarget, POS_GREEN);
-  posZone(scope, xa, xb, y1, yStop, POS_RED);
+  posZone(scope, xa, xb, y1, yTarget, POS_GREEN, e.outcome?.side === "gain" ? e.outcome : null);
+  posZone(scope, xa, xb, y1, yStop, POS_RED, e.outcome?.side === "loss" ? e.outcome : null);
   strokeLine(scope, toBitmap(scope, xa, y1), toBitmap(scope, xb, y1), "#9598a1", 1);
   if (!showHandles(e) && e.state !== "preview") return;
+  if (info.guide?.id === e.d.id) {
+    const key = info.guide.key;
+    const y = key === "stopPrice" ? yStop : key === "targetPrice" ? yTarget : y1;
+    const color = key === "stopPrice" ? POS_RED : key === "targetPrice" ? POS_GREEN : "#9598a1";
+    strokeLine(scope, toBitmap(scope, 0, y), { x: scope.bitmapSize.width, y: toBitmap(scope, 0, y).y }, color, 1, [5, 4]);
+  }
 
   const { target, middle, stop } = positionLabels(e.d, info);
   const xm = (xa + xb) / 2;
@@ -338,13 +345,22 @@ function posZone(
   yFrom: number,
   yTo: number,
   color: string,
+  lit: PositionOutcome | null,
 ): void {
   const ctx = scope.context;
   const a = toBitmap(scope, xa, Math.min(yFrom, yTo));
   const b = toBitmap(scope, xb, Math.max(yFrom, yTo));
   ctx.save();
-  ctx.fillStyle = hexToRgba(color, 0.2);
+  // A lit zone brightens and glows; more so once the level itself was reached.
+  ctx.fillStyle = hexToRgba(color, !lit ? 0.2 : lit.done ? 0.55 : 0.4);
   ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  if (lit) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = (lit.done ? 2 : 1) * scope.horizontalPixelRatio;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = (lit.done ? 14 : 8) * scope.horizontalPixelRatio;
+    ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  }
   ctx.restore();
 }
 

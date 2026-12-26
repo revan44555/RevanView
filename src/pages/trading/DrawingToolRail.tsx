@@ -1,8 +1,6 @@
 import {
-  ArrowDownRight,
   ArrowRight,
   Diff,
-  ArrowUpRight,
   Circle,
   Equal,
   EyeOff,
@@ -30,6 +28,7 @@ import { useChartCommand } from "../../lib/chart-events.ts";
 import { cn } from "../../lib/utils.ts";
 import { safeStorage } from "../../lib/safe-storage.ts";
 import type { DrawingTool } from "./constants.ts";
+import { LongPositionIcon, ShortPositionIcon } from "./PositionIcons.tsx";
 import { isPhone } from "./drawingStyles.ts";
 
 const FAVORITES_KEY = "rv-draw-favorites";
@@ -88,8 +87,8 @@ const GROUPS: ToolGroup[] = [
     icon: Diff,
     label: "Long / Short ve ölçüm",
     tools: [
-      { tool: "long-position", icon: ArrowUpRight, label: "Long pozisyon" },
-      { tool: "short-position", icon: ArrowDownRight, label: "Short pozisyon" },
+      { tool: "long-position", icon: LongPositionIcon, label: "Long pozisyon" },
+      { tool: "short-position", icon: ShortPositionIcon, label: "Short pozisyon" },
       { tool: "measure", icon: Ruler, label: "Ölçüm cetveli" },
     ],
   },
