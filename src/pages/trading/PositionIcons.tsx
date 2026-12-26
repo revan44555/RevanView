@@ -28,3 +28,23 @@ function positionIcon(long: boolean): LucideIcon {
 
 export const LongPositionIcon = positionIcon(true);
 export const ShortPositionIcon = positionIcon(false);
+
+/** Fibonacci tools: the levels with the swing they are measured from. */
+function fibIcon(extension: boolean): LucideIcon {
+  function Icon({ className, strokeWidth = 1.6, ...props }: SVGProps<SVGSVGElement>) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} {...props}>
+        <path d="M3 3.5h18M3 20.5h18" />
+        <path d="M3 9h18" stroke={LOSS} />
+        <path d="M3 14.5h18" stroke={GAIN} />
+        <path d={extension ? "M4 19l5-10 4 6 6.5-10.5" : "M5 19.5L19 4.5"} strokeDasharray={extension ? undefined : "2.5 2.5"} />
+        <circle cx={extension ? 4 : 5} cy={extension ? 19 : 19.5} r="1.6" fill="currentColor" />
+        <circle cx={extension ? 19.5 : 19} cy={4.5} r="1.6" fill="currentColor" />
+      </svg>
+    );
+  }
+  return Icon as unknown as LucideIcon;
+}
+
+export const FibRetracementIcon = fibIcon(false);
+export const FibExtensionIcon = fibIcon(true);

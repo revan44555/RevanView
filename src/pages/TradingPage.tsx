@@ -1,9 +1,10 @@
 import { api } from "../services/api.ts";
 import type { Position } from "../services/schemas.ts";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { Camera, Eraser, LayoutGrid, Layers, Rewind, Settings2 } from "lucide-react";
+import { Wallet, Camera, Eraser, LayoutGrid, Layers } from "lucide-react";
 import { MobileWorkspaceDock } from "./trading/MobileWorkspaceDock.tsx";
 import { AccountSummary } from "../components/axin/AccountSummary.tsx";
+import { demoAccounts, useAccountPanel } from "../components/axin/account-panel.ts";
 import { ThemeToggle } from "../components/axin/ThemeToggle.tsx";
 import { useSavedTheme } from "../components/axin/use-saved-theme.ts";
 import { CommandPalette } from "../components/axin/CommandPalette.tsx";
@@ -428,15 +429,14 @@ export function TradingPage() {
           />
         )}
         chartBar={(open) => (
-          <ChartActionBar replay={barReplay} onTrade={open.trade} onAnalysis={open.analysis} />
+          <ChartActionBar replay={barReplay} onAnalysis={open.analysis} />
         )}
         tools={[
-          { label: "Çubuk Tekrarı", icon: Rewind, run: barReplay.start },
-          { label: "Grafik ayarları", icon: Settings2, run: () => sendChartCommand("settings") },
           { label: "Ekran görüntüsü", icon: Camera, run: () => sendChartCommand("screenshot") },
           { label: "Nesne ağacı", icon: Layers, run: () => sendChartCommand("object-tree") },
           { label: "Çizimleri sil", icon: Eraser, run: clearDrawings },
         ]}
+        moreRows={demoAccounts() ? [{ label: "Demo hesaplar", icon: Wallet, run: () => useAccountPanel.getState().show(account ? "details" : "new") }] : []}
         trade={(closeMobileSheet) => (
           <OrderPanel
             symbol={selectedSymbol}
@@ -458,7 +458,8 @@ export function TradingPage() {
         )}
         portfolio={
           <>
-            <AccountSummary />
+            {/* With an account the balance lives under "Daha"; without one, offer it here. */}
+            {!account && <AccountSummary />}
             <BottomPanel
               tab={portfolioTab}
               onTabChange={(tab) => setPortfolioTab(tab as typeof portfolioTab)}

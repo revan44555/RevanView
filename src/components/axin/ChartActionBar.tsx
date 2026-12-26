@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeftToLine, ArrowUpDown, Ellipsis, GripVertical, Pause, PencilLine, Play, Redo2, StepForward, Undo2, X } from "lucide-react";
+import { ArrowLeftToLine, ChevronDown, Ellipsis, GripVertical, Pause, PencilLine, Play, Redo2, Rewind, Undo2, X } from "lucide-react";
 import { useTerminal } from "../../terminal/use-terminal.ts";
 import { TimeframePicker } from "../../pages/trading/TimeframePicker.tsx";
 import { useWatchlists } from "../../pages/trading/watchlists.ts";
@@ -24,7 +24,7 @@ function PracticePill({ replay }: { replay: BarReplay }) {
     <div
       style={drag.style}
       onPointerDown={drag.onPointerDown}
-      className="absolute bottom-full left-2 z-20 mb-8 flex touch-none items-center gap-1 rounded-full border border-border bg-card/95 py-1 pl-1 pr-1 text-xs shadow-lg"
+      className="fixed left-2 top-[calc(env(safe-area-inset-top,0px)+0.375rem)] z-20 flex touch-none items-center gap-1 rounded-full border border-border bg-card/95 py-1 pl-1 pr-1 text-xs shadow-lg"
     >
       <GripVertical aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
       <button type="button" onClick={replay.sell} className="h-8 min-w-11 rounded-full bg-sell px-2 font-bold text-white active:opacity-80">Sat</button>
@@ -54,10 +54,12 @@ function ReplayBar({ replay }: { replay: BarReplay }) {
       <button type="button" aria-label={replay.playing ? "Duraklat" : "Oynat"} onClick={picking ? replay.confirm : replay.toggle} disabled={!picking && replay.atEnd} className={cn(button, picking && "text-primary")}>
         {replay.playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
       </button>
-      <button type="button" aria-label="Bir çubuk ileri" onClick={replay.step} disabled={picking || replay.atEnd} className={button}><StepForward className="h-5 w-5" /></button>
-      <select aria-label="Tekrar hızı" value={replay.speed} onChange={(e) => replay.setSpeed(Number(e.target.value))} className="h-9 appearance-none rounded-lg border-0 bg-transparent px-2 text-center text-sm font-semibold">
-        {BAR_SPEEDS.map((s) => <option key={s} value={s}>{s}x</option>)}
-      </select>
+      <label className="flex h-9 items-center gap-1 rounded-lg bg-secondary px-3 text-sm font-semibold">
+        <select aria-label="Tekrar hızı" value={replay.speed} onChange={(e) => replay.setSpeed(Number(e.target.value))} className="appearance-none border-0 bg-transparent text-center outline-none">
+          {BAR_SPEEDS.map((s) => <option key={s} value={s}>{s}x</option>)}
+        </select>
+        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
+      </label>
       <button type="button" aria-label="Tekrardan çık" onClick={picking ? replay.stop : () => setLeaving(true)} className={button}><X className="h-5 w-5" /></button>
       {leaving && (
         <Sheet onClose={() => setLeaving(false)}>
@@ -75,12 +77,11 @@ function ReplayBar({ replay }: { replay: BarReplay }) {
 }
 
 /**
- * Phone toolbar under the chart: symbol, interval, draw, trade, analysis, undo.
+ * Phone toolbar under the chart: symbol, interval, draw, replay, analysis, undo.
  * Bar replay adds its row above; this one stays as it is.
  */
-export function ChartActionBar({ replay, onTrade, onAnalysis }: {
+export function ChartActionBar({ replay, onAnalysis }: {
   replay: BarReplay;
-  onTrade: () => void;
   onAnalysis: () => void;
 }) {
   const { symbols, selectedSymbol, setSelectedSymbol, timeframe, setTimeframe, undoDrawing, redoDrawing, canUndoDrawing, canRedoDrawing, isFeedConnected } = useTerminal();
@@ -104,20 +105,19 @@ export function ChartActionBar({ replay, onTrade, onAnalysis }: {
       {/* As on TradingView: one full-width row of spaced controls, with undo and
           redo just past the right edge, a swipe away. */}
       <div className="no-scrollbar flex h-12 snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
-        <div className="flex w-full shrink-0 snap-start items-center justify-between pl-3 pr-2">
-          <Wheel items={names} value={selectedSymbol} onPick={setSelectedSymbol} render={(name) => <><SymbolIcon symbol={name} /> {name}</>}>
-            <span className="flex h-12 shrink-0 items-center gap-1.5 text-sm font-bold">
-              <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} /></span>
-              <span className="max-w-[8rem] truncate">{selectedSymbol}</span>
+        {/* The pair takes the free room, so the interval sits next to the tools. */}
+        <div className="flex w-full shrink-0 snap-start items-center pl-2 pr-1">
+          <Wheel className="min-w-0 flex-1" items={names} value={selectedSymbol} onPick={setSelectedSymbol} render={(name) => <><SymbolIcon symbol={name} /> {name}</>}>
+            <span className="flex h-12 items-center gap-1.5 text-sm font-bold">
+              <span title={isFeedConnected ? "Canlı" : "Bağlantı yok"} className={cn("flex", !isFeedConnected && "opacity-40 grayscale")}><SymbolIcon symbol={selectedSymbol} className="h-4 w-4" /></span>
+              <span className="truncate">{selectedSymbol}</span>
             </span>
           </Wheel>
           <Wheel items={timeframes} value={timeframe} onPick={setTimeframe} render={(tf) => tf}>
             <TimeframePicker value={timeframe} onChange={setTimeframe} className="h-12 min-w-11 shrink-0 rounded-lg px-1 text-sm font-semibold active:bg-secondary" />
           </Wheel>
           <button type="button" aria-label="Çizim araçları" onClick={() => sendChartCommand("draw-toggle")} className={tool}><PencilLine className="h-5 w-5" /></button>
-          <button type="button" aria-label="İşlem" onClick={onTrade} disabled={replay.mode !== "off"} className={tool}>
-            <span className="flex h-7 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground"><ArrowUpDown className="h-4 w-4" strokeWidth={2.25} /></span>
-          </button>
+          <button type="button" aria-label="Çubuk Tekrarı" aria-pressed={replay.mode !== "off"} onClick={replay.mode === "off" ? replay.start : undefined} className={cn(tool, replay.mode !== "off" && "text-primary")}><Rewind className="h-5 w-5" /></button>
           <button type="button" aria-label="Analiz merkezi" onClick={onAnalysis} className={tool}><Ellipsis className="h-5 w-5" /></button>
         </div>
         <div className="flex shrink-0 snap-end items-center gap-3 border-l border-border px-3">

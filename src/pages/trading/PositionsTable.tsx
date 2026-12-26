@@ -43,7 +43,7 @@ export function PositionsTable({
 
   if (positions.length === 0) {
     return (
-      <div className="hidden h-full items-center justify-center text-muted-foreground text-xs md:flex">
+      <div className="flex h-full min-h-32 items-center justify-center text-muted-foreground text-xs">
         Açık pozisyon yok
       </div>
     );

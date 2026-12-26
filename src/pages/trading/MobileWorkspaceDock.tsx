@@ -23,6 +23,8 @@ interface MobileWorkspaceDockProps {
   tools?: { label: string; icon: typeof List; run: () => void }[];
   /** Extra tools listed under "Daha", each opening as its own panel. */
   extras?: { id: ExtraSheet; content: ReactNode }[];
+  /** Rows of "Daha" that open something of their own. */
+  moreRows?: { label: string; icon: typeof List; run: () => void }[];
   /** Small buttons at the top right of the "Daha" panel, e.g. the theme switch. */
   settings?: ReactNode;
 }
@@ -73,6 +75,7 @@ export function MobileWorkspaceDock({
   tools = [],
   extras = [],
   settings,
+  moreRows = [],
 }: MobileWorkspaceDockProps) {
   const [activeSheet, setActiveSheet] = useState<MobileSheet | null>(null);
 
@@ -92,7 +95,7 @@ export function MobileWorkspaceDock({
             className={PAGE}
           >
             {/* Top-level pages have no header: the bottom bar closes them. The ticket opens from the chart, so it needs a way back. */}
-            {(parent || activeSheet === "trade") && (
+            {(parent || activeSheet === "trade" || activeSheet === "analysis") && (
               <header lang="tr" className="flex shrink-0 items-center border-b border-border px-1">
                 <button type="button" aria-label="Geri" onClick={() => setActiveSheet(parent)} className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground">
                   <ChevronLeft className="h-5 w-5" />
@@ -192,6 +195,9 @@ export function MobileWorkspaceDock({
                   {settings}
                 </div>
                 <div className={GROUP}>
+                  {moreRows.map(({ label, icon, run }) => (
+                    <Row key={label} icon={icon} label={label} onClick={() => { close(); run(); }} />
+                  ))}
                   {extras.map(({ id }) => (
                     <Row key={id} icon={EXTRA_ICONS[id]} label={TITLES[id]} onClick={() => setActiveSheet(id)} chevron />
                   ))}

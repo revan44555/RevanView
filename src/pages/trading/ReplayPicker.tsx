@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronsLeftRight } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { IChartApi, ISeriesApi } from "lightweight-charts";
 
 /**
@@ -19,7 +19,10 @@ export function ReplayPicker({ chart, series, onAim, onPick }: {
     const last = series.data().length - 1;
     return range ? Math.min(last, Math.max(0, Math.round((range.from + range.to) / 2))) : last;
   });
-  const drag = useRef<{ x: number; from: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; from: number; fromY: number; moved: boolean } | null>(null);
+  // Height of the crosshair; it starts in the upper third, clear of the thumb.
+  const [height, setHeight] = useState(() => chart.paneSize().height);
+  const [y, setY] = useState(() => height / 3);
   const [, repaint] = useState(0);
   useEffect(() => {
     const redraw = () => repaint((n) => n + 1);
@@ -54,13 +57,15 @@ export function ReplayPicker({ chart, series, onAim, onPick }: {
         onPointerDown={(e) => {
           if (!e.isPrimary) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, from: index, moved: false };
+          setHeight(chart.paneSize().height);
+          drag.current = { x: e.clientX, y: e.clientY, from: index, fromY: y, moved: false };
         }}
         onPointerMove={(e) => {
           const d = drag.current;
-          if (!d || (!d.moved && Math.abs(e.clientX - d.x) < 8)) return;
+          if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8)) return;
           d.moved = true;
           move(d.from + (e.clientX - d.x) / scale.options().barSpacing);
+          setY(Math.min(height - 16, Math.max(16, d.fromY + e.clientY - d.y)));
         }}
         onPointerUp={(e) => {
           const d = drag.current;
@@ -75,8 +80,9 @@ export function ReplayPicker({ chart, series, onAim, onPick }: {
           <>
             <div className="absolute inset-y-0 right-0 bg-background/55" style={{ left: x + scale.options().barSpacing / 2 }} />
             <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary" style={{ left: x }} />
-            <span className="absolute top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg" style={{ left: x }}>
-              <ChevronsLeftRight className="h-4 w-4" />
+            <div className="absolute inset-x-0 border-t border-dashed border-primary/80" style={{ top: y }} />
+            <span className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg" style={{ left: x, top: y }}>
+              <Plus className="h-5 w-5" strokeWidth={2.5} />
             </span>
             {time != null && (
               <span className="absolute bottom-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-0.5 font-mono text-[11px] text-primary-foreground" style={{ left: Math.min(Math.max(x, 52), scale.width() - 52) }}>

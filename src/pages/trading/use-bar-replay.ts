@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { intervalMs, nextBarTime } from "../../adapter/intervals.ts";
 import type { Candle } from "../../services/schemas.ts";
 
-export const BAR_SPEEDS = [0.5, 1, 3, 10] as const;
+export const BAR_SPEEDS = [0.2, 0.5, 1, 3, 5, 10] as const;
 const NONE: Candle[] = [];
 
 /** Practice position: positive quantity is long, negative is short. */

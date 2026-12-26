@@ -88,6 +88,8 @@ import {
 } from "./chart-realtime.ts";
 import { attachLastPrice } from "./last-price.ts";
 import { TextEditor } from "./TextEditor.tsx";
+import { isPhone } from "./drawingStyles.ts";
+import { Ellipsis } from "lucide-react";
 import { ReplayPicker } from "./ReplayPicker.tsx";
 
 // ── Props ────────────────────────────────────────────────────
@@ -1126,13 +1128,19 @@ export function ChartPanel({
   return (
     <div className="relative w-full h-full">
       {/* OHLCV Legend Overlay */}
-      <ChartLegendHeader
+      {!isPhone() && <ChartLegendHeader
         selectedSymbol={selectedSymbol}
         timeframe={timeframe}
         legend={legend && !chartPrefs.showVolumeBars ? { ...legend, v: 0 } : legend}
         pipDigits={pipDigits}
         showOhlcLegend={chartPrefs.showOhlcLegend}
-      />
+      />}
+
+      {isPhone() && !onPickBar && (
+        <button type="button" aria-label="Grafik ayarları" onClick={() => setShowChartSettings(true)} className="absolute bottom-0 right-0 z-20 flex h-7 w-14 items-center justify-center text-muted-foreground active:text-foreground">
+          <Ellipsis className="h-4 w-4" />
+        </button>
+      )}
 
       {onPickBar && chartApi && window.matchMedia?.("(pointer: coarse)").matches && (
         <ReplayPicker chart={chartApi.chart} series={chartApi.series} onAim={(time) => onAimBar?.(time)} onPick={onPickBar} />
