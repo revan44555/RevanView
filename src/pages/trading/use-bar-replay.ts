@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { intervalMs, nextBarTime } from "../../adapter/intervals.ts";
 import type { Candle } from "../../services/schemas.ts";
 
@@ -56,6 +56,7 @@ export function useBarReplay(candles: Candle[], { symbol, timeframe, contractSiz
 }) {
   const idle: State = { symbol, mode: "off", end: 0, playing: false, position: null, realized: 0 };
   const [stored, setState] = useState<State>(idle);
+  const aimed = useRef<number | null>(null);
   const [speed, setSpeed] = useState<number>(1);
   const [quantity, setQuantity] = useState<number>(0.1);
   // A session belongs to one symbol; switching it drops the session.
@@ -156,7 +157,18 @@ export function useBarReplay(candles: Candle[], { symbol, timeframe, contractSiz
     buy: () => fill(quantity),
     sell: () => fill(-quantity),
     closePosition: () => fill(-(state.position?.quantity ?? 0)),
-    start: () => setState({ ...idle, mode: "pick" }),
+    start: () => {
+      aimed.current = null;
+      setState({ ...idle, mode: "pick" });
+    },
+    /** The bar under the selection line, and starting from it. */
+    aim: (time: number) => {
+      aimed.current = time;
+    },
+    confirm: () => {
+      const time = aimed.current;
+      if (time !== null) setState({ ...idle, mode: "on", end: nextBarTime(time * 1000, timeframe) / 1000 });
+    },
     /** `time` is the open of a bar on the current timeframe. */
     pick: (time: number) => setState({ ...idle, mode: "on", end: nextBarTime(time * 1000, timeframe) / 1000 }),
     toggle: () => setState((s) => ({ ...s, playing: !s.playing })),

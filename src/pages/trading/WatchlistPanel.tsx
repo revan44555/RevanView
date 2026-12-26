@@ -1,8 +1,8 @@
 import { askForAccount } from "../../components/axin/account-panel.ts";
 import { roundToStep } from "../../crypto/core/math.ts";
-import { lazy, Suspense, useState, useCallback, useMemo } from "react";
+import { lazy, Suspense, useState, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Pin, Plus, Search, Trash2 } from "lucide-react";
-import { Sheet } from "../../components/axin/Sheet.tsx";
 import { useLongPress } from "../../hooks/useLongPress.ts";
 import { usePlaceOrder } from "../../services/queries.ts";
 import { formatNumber, cn } from "../../lib/utils.ts";
@@ -50,6 +50,53 @@ export function WatchlistPanel(props: WatchlistPanelProps) {
   return <GenericWatchlistPanel {...props} />;
 }
 
+const MENU_WIDTH = 208;
+const MENU_HEIGHT = 96;
+
+/** A small panel over the held pair itself, above it when there is room. */
+function RowMenu({ name, box, pinned, onPin, onRemove, onClose }: {
+  name: string;
+  box: DOMRect;
+  pinned: boolean;
+  onPin: () => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const above = box.top - MENU_HEIGHT - 4;
+  // Lifting the finger that opened the menu clicks too; only a fresh press closes.
+  const pressed = useRef(false);
+  const act = (run: () => void) => () => {
+    run();
+    onClose();
+  };
+  const item = "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm active:bg-secondary";
+  return createPortal(
+    <div className="fixed inset-0 z-[80]" onPointerDown={() => { pressed.current = true; }} onClick={() => pressed.current && onClose()} onContextMenu={(e) => e.preventDefault()}>
+      <div
+        role="menu"
+        aria-label={name}
+        lang="tr"
+        onClick={(e) => e.stopPropagation()}
+        className="fixed select-none rounded-xl border border-border bg-card p-1 text-foreground shadow-2xl"
+        style={{
+          width: MENU_WIDTH,
+          left: Math.max(8, Math.min(box.left + 40, window.innerWidth - MENU_WIDTH - 8)),
+          top: above > 8 ? above : box.bottom + 4,
+        }}
+      >
+        <button type="button" role="menuitem" onClick={act(onPin)} className={item}>
+          <Pin className="h-4 w-4" /> {pinned ? "Sabitlemeyi kaldır" : "Üste sabitle"}
+        </button>
+        <button type="button" role="menuitem" onClick={act(onRemove)} className={cn(item, "text-sell")}>
+          <Trash2 className="h-4 w-4" /> Listeden sil
+        </button>
+      </div>
+    </div>,
+    // Styles are scoped to the app's root, so the portal stays inside it.
+    document.querySelector(".opencharts") ?? document.body,
+  );
+}
+
 function GenericWatchlistPanel({
   symbols,
   ticks,
@@ -72,8 +119,9 @@ function GenericWatchlistPanel({
   const setShown = useWatchlists((w) => w.setShown);
   const pinned = useWatchlists((w) => w.pinned);
   const togglePin = useWatchlists((w) => w.togglePin);
-  const [menuFor, setMenuFor] = useState<string | null>(null);
-  const hold = useLongPress(setMenuFor);
+  const [menu, setMenu] = useState<{ name: string; box: DOMRect } | null>(null);
+  const openMenu = useCallback((name: string, box: DOMRect) => setMenu({ name, box }), []);
+  const hold = useLongPress(openMenu);
   const list = lists.find((l) => l.id === activeId);
   const isShown = useCallback(
     (name: string) => (list ? list.symbols.includes(name) : !hidden.includes(name)),
@@ -271,18 +319,15 @@ function GenericWatchlistPanel({
           )}
         </div>
       </div>
-      {menuFor && (
-        <Sheet onClose={() => setMenuFor(null)}>
-          <div role="menu" aria-label={menuFor} lang="tr" onClick={(e) => e.stopPropagation()} className="w-full rounded-t-2xl border border-border bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:w-72 md:rounded-2xl">
-            <p className="flex items-center gap-2 px-3 py-2 text-sm font-bold"><SymbolIcon symbol={menuFor} /> {menuFor}</p>
-            <button type="button" role="menuitem" onClick={() => { togglePin(menuFor); setMenuFor(null); }} className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm active:bg-secondary">
-              <Pin className="h-4 w-4" /> {pinned.includes(menuFor) ? "Sabitlemeyi kaldır" : "Üste sabitle"}
-            </button>
-            <button type="button" role="menuitem" onClick={() => { setShown(menuFor, false); setMenuFor(null); }} className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm text-sell active:bg-secondary">
-              <Trash2 className="h-4 w-4" /> Listeden sil
-            </button>
-          </div>
-        </Sheet>
+      {menu && (
+        <RowMenu
+          name={menu.name}
+          box={menu.box}
+          pinned={pinned.includes(menu.name)}
+          onPin={() => togglePin(menu.name)}
+          onRemove={() => setShown(menu.name, false)}
+          onClose={() => setMenu(null)}
+        />
       )}
     </div>
   );

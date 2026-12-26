@@ -81,6 +81,8 @@ export interface DrawingCallbacks {
   onSelectionChange?: (ids: string[]) => void;
   /** Double-click on a drawing — open its settings dialog. */
   onRequestSettings?: (id: string) => void;
+  /** A text was placed, or tapped again: type into it on the chart. */
+  onEditText?: (id: string) => void;
   /** Right-click on a drawing — open a context menu at the given client coords. */
   onContextMenu?: (id: string, clientX: number, clientY: number) => void;
   /** Alt+T/H/F/R shortcut pressed — arm the given tool. */

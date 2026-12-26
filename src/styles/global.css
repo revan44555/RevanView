@@ -359,11 +359,14 @@
   /* Room for the chart toolbar and the navigation, painted like the chart so no darker band shows. */
   .axin-canvas { padding: env(safe-area-inset-top, 0px) 0 calc(6.25rem + env(safe-area-inset-bottom, 0px)); gap: 0; background: hsl(var(--card)); }
   .axin-chartcard { border: 0; border-radius: 0; box-shadow: none; }
+  /* Bar replay adds a 2.75rem row above the toolbar. */
+  div:has([data-replay-bar]) .axin-canvas { padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px)); }
   .axin-chartwrap { padding: 0; }
 }
 /* Phones held sideways: give the height back to the chart. */
 @media (orientation: landscape) and (max-height: 500px) {
   .axin-canvas { padding: 0 0 calc(5.75rem + env(safe-area-inset-bottom, 0px)); }
+  div:has([data-replay-bar]) .axin-canvas { padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px)); }
   .axin-chartcard { min-height: 0; }
   nav[aria-label="Mobil çalışma alanı"] button { flex-direction: row; min-height: 36px; gap: 4px; padding-block: 2px; }
   .axin-layoutbar, .axin-newsbtn { display: none !important; }

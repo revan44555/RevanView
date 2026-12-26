@@ -133,15 +133,14 @@ function hitPosition(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
   if (x1 === null || x2 === null || y1 === null) return null;
   const xa = Math.min(x1, x2);
   const xb = Math.max(x1, x2);
-  const xm = (xa + xb) / 2;
-  if (yTarget != null && dist(p, { x: xm, y: yTarget }) <= tol.handle) {
+  if (yTarget != null && dist(p, { x: xa, y: yTarget }) <= tol.handle) {
     return pointHit(e, null, "targetPrice");
   }
-  if (yStop != null && dist(p, { x: xm, y: yStop }) <= tol.handle) {
+  if (yStop != null && dist(p, { x: xa, y: yStop }) <= tol.handle) {
     return pointHit(e, null, "stopPrice");
   }
-  if (dist(p, { x: xm, y: y1 }) <= tol.handle) return pointHit(e, null, "price");
-  if (dist(p, { x: xb, y: y1 }) <= tol.handle) return pointHit(e, "time2", null);
+  if (dist(p, { x: xa, y: y1 }) <= tol.handle) return pointHit(e, x1 <= x2 ? "time" : "time2", "price");
+  if (dist(p, { x: xb, y: y1 }) <= tol.handle) return pointHit(e, x1 <= x2 ? "time2" : "time", null);
   const ys = [y1, yStop ?? y1, yTarget ?? y1];
   const top = Math.min(...ys);
   const bot = Math.max(...ys);

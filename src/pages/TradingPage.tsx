@@ -290,6 +290,7 @@ export function TradingPage() {
                 replayTradeEvents,
                 isReplaying: isReplaying || replaying,
                 onPickBar: barReplay.mode === "pick" ? barReplay.pick : undefined,
+                onAimBar: barReplay.aim,
                 activePlugins,
                 onTogglePlugin: handleTogglePlugin,
                 accountEquity: account?.equity ?? account?.balance ?? 0,

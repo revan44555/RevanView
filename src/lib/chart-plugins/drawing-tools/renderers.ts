@@ -312,15 +312,23 @@ function renderPosition(
   if (x1 === null || x2 === null || y1 === null || yStop == null || yTarget == null) return;
   const xa = Math.min(x1, x2);
   const xb = Math.max(x1, x2);
+  // Unselected, the tool is just its two zones, so the candles stay readable.
   posZone(scope, xa, xb, y1, yTarget, POS_GREEN);
   posZone(scope, xa, xb, y1, yStop, POS_RED);
-  strokeLine(scope, toBitmap(scope, xa, y1), toBitmap(scope, xb, y1), "#d1d4dc", 1.5, [5, 3]);
-  if (showHandles(e)) renderPositionHandles(scope, e, xa, xb, y1);
-  const lines = positionReadout(e.d, info);
-  if (lines.length > 0) {
-    const at = toBitmap(scope, xb + 8, y1);
-    drawLabelBox(scope, at.x, at.y, lines, e.d.color);
-  }
+  strokeLine(scope, toBitmap(scope, xa, y1), toBitmap(scope, xb, y1), "#9598a1", 1);
+  if (!showHandles(e) && e.state !== "preview") return;
+
+  const { target, middle, stop } = positionLabels(e.d, info);
+  const xm = (xa + xb) / 2;
+  // Each distance label sits outside its own zone, the ratio on the entry line.
+  drawPill(scope, xm, yTarget + (yTarget < y1 ? -13 : 13), target, POS_GREEN);
+  drawPill(scope, xm, yStop + (yStop < y1 ? -13 : 13), stop, POS_RED);
+  drawPill(scope, xm, y1, middle, "#2a2e39");
+  if (!showHandles(e)) return;
+  drawSquareHandle(scope, toBitmap(scope, xa, yTarget), e.d.color);
+  drawSquareHandle(scope, toBitmap(scope, xa, yStop), e.d.color);
+  drawHandle(scope, toBitmap(scope, xa, y1), e.d.color);
+  drawSquareHandle(scope, toBitmap(scope, xb, y1), e.d.color);
 }
 
 function posZone(
@@ -335,83 +343,73 @@ function posZone(
   const a = toBitmap(scope, xa, Math.min(yFrom, yTo));
   const b = toBitmap(scope, xb, Math.max(yFrom, yTo));
   ctx.save();
-  ctx.fillStyle = hexToRgba(color, 0.12);
+  ctx.fillStyle = hexToRgba(color, 0.2);
   ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-  ctx.strokeStyle = hexToRgba(color, 0.6);
-  ctx.lineWidth = scope.verticalPixelRatio;
-  ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
   ctx.restore();
 }
 
-function renderPositionHandles(
-  scope: BitmapCoordinatesRenderingScope,
-  e: ResolvedEntry,
-  xa: number,
-  xb: number,
-  y1: number,
-): void {
-  const xm = (xa + xb) / 2;
-  drawHandle(scope, toBitmap(scope, xm, y1), e.d.color);
-  if (e.yTarget != null) drawHandle(scope, toBitmap(scope, xm, e.yTarget), e.d.color);
-  if (e.yStop != null) drawHandle(scope, toBitmap(scope, xm, e.yStop), e.d.color);
-  drawHandle(scope, toBitmap(scope, xb, y1), e.d.color);
+function drawSquareHandle(scope: BitmapCoordinatesRenderingScope, p: BPt, color: string): void {
+  const ctx = scope.context;
+  const half = HANDLE_RADIUS * scope.horizontalPixelRatio;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(p.x - half, p.y - half, half * 2, half * 2, 2 * scope.horizontalPixelRatio);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.lineWidth = 1.5 * scope.horizontalPixelRatio;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.restore();
 }
 
-function positionReadout(d: DrawingLine, info: DrawCtxInfo): string[] {
-  if (d.stopPrice == null || d.targetPrice == null) return [];
-  const reward = Math.abs(d.targetPrice - d.price);
-  const risk = Math.abs(d.price - d.stopPrice);
-  const rr = risk > 0 ? reward / risk : 0;
-  const side = d.side === "short" ? "Short" : "Long";
-  const lines = [
-    `${side}  RR ${rr.toFixed(2)}`,
-    `T ${info.priceFormat(d.targetPrice)}  ${signPct(d.targetPrice, d.price)}`,
-    `S ${info.priceFormat(d.stopPrice)}  ${signPct(d.stopPrice, d.price)}`,
-  ];
-  if (info.accountEquity > 0 && risk > 0) {
-    const riskAmt = (info.accountEquity * (d.riskPct ?? 1)) / 100;
-    const qty = riskAmt / risk;
-    lines.push(`Risk $${riskAmt.toFixed(0)} · Qty ${qty >= 100 ? qty.toFixed(0) : qty.toFixed(2)}`);
-  }
-  return lines;
+/** A centred one-line label, kept inside the pane. */
+function drawPill(
+  scope: BitmapCoordinatesRenderingScope,
+  x: number,
+  y: number,
+  text: string,
+  background: string,
+): void {
+  const ctx = scope.context;
+  const at = toBitmap(scope, x, y);
+  const hpr = scope.horizontalPixelRatio;
+  const vpr = scope.verticalPixelRatio;
+  ctx.save();
+  ctx.font = `${Math.round(11 * vpr)}px sans-serif`;
+  const width = ctx.measureText(text).width + 12 * hpr;
+  const height = 18 * vpr;
+  const left = Math.max(0, Math.min(at.x - width / 2, scope.bitmapSize.width - width));
+  ctx.fillStyle = background;
+  ctx.beginPath();
+  ctx.roundRect(left, at.y - height / 2, width, height, 4 * hpr);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, left + 6 * hpr, at.y);
+  ctx.restore();
+}
+
+/** Distance, percent and the account's worth at each level, plus the ratio. */
+export function positionLabels(d: DrawingLine, info: DrawCtxInfo): { target: string; middle: string; stop: string } {
+  const stopPrice = d.stopPrice ?? d.price;
+  const targetPrice = d.targetPrice ?? d.price;
+  const reward = Math.abs(targetPrice - d.price);
+  const risk = Math.abs(d.price - stopPrice);
+  const qty = info.accountEquity > 0 && risk > 0 ? (info.accountEquity * (d.riskPct ?? 1)) / 100 / risk : 0;
+  const level = (distance: number, price: number, worth: number) =>
+    `${info.priceFormat(distance)} (${signPct(price, d.price)})${qty ? ` ${worth.toFixed(2)}` : ""}`;
+  const rr = `R/R ${(risk > 0 ? reward / risk : 0).toFixed(2)}`;
+  return {
+    target: level(reward, targetPrice, info.accountEquity + reward * qty),
+    middle: qty ? `${rr} · Adet ${qty >= 100 ? qty.toFixed(0) : qty.toFixed(3)}` : rr,
+    stop: level(risk, stopPrice, info.accountEquity - risk * qty),
+  };
 }
 
 function signPct(v: number, entry: number): string {
   if (entry === 0) return "0%";
   const p = ((v - entry) / entry) * 100;
   return `${p >= 0 ? "+" : ""}${p.toFixed(2)}%`;
-}
-
-// Reusable dark readout box (position stats, text labels).
-function drawLabelBox(
-  scope: BitmapCoordinatesRenderingScope,
-  x: number,
-  y: number,
-  lines: string[],
-  borderColor: string,
-): void {
-  const ctx = scope.context;
-  const hpr = scope.horizontalPixelRatio;
-  const vpr = scope.verticalPixelRatio;
-  ctx.save();
-  ctx.font = `${Math.round(10 * vpr)}px monospace`;
-  const lineH = 13 * vpr;
-  const pad = 6 * hpr;
-  const width = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2;
-  const height = lines.length * lineH + pad;
-  const bx = Math.min(x, scope.bitmapSize.width - width);
-  const by = Math.min(Math.max(y, 0), scope.bitmapSize.height - height);
-  ctx.fillStyle = "rgba(20, 24, 35, 0.92)";
-  ctx.beginPath();
-  ctx.roundRect(bx, by, width, height, 4 * hpr);
-  ctx.fill();
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = "#e0e3ea";
-  ctx.textBaseline = "top";
-  lines.forEach((l, i) => ctx.fillText(l, bx + pad, by + pad / 2 + i * lineH));
-  ctx.restore();
 }
 
 function renderTrendline(scope: BitmapCoordinatesRenderingScope, e: ResolvedEntry): void {

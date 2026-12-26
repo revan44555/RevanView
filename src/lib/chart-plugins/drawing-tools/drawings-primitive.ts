@@ -97,6 +97,12 @@ function appendAxisViews(
     return;
   }
   if (!selectedIds.has(d.id)) return;
+  if (d.type === "position") {
+    views.push(new PriceAxisLabelView(source, d.price, "#50535e"));
+    if (d.targetPrice != null) views.push(new PriceAxisLabelView(source, d.targetPrice, "#089981"));
+    if (d.stopPrice != null) views.push(new PriceAxisLabelView(source, d.stopPrice, "#f23645"));
+    return;
+  }
   if (Number.isFinite(d.price)) views.push(new PriceAxisLabelView(source, d.price, d.color));
   if (d.price2 != null) views.push(new PriceAxisLabelView(source, d.price2, d.color));
 }

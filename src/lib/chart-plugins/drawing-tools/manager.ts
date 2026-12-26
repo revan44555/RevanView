@@ -103,6 +103,8 @@ interface DragState {
   group: GroupMember[];
   moved: boolean;
   isTouch: boolean;
+  /** The drawing was already selected when pressed, so a tap is a second one. */
+  again: boolean;
 }
 
 /** One finger drag while a tool is armed: it steers the cursor, it does not draw under the finger. */
@@ -392,7 +394,7 @@ export class DrawingToolsManager {
       // Offset line defaults parallel and mirrored below so it's visible/draggable.
       return { ...two, type: "channel", time3: p1.time, price3: 2 * p1.price - p2.price };
     }
-    if (tool === "text") return { ...two, type: "text", text: "Text" };
+    if (tool === "text") return { ...two, type: "text", text: "" };
     return { ...two, type: tool as DrawingType };
   }
 
@@ -465,7 +467,8 @@ export class DrawingToolsManager {
     e.preventDefault();
     e.stopPropagation();
     this.select([hit.id]);
-    this.cb.onRequestSettings?.(hit.id);
+    const text = this.drawings.find((x) => x.id === hit.id)?.type === "text";
+    (text ? this.cb.onEditText : this.cb.onRequestSettings)?.(hit.id);
   };
 
   private handleContextMenu = (e: MouseEvent): void => {
@@ -787,12 +790,13 @@ export class DrawingToolsManager {
     this.drawings = [...this.drawings, d];
     this.primitive.setDrawings(this.drawings);
     this.cb.onAdd({ ...d });
-    if (this.stayInMode && this.tool !== "none") return; // keep tool armed
+    if (this.stayInMode && this.tool !== "none" && d.type !== "text") return; // keep tool armed
     this.select([d.id]);
     this.tool = "none";
     this.hideCursor();
     this.applyCursor(null);
     this.cb.onToolFinished();
+    if (d.type === "text") this.cb.onEditText?.(d.id);
   }
 
   private cancelPlacement(): void {
@@ -815,8 +819,9 @@ export class DrawingToolsManager {
       this.toggleSelection(hit.id);
       return hit;
     }
-    if (!this.selectedIds.includes(hit.id)) this.select([hit.id]);
-    this.beginDrag(hit, pos, entries, isTouch);
+    const again = this.selectedIds.includes(hit.id);
+    if (!again) this.select([hit.id]);
+    this.beginDrag(hit, pos, entries, isTouch, again);
     return hit;
   }
 
@@ -827,7 +832,7 @@ export class DrawingToolsManager {
     this.select(next);
   }
 
-  private beginDrag(hit: Hit, pos: Pt, entries: ResolvedEntry[], isTouch: boolean): void {
+  private beginDrag(hit: Hit, pos: Pt, entries: ResolvedEntry[], isTouch: boolean, again: boolean): void {
     const origin = this.drawings.find((d) => d.id === hit.id);
     const originEntry = entries.find((en) => en.d.id === hit.id);
     // Locked drawings are selectable (so they can be unlocked) but never drag.
@@ -842,6 +847,7 @@ export class DrawingToolsManager {
       group,
       moved: false,
       isTouch,
+      again,
     };
     // Resizing keeps the directional arrow; moving the body shows grabbing.
     this.applyCursor(hit.region.kind === "point" ? (hit.region.cursor ?? "grabbing") : "grabbing");
@@ -890,13 +896,34 @@ export class DrawingToolsManager {
 
   private dragPoint(drag: DragState, pos: Pt, shiftKey: boolean): DrawingLine | null {
     if (drag.hit.region.kind !== "point") return null;
-    const pt = this.pointFor(pos, shiftKey, this.dragAnchorPx(drag));
+    // A finger rarely lands on the handle: move it by the distance travelled,
+    // so it neither jumps to the finger nor hides under it.
+    const at = drag.isTouch ? this.handlePx(drag, pos) : pos;
+    const pt = this.pointFor(at, shiftKey, this.dragAnchorPx(drag));
     if (!pt) return null;
     const updated: DrawingLine = { ...drag.origin };
     const { timeKey, priceKey } = drag.hit.region;
     if (timeKey) updated[timeKey] = pt.time;
     if (priceKey) updated[priceKey] = pt.price;
-    return updated;
+    return updated.type === "position" ? keepPositionShape(updated, drag.origin, this.intervalSec) : updated;
+  }
+
+  /** Where the grabbed handle belongs after the finger moved to `pos`. */
+  private handlePx(drag: DragState, pos: Pt): Pt {
+    if (drag.hit.region.kind !== "point") return pos;
+    const { timeKey, priceKey } = drag.hit.region;
+    const e = drag.originEntry;
+    const x = timeKey === "time2" ? e.x2 : timeKey === "time3" ? e.x3 : e.x1;
+    const y =
+      priceKey === "price2" ? e.y2
+      : priceKey === "price3" ? e.y3
+      : priceKey === "targetPrice" ? e.yTarget
+      : priceKey === "stopPrice" ? e.yStop
+      : e.y1;
+    return {
+      x: timeKey && x != null ? x + pos.x - drag.startX : pos.x,
+      y: priceKey && y != null ? y + pos.y - drag.startY : pos.y,
+    };
   }
 
   /** Move a whole drawing by a pixel delta (body / group drag). */
@@ -975,7 +1002,10 @@ export class DrawingToolsManager {
     const drag = this.drag!;
     this.drag = null;
     this.applyCursor(null);
-    if (!drag.moved) return;
+    if (!drag.moved) {
+      if (drag.again && drag.isTouch && drag.origin.type === "text") this.cb.onEditText?.(drag.hit.id);
+      return;
+    }
     const ids = [drag.hit.id, ...drag.group.map((g) => g.origin.id)];
     for (const id of ids) {
       const d = this.drawings.find((x) => x.id === id);
@@ -1114,4 +1144,25 @@ export class DrawingToolsManager {
     }
     this.container.style.cursor = this.tool !== "none" ? "crosshair" : "";
   }
+}
+
+/** Target stays on the winning side of the entry, stop on the losing one, and the box keeps a width. */
+export function keepPositionShape(next: DrawingLine, origin: DrawingLine, intervalSec: number): DrawingLine {
+  const up = next.side === "short" ? -1 : 1;
+  const out = { ...next };
+  const target = out.targetPrice ?? out.price;
+  const stop = out.stopPrice ?? out.price;
+  if (out.price !== origin.price) {
+    // The entry slides between the other two levels.
+    const lo = Math.min(target, stop);
+    const hi = Math.max(target, stop);
+    out.price = Math.min(hi, Math.max(lo, out.price));
+  }
+  if ((target - out.price) * up < 0) out.targetPrice = out.price;
+  if ((stop - out.price) * up > 0) out.stopPrice = out.price;
+  if (out.time != null && out.time2 != null && out.time2 - out.time < intervalSec) {
+    if (out.time !== origin.time) out.time = out.time2 - intervalSec;
+    else out.time2 = out.time + intervalSec;
+  }
+  return out;
 }

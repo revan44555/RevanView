@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
-import type { IChartApi, ISeriesApi, Time } from "lightweight-charts";
+import { ChevronsLeftRight } from "lucide-react";
+import type { IChartApi, ISeriesApi } from "lightweight-charts";
 
 /**
  * Choosing the starting bar with a finger, as on TradingView: a tap or drag
- * only moves the line, and the button confirms, so a slip costs nothing.
+ * only moves the line, and play in the replay bar confirms, so a slip costs
+ * nothing.
  */
-export function ReplayPicker({ chart, series, onPick }: {
+export function ReplayPicker({ chart, series, onAim }: {
   chart: IChartApi;
   series: ISeriesApi<"Candlestick">;
-  onPick: (time: number) => void;
+  onAim: (time: number) => void;
 }) {
   const scale = chart.timeScale();
   const [index, setIndex] = useState(() => {
@@ -41,8 +42,10 @@ export function ReplayPicker({ chart, series, onPick }: {
   const bar = series.dataByIndex(index);
   const x = scale.logicalToCoordinate(index as Parameters<typeof scale.logicalToCoordinate>[0]);
   const time = bar?.time as number | undefined;
+  useEffect(() => {
+    if (time !== undefined) onAim(time);
+  });
   return (
-    <>
       <div
         data-replay-picker=""
         className="absolute left-0 top-0 z-[35] touch-none overflow-hidden"
@@ -68,18 +71,17 @@ export function ReplayPicker({ chart, series, onPick }: {
         {x !== null && (
           <>
             <div className="absolute inset-y-0 right-0 bg-background/55" style={{ left: x + scale.options().barSpacing / 2 }} />
-            <div className="absolute inset-y-0 border-l border-dashed border-primary" style={{ left: x }} />
+            <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary" style={{ left: x }} />
+            <span className="absolute top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg" style={{ left: x }}>
+              <ChevronsLeftRight className="h-4 w-4" />
+            </span>
+            {time != null && (
+              <span className="absolute bottom-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-0.5 font-mono text-[11px] text-primary-foreground" style={{ left: Math.min(Math.max(x, 52), scale.width() - 52) }}>
+                {new Date(time * 1000).toLocaleString("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
           </>
         )}
       </div>
-      <div lang="tr" className="absolute inset-x-2 z-40 mx-auto flex max-w-sm items-center gap-1 rounded-xl border border-border bg-card p-1 shadow-lg" style={{ bottom: scale.height() + 8 }}>
-        <button type="button" aria-label="Bir mum geri" onClick={() => move(index - 1)} className="flex h-10 w-10 items-center justify-center rounded-lg active:bg-secondary"><ChevronLeft className="h-5 w-5" /></button>
-        <span className="min-w-0 flex-1 text-center font-mono text-xs">
-          {time != null && new Date(time * 1000).toLocaleString("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-        </span>
-        <button type="button" aria-label="Bir mum ileri" onClick={() => move(index + 1)} className="flex h-10 w-10 items-center justify-center rounded-lg active:bg-secondary"><ChevronRight className="h-5 w-5" /></button>
-        <button type="button" disabled={time == null} onClick={() => onPick((bar!.time as Time) as number)} className="flex h-10 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground"><Play className="h-4 w-4" /> Başlat</button>
-      </div>
-    </>
   );
 }

@@ -87,6 +87,7 @@ import {
   type MutableRef as Ref,
 } from "./chart-realtime.ts";
 import { attachLastPrice } from "./last-price.ts";
+import { TextEditor } from "./TextEditor.tsx";
 import { ReplayPicker } from "./ReplayPicker.tsx";
 
 // ── Props ────────────────────────────────────────────────────
@@ -161,6 +162,8 @@ export interface ChartPanelProps {
   syncGroupId?: string;
   /** Set while bar replay waits for a starting bar. */
   onPickBar?: (time: number) => void;
+  /** Touch: the bar under the selection line, started by the replay bar. */
+  onAimBar?: (time: number) => void;
 }
 
 // ── Chart interaction handlers ───────────────────────────────────────────────
@@ -218,6 +221,7 @@ export function ChartPanel({
   isReplaying = false,
   syncGroupId,
   onPickBar,
+  onAimBar,
 }: ChartPanelProps) {
   const queryClient = useQueryClient();
   const lastGapRefetchAtRef = useRef<number>(0);
@@ -298,6 +302,7 @@ export function ChartPanel({
   // ── Drawing selection (floating toolbar / settings dialog / object tree) ──
   const [selectedDrawingIds, setSelectedDrawingIds] = useState<string[]>([]);
   const [showDrawingSettings, setShowDrawingSettings] = useState(false);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [showObjectTree, setShowObjectTree] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
@@ -318,6 +323,7 @@ export function ChartPanel({
         : null,
     [drawings, selectedDrawingIds],
   );
+  const editingText = drawings.find((d) => d.id === editingTextId) ?? null;
 
   // Drawings actually shown on this chart: not hidden, and either visible on
   // all timeframes or scoped to the current one.
@@ -712,6 +718,7 @@ export function ChartPanel({
           setSelectedDrawingIds([id]);
           setShowDrawingSettings(true);
         },
+        onEditText: (id) => setEditingTextId(id),
         onContextMenu: (id, clientX, clientY) => {
           drawingMenuOpenedRef.current = true;
           setSelectedDrawingIds([id]);
@@ -1128,7 +1135,7 @@ export function ChartPanel({
       />
 
       {onPickBar && chartApi && window.matchMedia?.("(pointer: coarse)").matches && (
-        <ReplayPicker chart={chartApi.chart} series={chartApi.series} onPick={onPickBar} />
+        <ReplayPicker chart={chartApi.chart} series={chartApi.series} onAim={(time) => onAimBar?.(time)} />
       )}
 
       {/* Drag-to-edit tooltip */}
@@ -1155,9 +1162,26 @@ export function ChartPanel({
         </div>
       )}
 
+      {chartApi && editingText && (
+        <TextEditor
+          key={editingText.id}
+          chart={chartApi.chart}
+          series={chartApi.series}
+          drawing={editingText}
+          timeframe={timeframe}
+          onSave={(d) => onUpdateDrawing?.(d)}
+          onRemove={() => onRemoveDrawing?.(editingText.id)}
+          onSettings={() => {
+            setSelectedDrawingIds([editingText.id]);
+            setShowDrawingSettings(true);
+          }}
+          onClose={() => setEditingTextId(null)}
+        />
+      )}
+
       {/* Selected-drawing floating toolbar / settings dialog */}
       <DrawingOverlays
-        drawing={selectedDrawing}
+        drawing={editingText ? null : selectedDrawing}
         showSettings={showDrawingSettings}
         currentTf={timeframe}
         onUpdate={(d) => onUpdateDrawing?.(d)}
