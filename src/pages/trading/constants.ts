@@ -152,6 +152,11 @@ export interface DrawingLine {
   fillColor?: string;
   /** Fill opacity 0–1 (defaults per drawing kind). */
   fillOpacity?: number;
+  /** Position tool only: the two zones, when changed from green and red. */
+  profitColor?: string;
+  profitOpacity?: number;
+  lossColor?: string;
+  lossOpacity?: number;
   /** Arrowheads on line ends (trendline / arrow). */
   arrowStart?: boolean;
   arrowEnd?: boolean;

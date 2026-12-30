@@ -4,6 +4,10 @@ import {
   ChevronsUp,
   Copy,
   GripVertical,
+  Type,
+  Pencil,
+  PaintBucket,
+  Ellipsis,
   Lock,
   LockOpen,
   type LucideIcon,
@@ -21,6 +25,7 @@ import {
   type DrawingLine,
   type DrawingLineStyle,
 } from "./constants.ts";
+import { DrawingColorPanel } from "./DrawingColorPanel.tsx";
 import {
   type DrawingTemplate,
   getTemplates,
@@ -155,50 +160,103 @@ function LineStyleButtons({
 
 const STYLE_NAMES: Record<DrawingLineStyle, string> = { solid: "Düz", dashed: "Kesikli", dotted: "Noktalı" };
 
-// One row on phones: width and style cycle on tap, colours open above the bar.
+const hex6 = (color: string) => color.slice(0, 7);
+const alphaOf = (color: string) => (color.length === 9 ? parseInt(color.slice(7), 16) / 255 : 1);
+const withAlpha = (color: string, alpha: number) => (alpha >= 1 ? hex6(color) : hex6(color) + Math.round(alpha * 255).toString(16).padStart(2, "0"));
+
+interface ColorSlot {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  color: string;
+  opacity: number;
+  onColor: (color: string) => void;
+  onOpacity: (opacity: number) => void;
+}
+
+/** What can be coloured differs by drawing: its line, its fill, or a position's two zones. */
+function colorSlots(d: DrawingLine, patch: (p: Partial<DrawingLine>) => void): ColorSlot[] {
+  if (d.type === "position") {
+    return [
+      { id: "profit", label: "Kâr rengi", icon: PaintBucket, color: d.profitColor ?? "#089981", opacity: d.profitOpacity ?? 0.2, onColor: (profitColor) => patch({ profitColor }), onOpacity: (profitOpacity) => patch({ profitOpacity }) },
+      { id: "loss", label: "Zarar rengi", icon: PaintBucket, color: d.lossColor ?? "#f23645", opacity: d.lossOpacity ?? 0.2, onColor: (lossColor) => patch({ lossColor }), onOpacity: (lossOpacity) => patch({ lossOpacity }) },
+    ];
+  }
+  const line: ColorSlot = {
+    id: "line",
+    label: "Renk",
+    icon: d.type === "text" ? Type : Pencil,
+    color: hex6(d.color),
+    opacity: alphaOf(d.color),
+    onColor: (color) => patch({ color: withAlpha(color, alphaOf(d.color)) }),
+    onOpacity: (alpha) => patch({ color: withAlpha(d.color, alpha) }),
+  };
+  if (!FILLABLE.has(d.type)) return [line];
+  return [
+    line,
+    { id: "fill", label: "Dolgu rengi", icon: PaintBucket, color: hex6(d.fillColor ?? d.color), opacity: d.fillOpacity ?? 0.14, onColor: (fillColor) => patch({ fillColor }), onOpacity: (fillOpacity) => patch({ fillOpacity }) },
+  ];
+}
+
+// On phones: a small bar that floats over the chart and can be dragged out of
+// the way. Each colour button wears its colour; the rest hides behind "…".
 function PhoneDrawingToolbar({ drawing, onUpdate, onClone, onRemove, onOpenSettings }: DrawingToolbarProps) {
   const patch = (p: Partial<DrawingLine>) => onUpdate({ ...drawing, ...p });
-  const [colors, setColors] = useState(false);
+  const drag = useDragOffset();
+  const [open, setOpen] = useState("");
   const width = drawing.width ?? 2;
   const style = drawing.lineStyle ?? "solid";
-  const button = "flex h-10 min-w-0 flex-1 items-center justify-center rounded";
+  const button = "flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg";
   const nextWidth = DRAWING_WIDTHS[(DRAWING_WIDTHS.indexOf(width as (typeof DRAWING_WIDTHS)[number]) + 1) % DRAWING_WIDTHS.length]!;
   const nextStyle = LINE_STYLES[(LINE_STYLES.findIndex((s) => s.style === style) + 1) % LINE_STYLES.length]!.style;
+  const slots = colorSlots(drawing, patch);
+  const active = slots.find((s) => s.id === open);
+  const more = [
+    { label: drawing.locked ? "Kilidi aç" : "Kilitle", icon: drawing.locked ? Lock : LockOpen, run: () => patch({ locked: !drawing.locked }) },
+    ...(drawing.type === "horizontal" || drawing.type === "trendline" ? [{ label: drawing.alertEnabled ? "Alarmı kaldır" : "Fiyat alarmı", icon: Bell, run: () => patch({ alertEnabled: !drawing.alertEnabled }) }] : []),
+    { label: "Kopyala", icon: Copy, run: onClone },
+    { label: "Ayarlar", icon: Settings2, run: onOpenSettings },
+  ];
   return (
-    <div lang="tr" className="absolute inset-x-2 bottom-9 z-30 rounded-lg border border-border bg-card shadow-xl">
-      {colors && (
-        <div className="flex justify-between border-b border-border px-1 py-1">
-          {DRAWING_COLORS.map((c) => (
-            <button key={c} type="button" aria-label={`Renk ${c}`} onClick={() => { patch({ color: c }); setColors(false); }} className="flex h-10 min-w-0 flex-1 items-center justify-center">
-              <span className={cn("h-6 w-6 rounded-full border border-border", drawing.color === c && "ring-2 ring-primary")} style={{ backgroundColor: c }} />
+    <div lang="tr" style={drag.style} className="absolute left-2 top-12 z-30 flex w-max flex-col items-start">
+      <div role="toolbar" aria-label="Seçili çizim" className="flex items-center rounded-xl border border-border bg-card px-0.5 py-0.5 text-foreground shadow-xl">
+        <span aria-label="Çubuğu taşı" onPointerDown={drag.onPointerDown} className="flex h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/60">
+          <GripVertical aria-hidden="true" className="h-4 w-4" />
+        </span>
+        {slots.map((s) => (
+          <button key={s.id} type="button" aria-label={s.label} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? "" : s.id)} className={cn(button, open === s.id && "bg-secondary")}>
+            <s.icon className="h-4 w-4" />
+            <span className="mt-0.5 h-1 w-5 rounded-full" style={{ background: s.color }} />
+          </button>
+        ))}
+        {drawing.type !== "position" && drawing.type !== "text" && (
+          <>
+            <button type="button" aria-label={`Kalınlık ${width}`} onClick={() => patch({ width: nextWidth })} className={button}>
+              <span className="text-xs font-semibold tabular-nums">{width}px</span>
+            </button>
+            <button type="button" aria-label={`Çizgi: ${STYLE_NAMES[style]}`} onClick={() => patch({ lineStyle: nextStyle })} className={button}>
+              <svg width="22" height="4" viewBox="0 0 22 4" aria-hidden="true">
+                <line x1="1" y1="2" x2="21" y2="2" stroke="currentColor" strokeWidth="2" strokeDasharray={LINE_STYLES.find((s) => s.style === style)?.dash || undefined} />
+              </svg>
+            </button>
+          </>
+        )}
+        <button type="button" aria-label="Sil" onClick={onRemove} className={button}><Trash2 className="h-4 w-4" /></button>
+        <button type="button" aria-label="Diğer" aria-expanded={open === "more"} onClick={() => setOpen(open === "more" ? "" : "more")} className={cn(button, open === "more" && "bg-secondary")}>
+          <Ellipsis className="h-4 w-4" />
+        </button>
+      </div>
+      {active && <DrawingColorPanel key={active.id} label={active.label} color={active.color} opacity={active.opacity} onColor={active.onColor} onOpacity={active.onOpacity} />}
+      {open === "more" && (
+        <div className="mt-1.5 w-44 rounded-xl border border-border bg-card p-1 shadow-2xl">
+          {more.map((item) => (
+            <button key={item.label} type="button" onClick={() => { setOpen(""); item.run(); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm active:bg-secondary">
+              <item.icon className="h-4 w-4 text-muted-foreground" />
+              {item.label}
             </button>
           ))}
         </div>
       )}
-      <div role="toolbar" aria-label="Seçili çizim" className="flex items-center px-1 py-0.5 text-muted-foreground">
-        <button type="button" aria-label="Renk" aria-expanded={colors} onClick={() => setColors(!colors)} className={button}>
-          <span className="h-5 w-5 rounded-full border border-border" style={{ backgroundColor: drawing.color }} />
-        </button>
-        <button type="button" aria-label={`Kalınlık ${width}`} onClick={() => patch({ width: nextWidth })} className={button}>
-          <span className="block w-5 rounded-full bg-current" style={{ height: width }} />
-        </button>
-        <button type="button" aria-label={`Çizgi: ${STYLE_NAMES[style]}`} onClick={() => patch({ lineStyle: nextStyle })} className={button}>
-          <svg width="22" height="4" viewBox="0 0 22 4" aria-hidden="true">
-            <line x1="1" y1="2" x2="21" y2="2" stroke="currentColor" strokeWidth="2" strokeDasharray={LINE_STYLES.find((s) => s.style === style)?.dash || undefined} />
-          </svg>
-        </button>
-        <button type="button" aria-label="Kilitle" aria-pressed={Boolean(drawing.locked)} onClick={() => patch({ locked: !drawing.locked })} className={cn(button, drawing.locked && "text-primary")}>
-          {drawing.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
-        </button>
-        {(drawing.type === "horizontal" || drawing.type === "trendline") && (
-          <button type="button" aria-label="Fiyat alarmı" aria-pressed={Boolean(drawing.alertEnabled)} onClick={() => patch({ alertEnabled: !drawing.alertEnabled })} className={cn(button, drawing.alertEnabled && "text-primary")}>
-            <Bell className="h-4 w-4" />
-          </button>
-        )}
-        <button type="button" aria-label="Kopyala" onClick={onClone} className={button}><Copy className="h-4 w-4" /></button>
-        <button type="button" aria-label="Ayarlar" onClick={onOpenSettings} className={button}><Settings2 className="h-4 w-4" /></button>
-        <button type="button" aria-label="Sil" onClick={onRemove} className={cn(button, "text-[#f6465d]")}><Trash2 className="h-4 w-4" /></button>
-      </div>
     </div>
   );
 }
@@ -320,7 +378,7 @@ function FillControls({
       <div className="flex items-center gap-2">
         <input
           type="color"
-          value={drawing.fillColor ?? drawing.color}
+          value={hex6(drawing.fillColor ?? drawing.color)}
           onChange={(e) => patch({ fillColor: e.target.value })}
           className="h-6 w-8 cursor-pointer bg-transparent border-0 p-0"
         />
@@ -482,7 +540,7 @@ function TextFormatBar({
     <div className="flex items-center gap-1.5">
       <input
         type="color"
-        value={drawing.color}
+        value={hex6(drawing.color)}
         onChange={(e) => patch({ color: e.target.value })}
         title="Yazı rengi"
         className="h-7 w-9 cursor-pointer rounded bg-transparent border border-border p-0.5"
@@ -584,7 +642,7 @@ function TextSettings({
         label="Çerçeve"
         enabled={Boolean(drawing.textBorder)}
         color={drawing.textBorderColor ?? ""}
-        fallback={drawing.color}
+        fallback={hex6(drawing.color)}
         onToggle={(textBorder) => patch({ textBorder })}
         onColor={(textBorderColor) => patch({ textBorderColor, textBorder: true })}
       />
@@ -605,7 +663,7 @@ function LineStyleSection({
       <SettingsRow label="Renk">
         <input
           type="color"
-          value={drawing.color}
+          value={hex6(drawing.color)}
           onChange={(e) => patch({ color: e.target.value })}
           className="h-6 w-10 cursor-pointer bg-transparent border-0 p-0"
         />

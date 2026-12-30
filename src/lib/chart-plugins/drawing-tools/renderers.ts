@@ -3,6 +3,8 @@ import type { DrawingLine, DrawingLineStyle } from "../../../pages/trading/const
 import type { DrawCtxInfo, ResolvedEntry, ResolvedFibLevel } from "./types";
 
 const HANDLE_RADIUS = 5;
+/** Fingers need something to see under them. */
+const handleRadius = () => (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 7 : HANDLE_RADIUS);
 const LINE_WIDTH = 2;
 const FIB_BAND_ALPHA = 0.08;
 const RECT_FILL_ALPHA = 0.14;
@@ -13,9 +15,11 @@ interface BPt {
 }
 
 function hexToRgba(hex: string, alpha: number): string {
-  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})?$/i.exec(hex);
   if (!m) return hex;
-  return `rgba(${parseInt(m[1]!, 16)}, ${parseInt(m[2]!, 16)}, ${parseInt(m[3]!, 16)}, ${alpha})`;
+  // A see-through line colour (#rrggbbaa) makes its fills fainter too.
+  const own = m[4] ? parseInt(m[4], 16) / 255 : 1;
+  return `rgba(${parseInt(m[1]!, 16)}, ${parseInt(m[2]!, 16)}, ${parseInt(m[3]!, 16)}, ${alpha * own})`;
 }
 
 function toBitmap(scope: BitmapCoordinatesRenderingScope, x: number, y: number): BPt {
@@ -68,10 +72,10 @@ function drawHandle(scope: BitmapCoordinatesRenderingScope, p: BPt, color: strin
   const ctx = scope.context;
   ctx.save();
   ctx.beginPath();
-  ctx.arc(p.x, p.y, HANDLE_RADIUS * scope.horizontalPixelRatio, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
+  ctx.arc(p.x, p.y, handleRadius() * scope.horizontalPixelRatio, 0, Math.PI * 2);
+  ctx.fillStyle = "#14120e";
   ctx.fill();
-  ctx.lineWidth = 1.5 * scope.horizontalPixelRatio;
+  ctx.lineWidth = 2.25 * scope.horizontalPixelRatio;
   ctx.strokeStyle = color;
   ctx.stroke();
   ctx.restore();
@@ -313,24 +317,27 @@ function renderPosition(
   const xa = Math.min(x1, x2);
   const xb = Math.max(x1, x2);
   // Unselected, the tool is just its two zones, so the candles stay readable.
-  posZone(scope, xa, xb, y1, yTarget, POS_GREEN);
-  posZone(scope, xa, xb, y1, yStop, POS_RED);
-  if (e.progress) posProgress(scope, e.progress, y1, e.outcome?.side === "loss" ? POS_RED : POS_GREEN);
+  const profit = e.d.profitColor ?? POS_GREEN;
+  const loss = e.d.lossColor ?? POS_RED;
+  posZone(scope, xa, xb, y1, yTarget, profit, e.d.profitOpacity);
+  posZone(scope, xa, xb, y1, yStop, loss, e.d.lossOpacity);
+  if (e.progress) posProgress(scope, e.progress, y1, e.outcome?.side === "loss" ? loss : profit);
   strokeLine(scope, toBitmap(scope, xa, y1), toBitmap(scope, xb, y1), "#9598a1", 1);
   if (!showHandles(e) && e.state !== "preview") return;
   if (info.guide?.id === e.d.id) {
     const key = info.guide.key;
     const y = key === "stopPrice" ? yStop : key === "targetPrice" ? yTarget : y1;
-    const color = key === "stopPrice" ? POS_RED : key === "targetPrice" ? POS_GREEN : "#9598a1";
+    const color = key === "stopPrice" ? loss : key === "targetPrice" ? profit : "#9598a1";
     strokeLine(scope, toBitmap(scope, 0, y), { x: scope.bitmapSize.width, y: toBitmap(scope, 0, y).y }, color, 1, [5, 4]);
   }
 
   const { target, middle, stop } = positionLabels(e.d, info);
   const xm = (xa + xb) / 2;
   // Each distance label sits outside its own zone, the ratio on the entry line.
-  drawPill(scope, xm, yTarget + (yTarget < y1 ? -13 : 13), target, POS_GREEN);
-  drawPill(scope, xm, yStop + (yStop < y1 ? -13 : 13), stop, POS_RED);
-  drawPill(scope, xm, y1, middle, "#2a2e39");
+  drawPill(scope, xm, yTarget + (yTarget < y1 ? -13 : 13), target, profit);
+  drawPill(scope, xm, yStop + (yStop < y1 ? -13 : 13), stop, loss);
+  // The size and the ratio, one over the other, in a framed box on the entry line.
+  drawPill(scope, xm, y1, middle.split(" · ").reverse(), "#2a2e39", "#d1d4dc");
   if (!showHandles(e)) return;
   drawSquareHandle(scope, toBitmap(scope, xa, yTarget), e.d.color);
   drawSquareHandle(scope, toBitmap(scope, xa, yStop), e.d.color);
@@ -345,12 +352,13 @@ function posZone(
   yFrom: number,
   yTo: number,
   color: string,
+  opacity = 0.2,
 ): void {
   const ctx = scope.context;
   const a = toBitmap(scope, xa, Math.min(yFrom, yTo));
   const b = toBitmap(scope, xb, Math.max(yFrom, yTo));
   ctx.save();
-  ctx.fillStyle = hexToRgba(color, 0.2);
+  ctx.fillStyle = hexToRgba(color, opacity);
   ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
   ctx.restore();
 }
@@ -369,42 +377,50 @@ function posProgress(
 
 function drawSquareHandle(scope: BitmapCoordinatesRenderingScope, p: BPt, color: string): void {
   const ctx = scope.context;
-  const half = HANDLE_RADIUS * scope.horizontalPixelRatio;
+  const half = handleRadius() * scope.horizontalPixelRatio;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(p.x - half, p.y - half, half * 2, half * 2, 2 * scope.horizontalPixelRatio);
-  ctx.fillStyle = "#ffffff";
+  ctx.roundRect(p.x - half, p.y - half, half * 2, half * 2, 3 * scope.horizontalPixelRatio);
+  ctx.fillStyle = "#14120e";
   ctx.fill();
-  ctx.lineWidth = 1.5 * scope.horizontalPixelRatio;
+  ctx.lineWidth = 2.25 * scope.horizontalPixelRatio;
   ctx.strokeStyle = color;
   ctx.stroke();
   ctx.restore();
 }
 
-/** A centred one-line label, kept inside the pane. */
+/** A centred label of one or more lines, kept inside the pane. */
 function drawPill(
   scope: BitmapCoordinatesRenderingScope,
   x: number,
   y: number,
-  text: string,
+  text: string | string[],
   background: string,
+  frame?: string,
 ): void {
   const ctx = scope.context;
+  const lines = typeof text === "string" ? [text] : text;
   const at = toBitmap(scope, x, y);
   const hpr = scope.horizontalPixelRatio;
   const vpr = scope.verticalPixelRatio;
   ctx.save();
   ctx.font = `${Math.round(11 * vpr)}px sans-serif`;
-  const width = ctx.measureText(text).width + 12 * hpr;
-  const height = 18 * vpr;
+  const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 14 * hpr;
+  const height = (4 + 14 * lines.length) * vpr;
   const left = Math.max(0, Math.min(at.x - width / 2, scope.bitmapSize.width - width));
   ctx.fillStyle = background;
   ctx.beginPath();
-  ctx.roundRect(left, at.y - height / 2, width, height, 4 * hpr);
+  ctx.roundRect(left, at.y - height / 2, width, height, 5 * hpr);
   ctx.fill();
+  if (frame) {
+    ctx.lineWidth = hpr;
+    ctx.strokeStyle = frame;
+    ctx.stroke();
+  }
   ctx.fillStyle = "#ffffff";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, left + 6 * hpr, at.y);
+  ctx.textAlign = "center";
+  lines.forEach((line, i) => ctx.fillText(line, left + width / 2, at.y + (i - (lines.length - 1) / 2) * 14 * vpr));
   ctx.restore();
 }
 

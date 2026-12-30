@@ -13,6 +13,10 @@ export type StylePatch = Partial<
     | "lineStyle"
     | "fillColor"
     | "fillOpacity"
+    | "profitColor"
+    | "profitOpacity"
+    | "lossColor"
+    | "lossOpacity"
     | "arrowStart"
     | "arrowEnd"
     | "fontSize"
@@ -55,6 +59,10 @@ export function pickStyle(d: DrawingLine): StylePatch {
     lineStyle: d.lineStyle,
     fillColor: d.fillColor,
     fillOpacity: d.fillOpacity,
+    profitColor: d.profitColor,
+    profitOpacity: d.profitOpacity,
+    lossColor: d.lossColor,
+    lossOpacity: d.lossOpacity,
     arrowStart: d.arrowStart,
     arrowEnd: d.arrowEnd,
     fontSize: d.fontSize,
