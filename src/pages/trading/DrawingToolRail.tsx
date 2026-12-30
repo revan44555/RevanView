@@ -227,11 +227,11 @@ function PhoneDrawingTools({
   return (
     <div lang="tr" className="contents">
       {starred.length > 0 && !open && (
-        <div aria-label="Favori çizim araçları" role="toolbar" style={rail.style} className="rv-minirail absolute left-0 top-[30%] z-20 flex max-h-[65%] flex-col items-center rounded-md border border-border bg-card/90 py-0.5">
+        <div aria-label="Favori çizim araçları" role="toolbar" style={rail.style} className="absolute left-0 top-[30%] z-20 flex max-h-[65%] flex-col items-center rounded-md border border-border bg-card/90 py-0.5">
           <span aria-label="Favorileri taşı" {...rail.handle} className="flex h-5 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/60">
             <GripHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
           </span>
-          <div className="no-scrollbar flex min-h-0 flex-col overflow-y-auto">
+          <div className="no-scrollbar flex min-h-0 flex-col gap-1 overflow-y-auto px-0.5">
             {starred.map((t) => (
               <button
                 key={t.tool}
@@ -239,7 +239,7 @@ function PhoneDrawingTools({
                 aria-label={t.label}
                 aria-pressed={drawingTool === t.tool}
                 onClick={() => onDrawingTool(drawingTool === t.tool ? "none" : t.tool)}
-                className={cn("flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded", drawingTool === t.tool ? "bg-primary/20 text-primary" : "text-muted-foreground")}
+                className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded", drawingTool === t.tool ? "bg-primary/20 text-primary" : "text-muted-foreground")}
               >
                 <t.icon className="h-4 w-4" />
               </button>

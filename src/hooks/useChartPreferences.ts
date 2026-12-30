@@ -35,6 +35,22 @@ export interface ChartPreferences {
   colorOrderLine: string;
   colorTpLine: string;
   colorSlLine: string;
+  // ── Finer appearance (empty string = default) ──
+  colorBorderUp: string;
+  colorBorderDown: string;
+  colorWickUp: string;
+  colorWickDown: string;
+  crosshairStyle: string;
+  scaleTextSize: string;
+  /** Empty space above and below the candles, in percent of the chart. */
+  marginTop: string;
+  marginBottom: string;
+  /** Empty bars to the right of the last candle. */
+  rightOffset: string;
+  showGridVert: boolean;
+  showGridHorz: boolean;
+  invertScale: boolean;
+  showLastPriceLine: boolean;
   // ── Chart templates ──
   /** Name of the template the chart currently tracks ("" = none). */
   activeChartTemplate: string;
@@ -80,6 +96,19 @@ const DEFAULT_CHART_PREFS: ChartPreferences = {
   colorOrderLine: "",
   colorTpLine: "",
   colorSlLine: "",
+  colorBorderUp: "",
+  colorBorderDown: "",
+  colorWickUp: "",
+  colorWickDown: "",
+  crosshairStyle: "",
+  scaleTextSize: "",
+  marginTop: "",
+  marginBottom: "",
+  rightOffset: "",
+  showGridVert: true,
+  showGridHorz: true,
+  invertScale: false,
+  showLastPriceLine: true,
   activeChartTemplate: "",
   chartTemplateAutosave: false,
   showWicks: true,
@@ -114,6 +143,10 @@ const BOOL_PREF_KEYS = [
   "challengeMaxDrawdownLine",
   "challengeProfitTargetLine",
   "chartTemplateAutosave",
+  "showGridVert",
+  "showGridHorz",
+  "invertScale",
+  "showLastPriceLine",
 ] as const;
 
 /** String preference keys stored raw (empty string allowed). */
@@ -132,6 +165,15 @@ const STRING_PREF_KEYS = [
   "colorTpLine",
   "colorSlLine",
   "activeChartTemplate",
+  "colorBorderUp",
+  "colorBorderDown",
+  "colorWickUp",
+  "colorWickDown",
+  "crosshairStyle",
+  "scaleTextSize",
+  "marginTop",
+  "marginBottom",
+  "rightOffset",
 ] as const;
 
 /**
@@ -167,6 +209,19 @@ export const TEMPLATE_PREF_KEYS = [
   "colorOrderLine",
   "colorTpLine",
   "colorSlLine",
+  "colorBorderUp",
+  "colorBorderDown",
+  "colorWickUp",
+  "colorWickDown",
+  "crosshairStyle",
+  "scaleTextSize",
+  "marginTop",
+  "marginBottom",
+  "rightOffset",
+  "showGridVert",
+  "showGridHorz",
+  "invertScale",
+  "showLastPriceLine",
 ] as const;
 
 export type TemplatePrefKey = (typeof TEMPLATE_PREF_KEYS)[number];
@@ -231,6 +286,11 @@ export function updateChartPreferences(patch: Partial<ChartPreferences>): Trader
   writeScopedTraderPrefs(next, userId);
   dispatchChartPrefsUpdated();
   return next;
+}
+
+/** Puts every look and overlay choice back to how the chart ships. */
+export function resetChartAppearance(): void {
+  updateChartPreferences(Object.fromEntries(TEMPLATE_PREF_KEYS.map((key) => [key, DEFAULT_CHART_PREFS[key]])));
 }
 
 export function notifyChartPreferencesUpdated(): void {

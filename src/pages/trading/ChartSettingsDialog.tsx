@@ -13,6 +13,7 @@ import { useState, type ReactNode } from "react";
 import { type ChartPreferences, updateChartPreferences } from "../../hooks/useChartPreferences.ts";
 import { useDragOffset } from "../../hooks/useDragOffset.ts";
 import { isPhone } from "./drawingStyles.ts";
+import { PhoneChartSettings } from "./PhoneChartSettings.tsx";
 import { cn } from "../../lib/utils.ts";
 import { CHART_COLORS, type ChartColors } from "./constants.ts";
 
@@ -78,53 +79,6 @@ const RESET_BY_TAB: Partial<Record<TabId, Partial<ChartPreferences>>> = {
   },
 };
 
-/** The phone shows this dialog in Turkish. */
-const TURKISH: Record<string, string> = {
-  "Chart Settings": "Grafik ayarları",
-  "Appearance": "Görünüm",
-  "Colors": "Renkler",
-  "Trading": "İşlem",
-  "Events": "Seanslar",
-  "Challenge": "Kurallar",
-  "Candles": "Mumlar",
-  "Wicks": "Fitiller",
-  "Candle borders": "Mum kenarlığı",
-  "Chart elements": "Grafik öğeleri",
-  "Volume": "Hacim",
-  "Grid lines": "Izgara çizgileri",
-  "Symbol watermark": "Parite filigranı",
-  "Candle countdown": "Mum geri sayımı",
-  "OHLC legend": "Fiyat bilgisi (OHLC)",
-  "Background": "Arka plan",
-  "Grid": "Izgara",
-  "Scales text": "Eksen yazısı",
-  "Crosshair": "İmleç",
-  "Price & order lines": "Fiyat ve emir çizgileri",
-  "Price &amp; order lines": "Fiyat ve emir çizgileri",
-  "Bid line": "Alış çizgisi",
-  "Ask line": "Satış çizgisi",
-  "Open positions": "Açık pozisyonlar",
-  "Pending orders": "Bekleyen emirler",
-  "Take profit": "Kâr al",
-  "Stop loss": "Zarar durdur",
-  "Candle body, border & wick": "Mum gövdesi ve fitili",
-  "Reset": "Sıfırla",
-  "Reset to defaults": "Varsayılana dön",
-  "Price lines": "Fiyat çizgileri",
-  "Positions & orders": "Pozisyon ve emirler",
-  "Show positions and orders on chart": "Pozisyon ve emirleri grafikte göster",
-  "Sessions": "Seanslar",
-  "Session breaks": "Gün ayırıcıları",
-  "Session highlighting": "Seans renklendirme",
-  "Challenge levels on chart": "Grafikte kural seviyeleri",
-  "Show challenge levels": "Kural seviyelerini göster",
-  "Daily loss limit": "Günlük zarar sınırı",
-  "Max drawdown": "Azami düşüş",
-  "Profit target": "Kâr hedefi",
-  "Ok": "Tamam",
-};
-const t = (text: string) => (isPhone() ? (TURKISH[text] ?? text) : text);
-
 function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   // In-flow flex knob with explicit p-0/border-0 — relying on absolute
   // positioning let the browser's default button padding push the knob off
@@ -166,8 +120,8 @@ function ToggleRow({
   return (
     <div className={cn("flex items-center justify-between gap-4 py-2", disabled && "opacity-40")}>
       <div className="min-w-0">
-        <div className="text-xs text-foreground">{t(label)}</div>
-        {hint && !isPhone() && <div className="text-[10px] text-muted-foreground">{hint}</div>}
+        <div className="text-xs text-foreground">{label}</div>
+        {hint && <div className="text-[10px] text-muted-foreground">{hint}</div>}
       </div>
       <Switch checked={checked} onChange={disabled ? () => undefined : onChange} />
     </div>
@@ -207,7 +161,7 @@ function ColorRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
-      <div className="text-xs text-foreground">{t(label)}</div>
+      <div className="text-xs text-foreground">{label}</div>
       <div className="flex items-center gap-2">
         <ColorSwatch value={value} fallback={fallback} onChange={onChange} />
         {value && (
@@ -215,7 +169,7 @@ function ColorRow({
             onClick={() => onChange("")}
             className="text-[10px] text-muted-foreground hover:text-foreground"
           >
-            {t("Reset")}
+            Reset
           </button>
         )}
       </div>
@@ -235,7 +189,7 @@ function ColorPairRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
-      <div className="text-xs text-foreground">{t(label)}</div>
+      <div className="text-xs text-foreground">{label}</div>
       <div className="flex items-center gap-1.5">
         <ColorSwatch {...a} />
         <ColorSwatch {...b} />
@@ -247,7 +201,7 @@ function ColorPairRow({
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <div className="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground first:mt-0">
-      {typeof children === "string" ? t(children) : children}
+      {children}
     </div>
   );
 }
@@ -489,13 +443,11 @@ function ChallengeTab({ prefs, hasAccount }: { prefs: ChartPreferences; hasAccou
         disabled={!master}
         onChange={(v) => set({ challengeProfitTargetLine: v })}
       />
-      {!isPhone() && (
         <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">
         Lines appear while you have an open position in the charted symbol — the price at which your
         equity would hit each limit is computed from your net exposure and moves with every tick.
         {!hasAccount && " Select an account to enable."}
       </p>
-      )}
     </div>
   );
 }
@@ -529,6 +481,7 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
   const [tab, setTab] = useState<TabId>("appearance");
   const drag = useDragOffset();
   if (!open) return null;
+  if (isPhone()) return <PhoneChartSettings {...props} />;
 
   const close = () => {
     drag.reset();
@@ -540,43 +493,42 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
 
   return (
     <div
-      className={cn("fixed inset-0 z-[80] flex justify-center bg-black/50", isPhone() ? "items-end" : "items-center")}
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50"
       onClick={close}
     >
       <div
-        className={cn("flex flex-col overflow-hidden border border-border bg-card shadow-2xl", isPhone() ? "h-[55%] w-full rounded-t-2xl pb-[env(safe-area-inset-bottom)]" : "h-[440px] w-[560px] max-w-[94vw] rounded-lg")}
-        style={isPhone() ? undefined : drag.style}
+        className="flex h-[440px] w-[560px] max-w-[94vw] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl"
+        style={drag.style}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle header */}
         <div
-          onPointerDown={isPhone() ? undefined : drag.onPointerDown}
+          onPointerDown={drag.onPointerDown}
           className="flex cursor-grab select-none items-center justify-between border-b border-border px-3 py-2.5 active:cursor-grabbing"
         >
           <div className="flex items-center gap-1.5">
-            {!isPhone() && <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60" />}
-            <h2 className="text-sm font-semibold text-foreground">{t("Chart Settings")}</h2>
+            <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60" />
+            <h2 className="text-sm font-semibold text-foreground">Chart Settings</h2>
           </div>
           <button onClick={close} className="text-muted-foreground hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className={cn("flex min-h-0 flex-1", isPhone() && "flex-col")}>
-          <div className={isPhone() ? "no-scrollbar flex shrink-0 gap-1 overflow-x-auto border-b border-border p-1.5" : "w-36 shrink-0 border-r border-border p-2"}>
+        <div className="flex min-h-0 flex-1">
+          <div className="w-36 shrink-0 border-r border-border p-2">
             {tabs.map((item) => (
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "flex items-center gap-2 rounded px-2.5 py-1.5 text-left text-xs transition-colors",
-                  isPhone() ? "shrink-0" : "w-full",
+                  "flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-xs transition-colors",
                   tab === item.id
                     ? "bg-primary/15 text-primary"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
-                {!isPhone() && item.icon}
-                {t(item.label)}
+                {item.icon}
+                {item.label}
               </button>
             ))}
           </div>
@@ -592,7 +544,7 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
               className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="h-3 w-3" />
-              {t("Reset to defaults")}
+              Reset to defaults
             </button>
           ) : (
             <span />
@@ -601,7 +553,7 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
             onClick={close}
             className="rounded bg-secondary px-3 py-1 text-xs text-foreground hover:bg-secondary/70"
           >
-            {t("Ok")}
+            Ok
           </button>
         </div>
       </div>

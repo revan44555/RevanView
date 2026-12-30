@@ -188,6 +188,13 @@ function restoreLegendOnLeave(
 // CHART PANEL (lightweight-charts)
 // ═══════════════════════════════════════════════════════════
 
+const CROSSHAIR_STYLES: Record<string, LineStyle> = {
+  large: LineStyle.LargeDashed,
+  dashed: LineStyle.Dashed,
+  dotted: LineStyle.Dotted,
+  solid: LineStyle.Solid,
+};
+
 export function ChartPanel({
   candles,
   selectedSymbol,
@@ -851,10 +858,11 @@ export function ChartPanel({
     candleSeriesRef.current?.applyOptions({
       upColor: up,
       downColor: down,
-      borderUpColor: up,
-      borderDownColor: down,
-      wickUpColor: up,
-      wickDownColor: down,
+      borderUpColor: chartPrefs.colorBorderUp || up,
+      borderDownColor: chartPrefs.colorBorderDown || down,
+      wickUpColor: chartPrefs.colorWickUp || up,
+      wickDownColor: chartPrefs.colorWickDown || down,
+      priceLineVisible: chartPrefs.showLastPriceLine,
       wickVisible: chartPrefs.showWicks,
       borderVisible: chartPrefs.showCandleBorders,
     });
@@ -863,6 +871,11 @@ export function ChartPanel({
     chartPrefs.candleDownColor,
     chartPrefs.showWicks,
     chartPrefs.showCandleBorders,
+    chartPrefs.colorBorderUp,
+    chartPrefs.colorBorderDown,
+    chartPrefs.colorWickUp,
+    chartPrefs.colorWickDown,
+    chartPrefs.showLastPriceLine,
     colors.up,
     colors.down,
     chartEpoch,
@@ -875,11 +888,28 @@ export function ChartPanel({
   useEffect(() => {
     chartRef.current?.applyOptions({
       grid: {
-        vertLines: { visible: chartPrefs.showGrid },
-        horzLines: { visible: chartPrefs.showGrid },
+        vertLines: { visible: chartPrefs.showGrid && chartPrefs.showGridVert },
+        horzLines: { visible: chartPrefs.showGrid && chartPrefs.showGridHorz },
       },
     });
-  }, [chartPrefs.showGrid, chartEpoch]);
+  }, [chartPrefs.showGrid, chartPrefs.showGridVert, chartPrefs.showGridHorz, chartEpoch]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const style = CROSSHAIR_STYLES[chartPrefs.crosshairStyle] ?? (isPhone() ? LineStyle.LargeDashed : LineStyle.Dashed);
+    chart.applyOptions({ crosshair: { vertLine: { style }, horzLine: { style } } });
+    if (chartPrefs.scaleTextSize) chart.applyOptions({ layout: { fontSize: Number(chartPrefs.scaleTextSize) } });
+    else chart.applyOptions({ layout: { fontSize: window.matchMedia?.("(max-width: 767px)").matches ? 10 : 11 } });
+    chart.priceScale("right").applyOptions({
+      invertScale: chartPrefs.invertScale,
+      scaleMargins: { top: Number(chartPrefs.marginTop || 6) / 100, bottom: Number(chartPrefs.marginBottom || 18) / 100 },
+    });
+  }, [chartPrefs.crosshairStyle, chartPrefs.scaleTextSize, chartPrefs.invertScale, chartPrefs.marginTop, chartPrefs.marginBottom, chartEpoch]);
+
+  useEffect(() => {
+    if (chartPrefs.rightOffset) chartRef.current?.timeScale().applyOptions({ rightOffset: Number(chartPrefs.rightOffset) });
+  }, [chartPrefs.rightOffset, timeframe, chartEpoch]);
 
   // Timeframe change — the chart instance is NOT recreated (so drawings stay
   // attached); instead we update the persistent chart's options and re-point
@@ -1080,10 +1110,12 @@ export function ChartPanel({
   }, [activePlugins, isDark, selectedSymbol, timeframe, symbolCategory]);
 
   // ── Last price and time left in the bar ────────────────────
-  const lastPriceRef = useRef({ timeframe, up: colors.up, down: colors.down, showCountdown: true });
+  // The price tag keeps the theme's own green and red, whatever colour the candles are given.
+  const tag = isDark ? CHART_COLORS.dark : CHART_COLORS.light;
+  const lastPriceRef = useRef({ timeframe, up: tag.up, down: tag.down, showCountdown: true });
   useEffect(() => {
-    lastPriceRef.current = { timeframe, up: colors.up, down: colors.down, showCountdown: chartPrefs.showCountdown && !isReplaying };
-  }, [timeframe, colors.up, colors.down, chartPrefs.showCountdown, isReplaying]);
+    lastPriceRef.current = { timeframe, up: tag.up, down: tag.down, showCountdown: chartPrefs.showCountdown && !isReplaying };
+  }, [timeframe, tag.up, tag.down, chartPrefs.showCountdown, isReplaying]);
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series) return;
