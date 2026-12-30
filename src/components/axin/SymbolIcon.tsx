@@ -5,7 +5,7 @@ const FILES = import.meta.glob("./coins/*.svg", { eager: true, query: "?url", im
 const ICONS = new Map(Object.entries(FILES).map(([path, url]) => [path.split("/").pop()!.replace(".svg", "").toUpperCase(), url]));
 
 function baseAsset(symbol: string): string {
-  return symbol.replace(/[-/]?(USDT|USDC|USD)$/i, "").toUpperCase() || symbol.toUpperCase();
+  return symbol.replace(/(\.S|_PERP)$/, "").replace(/[-/]?(USDT|USDC|USD)$/i, "").toUpperCase() || symbol.toUpperCase();
 }
 
 export function SymbolIcon({ symbol, className }: { symbol: string; className?: string }) {

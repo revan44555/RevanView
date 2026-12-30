@@ -9,6 +9,7 @@ import { toast } from "../../services/toast.ts";
 import { cn, formatCurrency } from "../../lib/utils.ts";
 
 const LIMIT = 100;
+const MARKETS: Array<[string, string]> = [["usdm", "USDT-M"], ["spot", "Spot"], ["coinm", "COIN-M"]];
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 /** The "+" view of the market list: every pair the feed offers, with a toggle per row. */
@@ -29,6 +30,7 @@ export function AddPairs({
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [market, setMarket] = useState("usdm");
   const catalog = useQuery({
     queryKey: ["pair-catalog"],
     queryFn: () => feed!.list(),
@@ -39,9 +41,10 @@ export function AddPairs({
 
   const known = new Map(symbols.map((s) => [s.name, s]));
   // Without a catalog (sample data) the list is what the terminal already has.
-  const entries = catalog.data ?? symbols.map((s) => ({ name: s.name, price: undefined, changePct: undefined, volume: undefined }));
+  const entries = catalog.data ?? symbols.map((s) => ({ name: s.name, price: undefined, changePct: undefined, volume: undefined, market: undefined }));
+  const markets = entries.some((e) => e.market === "spot" || e.market === "coinm");
   const needle = query.trim().toUpperCase();
-  const matches = entries.filter(
+  const matches = entries.filter((e) => !markets || e.market === market).filter(
     (e) => !needle || e.name.includes(needle) || (known.get(e.name)?.displayName ?? "").toUpperCase().includes(needle),
   );
 
@@ -72,6 +75,15 @@ export function AddPairs({
         </button>
         <input autoFocus aria-label="Parite ara" placeholder="Parite ara (BTC, DOGE…)" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 text-sm" />
       </div>
+      {markets && (
+        <div className="flex gap-1 border-b border-border px-2 py-1.5 text-xs">
+          {MARKETS.map(([id, name]) => (
+            <button key={id} type="button" aria-pressed={market === id} onClick={() => setMarket(id)} className={cn("h-7 flex-1 rounded-full font-medium", market === id ? "bg-foreground text-background" : "bg-secondary text-muted-foreground")}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       {catalog.isLoading && <p className="p-4 text-xs text-muted-foreground">Binance pariteleri yükleniyor…</p>}
       {catalog.isError && <p className="p-4 text-xs text-sell">Binance parite listesine ulaşılamadı. Aşağıda yalnızca yüklü pariteler var.</p>}
       <div className="flex-1 overflow-y-auto">

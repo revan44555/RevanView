@@ -65,6 +65,22 @@ export interface CatalogEntry {
   price?: number;
   changePct?: number;
   volume?: number;
+  /** Which market it trades on, when the feed has several. */
+  market?: string;
+}
+
+/** Figures about one symbol; a feed leaves out what its market does not have. */
+export interface SymbolInfo {
+  market: string;
+  mark?: number;
+  index?: number;
+  fundingRate?: number;
+  nextFundingAt?: number;
+  openInterestUsd?: number;
+  high?: number;
+  low?: number;
+  quoteVolume?: number;
+  changePct?: number;
 }
 
 export interface MarketDataSource {
@@ -76,6 +92,8 @@ export interface MarketDataSource {
     /** Resolves once getSymbols() includes the pair. */
     add(name: string): Promise<void>;
   };
+
+  getSymbolInfo?(symbol: string): Promise<SymbolInfo>;
 
   /** Instruments the terminal may chart and trade. */
   getSymbols(): Promise<Symbol[]>;
@@ -171,6 +189,8 @@ export interface LeverageSettings {
 
 /** What an order ticket needs to know about one symbol. */
 export interface OrderTerms extends LeverageSettings {
+  /** How the symbol trades; a leveraged perpetual when omitted. "inverse" is view-only here. */
+  kind?: "perpetual" | "spot" | "inverse";
   maxLeverage: number;
   quantityStep: number;
   quantityDecimals: number;

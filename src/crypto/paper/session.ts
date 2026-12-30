@@ -202,7 +202,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     instruments: () => [...byName.values()],
     symbols: () => [...visible],
     addSymbol(symbol) {
-      if (!byName.has(symbol)) throw new CryptoError("UNKNOWN_SYMBOL", `${symbol} is not a tradable USDT perpetual`);
+      if (!byName.has(symbol)) throw new CryptoError("UNKNOWN_SYMBOL", `${symbol} is not listed on Binance`);
       visible.add(symbol);
       resubscribe();
     },

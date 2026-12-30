@@ -13,6 +13,7 @@ import { toast } from "../../services/toast.ts";
 import { getAdapter, hasAdapter } from "../../adapter/registry.ts";
 import { useWatchlists } from "./watchlists.ts";
 import { AddPairs } from "./AddPairs.tsx";
+import { MarketInfo } from "./MarketInfo.tsx";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 
 // The Hyperliquid watchlist (categories, search, windowing, risk badges) is
@@ -227,6 +228,7 @@ function GenericWatchlistPanel({
           </form>
         )}
       </div>
+      <MarketInfo symbol={selectedSymbol} />
       <div className="flex-1 overflow-y-auto">
         {filtered.map((s) => {
           const t = ticks[s.name];

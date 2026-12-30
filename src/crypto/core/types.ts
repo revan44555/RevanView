@@ -2,7 +2,7 @@
 
 export type Side = "BUY" | "SELL";
 export type MarginMode = "cross" | "isolated";
-export type InstrumentKind = "perpetual" | "spot";
+export type InstrumentKind = "perpetual" | "spot" | "inverse";
 export type OrderType = "MARKET" | "LIMIT" | "STOP_MARKET" | "STOP_LIMIT" | "TAKE_PROFIT_MARKET";
 
 export interface Instrument {

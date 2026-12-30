@@ -5,7 +5,11 @@ import type { Account, ClosedPosition, Order, PlaceOrderInput, Position, Symbol 
 import { emptyState, STARTING_BALANCE, type Engine } from "./core/engine.ts";
 import { decimalsOf } from "./core/math.ts";
 import { CryptoError, type EngineEvent, type EngineOrder, type EnginePosition, type Instrument, type OrderRequest } from "./core/types.ts";
+import { createBinanceCoinm } from "./data/binanceCoinm.ts";
 import { createBinanceFutures } from "./data/binanceFutures.ts";
+import { createBinanceSpot } from "./data/binanceSpot.ts";
+import { combineMarkets } from "./data/multi.ts";
+import { MARKET_LABELS, marketOf } from "./markets.ts";
 import type { MarketSource } from "./data/source.ts";
 import { withCustomIntervals } from "./data/custom-intervals.ts";
 import { browserAccounts, FIRST_ACCOUNT_ID, type AccountBook } from "./paper/accounts.ts";
@@ -87,11 +91,17 @@ function toPosition(engine: Engine, p: EnginePosition, accountId: string): Posit
   };
 }
 
+function displayName(instrument: Instrument): string {
+  const market = marketOf(instrument.symbol);
+  if (market === "usdm") return LABELS.get(instrument.symbol) ?? instrument.base;
+  return `${LABELS.get(`${instrument.base}USDT`) ?? instrument.base} · ${MARKET_LABELS[market]}`;
+}
+
 function toSymbol(instrument: Instrument, leverage: number): Symbol {
   return {
     id: instrument.symbol,
     name: instrument.symbol,
-    displayName: LABELS.get(instrument.symbol) ?? instrument.base,
+    displayName: displayName(instrument),
     category: "CRYPTO",
     contractSize: 1,
     tickSize: instrument.priceStep,
@@ -136,7 +146,7 @@ export interface CryptoAdapterOptions extends Omit<SessionOptions, "source" | "s
 }
 
 export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): Promise<OpenChartsAdapter> {
-  const source = withCustomIntervals(options.source ?? createBinanceFutures(), options.now);
+  const source = withCustomIntervals(options.source ?? combineMarkets({ usdm: createBinanceFutures(), spot: createBinanceSpot(), coinm: createBinanceCoinm() }), options.now);
   const symbols = [...DEFAULT_SYMBOLS.map(([base]) => `${base}USDT`), "BTCDOMUSDT", ...customSymbols()];
   // A caller with its own store keeps one account; the browser gets the account book.
   const book: AccountBook | null = options.store ? null : browserAccounts();
@@ -265,6 +275,7 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
     if (!instrument) throw new CryptoError("UNKNOWN_SYMBOL", `Unknown symbol: ${symbol}`);
     const snapshotNow = engine().account();
     return {
+      kind: instrument.kind,
       ...engine().settingsFor(symbol),
       maxLeverage: instrument.maxLeverage,
       quantityStep: instrument.qtyStep,
@@ -314,7 +325,7 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
         async list() {
           return (await source.tickers())
             .filter((t) => session.instrument(t.symbol))
-            .map((t) => ({ name: t.symbol, price: t.price, changePct: t.changePct, volume: t.volume }))
+            .map((t) => ({ name: t.symbol, price: t.price, changePct: t.changePct, volume: t.volume, market: marketOf(t.symbol) }))
             .sort((a, b) => b.volume - a.volume);
         },
         async add(name) {
@@ -324,6 +335,7 @@ export async function createCryptoAdapter(options: CryptoAdapterOptions = {}): P
           await snapshot().catch(() => {});
         },
       },
+      getSymbolInfo: async (symbol) => ({ ...(await source.info?.(symbol)), market: marketOf(symbol) }),
       getSymbols: () => Promise.resolve(session.symbols().map((s) => toSymbol(session.instrument(s)!, engine().settingsFor(s).leverage))),
       async getCandles({ symbol, timeframe, limit, fromMs, toMs }) {
         const bars = await source.candles({ symbol, timeframe, limit, from: fromMs, to: toMs });

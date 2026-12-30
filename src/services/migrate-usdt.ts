@@ -2,7 +2,7 @@
  * The live build used to call pairs BTCUSD; they are USDT pairs and are now
  * named that way. Rewrites what this browser saved under the old names, once.
  */
-const OLD_NAME = /(?<![A-Z0-9])(BTC|ETH|SOL|BNB|XRP|ADA|DOGE)USD(?![A-Z0-9])/g;
+const OLD_NAME = /(?<![A-Z0-9])(BTC|ETH|SOL|BNB|XRP|ADA|DOGE)USD(?![A-Z0-9_])/g;
 const DONE = "rv-usdt-names";
 
 export function migrateToUsdtNames(storage: Storage): void {
@@ -18,7 +18,7 @@ export function migrateToUsdtNames(storage: Storage): void {
 }
 
 /** Futures lists the cheapest coins per thousand, under another name. */
-const THOUSANDS = /(?<![A-Z0-9])(PEPE|SHIB)USDT(?![A-Z0-9])/g;
+const THOUSANDS = /(?<![A-Z0-9])(PEPE|SHIB)USDT(?![A-Z0-9.])/g;
 
 export function migrateToFuturesNames(storage: Storage): void {
   for (const key of ["rv-watchlists", "rv-custom-pairs"]) {

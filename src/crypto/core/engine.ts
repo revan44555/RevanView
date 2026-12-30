@@ -96,6 +96,8 @@ export class Engine {
   }
 
   settingsFor(symbol: string): SymbolSettings {
+    // Spot is paid for in full: the coins bought are the position.
+    if (this.options.instrument(symbol)?.kind === "spot") return { leverage: 1, marginMode: "isolated" };
     const own = this.state.settings[symbol];
     if (own) return own;
     const defaults = this.state.defaults ?? DEFAULT_SETTINGS;
@@ -155,7 +157,8 @@ export class Engine {
 
   liquidationPriceOf(symbol: string): number | null {
     const position = this.state.positions[symbol];
-    if (!position) return null;
+    // Coins paid for in full cannot be liquidated.
+    if (!position || this.options.instrument(symbol)?.kind === "spot") return null;
     let collateral = position.isolatedMargin;
     if (position.marginMode === "cross") {
       collateral = this.state.wallet;
@@ -313,6 +316,9 @@ export class Engine {
       const value = prices[key];
       if (value != null && Number.isFinite(value) && value > 0) next[key] = value;
     }
+    // Spot has no mark price: it is worth what it last traded at.
+    const spot = this.options.instrument(symbol)?.kind === "spot";
+    if (spot && next.last) next.mark = next.last;
     // Until a trade or mark arrives, the middle of the book stands in.
     if (next.bid && next.ask) {
       next.last ||= (next.bid + next.ask) / 2;
@@ -391,8 +397,17 @@ export class Engine {
     const instrument = this.requireInstrument(request.symbol);
     const behaviour = ORDER_BEHAVIOURS[request.type];
     if (!behaviour) throw new CryptoError("BAD_ORDER_TYPE", `Unsupported order type: ${request.type}`);
-    const reducing = Boolean(request.reduceOnly || request.closePosition);
+    if (instrument.kind === "inverse") throw new CryptoError("VIEW_ONLY", "COIN-M sözleşmelerinde demo işlem yok; yalnızca grafik ve fiyat");
     const position = this.state.positions[request.symbol];
+    // Spot cannot be sold short: a sale only reduces what is held.
+    if (instrument.kind === "spot" && request.side === "SELL") {
+      const held = position?.quantity ?? 0;
+      if (request.quantity > held + instrument.qtyStep / 2) {
+        throw new CryptoError("SPOT_NO_SHORT", held > 0 ? `En fazla ${held} ${instrument.base} satabilirsiniz` : `Satılacak ${instrument.base} yok (spotta açığa satış olmaz)`);
+      }
+      request = { ...request, reduceOnly: true };
+    }
+    const reducing = Boolean(request.reduceOnly || request.closePosition);
     if (reducing && (!position || Math.sign(position.quantity) === Math.sign(signed(request.side, 1)))) {
       throw new CryptoError("REDUCE_ONLY", "A reduce-only order needs an opposite position");
     }

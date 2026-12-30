@@ -32,6 +32,19 @@ export interface FundingEvent {
   mark?: number;
 }
 
+/** Figures about one symbol; a market leaves out what it does not have. */
+export interface MarketInfo {
+  mark?: number;
+  index?: number;
+  fundingRate?: number;
+  nextFundingAt?: number;
+  openInterestUsd?: number;
+  high?: number;
+  low?: number;
+  quoteVolume?: number;
+  changePct?: number;
+}
+
 export type StreamEvent =
   | { type: "quote"; symbol: string; bid: number; ask: number }
   | { type: "trade"; symbol: string; price: number; time?: number }
@@ -53,6 +66,7 @@ export interface MarketSource {
   tickers(): Promise<Ticker[]>;
   quotes(symbols: readonly string[]): Promise<Array<{ symbol: string; bid: number; ask: number }>>;
   fundingHistory(symbol: string, from: number, to: number): Promise<FundingEvent[]>;
+  info?(symbol: string): Promise<MarketInfo>;
   connect(onEvent: (event: StreamEvent) => void, onState: (state: SourceState) => void): void;
   want(subscription: Subscription): void;
   disconnect(): void;

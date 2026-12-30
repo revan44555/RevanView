@@ -24,7 +24,7 @@ function securityHeaders(): Plugin {
         extraConnect: [
           ...extraConnectFromEnv(env),
           // Live market data for the Binance paper-trading build.
-          ...(chooseAdapter(env) === "binance" ? ["https://api.binance.com", "https://fapi.binance.com", "https://api.coingecko.com", "wss://stream.binance.com:9443", "wss://fstream.binance.com"] : []),
+          ...(chooseAdapter(env) === "binance" ? ["https://api.binance.com", "https://fapi.binance.com", "https://api.coingecko.com", "wss://stream.binance.com:9443", "wss://fstream.binance.com", "https://data-api.binance.vision", "wss://data-stream.binance.vision", "https://dapi.binance.com", "wss://dstream.binance.com"] : []),
         ],
         allowTradingView: env.VITE_CSP_ALLOW_TRADINGVIEW === "1",
       };

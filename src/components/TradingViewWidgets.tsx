@@ -122,6 +122,8 @@ const TV_TECHNICAL_INTERVAL_MAP: Record<string, string> = {
 
 function mapSymbol(symbol: string): string {
   if (TV_SYMBOL_MAP[symbol]) return TV_SYMBOL_MAP[symbol];
+  if (symbol.endsWith(".S")) return `BINANCE:${symbol.slice(0, -2)}`;
+  if (symbol.endsWith("USD_PERP")) return `BINANCE:${symbol.slice(0, -5)}.P`;
   if (/^[A-Z]{6}$/.test(symbol)) return `FX:${symbol}`;
   return symbol;
 }

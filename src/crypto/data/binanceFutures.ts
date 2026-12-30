@@ -45,9 +45,9 @@ export function parseInstrument(raw: ExchangeSymbol): Instrument | null {
   };
 }
 
-type RawKline = [number, string, string, string, string, string, ...unknown[]];
+export type RawKline = [number, string, string, string, string, string, ...unknown[]];
 
-const toKline = (r: RawKline): Kline => ({
+export const toKline = (r: RawKline): Kline => ({
   time: r[0], open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4]), volume: Number(r[5]),
 });
 
@@ -67,6 +67,8 @@ export function parseStream(data: unknown): StreamEvent[] {
   }
   return [];
 }
+
+export type BinanceOptions = BinanceFuturesOptions;
 
 export interface BinanceFuturesOptions {
   fetchImpl?: typeof fetch;
@@ -137,6 +139,20 @@ export function createBinanceFutures(options: BinanceFuturesOptions = {}): Marke
     async fundingHistory(symbol, from, to) {
       const rows = await get<Array<{ fundingTime: number; fundingRate: string; markPrice?: string }>>("fundingRate", { symbol, startTime: from, endTime: to, limit: 100 });
       return rows.map((r) => ({ time: r.fundingTime, rate: Number(r.fundingRate), mark: Number(r.markPrice) || undefined }));
+    },
+
+    async info(symbol) {
+      const [premium, interest, day] = await Promise.all([
+        get<{ markPrice: string; indexPrice: string; lastFundingRate: string; nextFundingTime: number }>("premiumIndex", { symbol }),
+        get<{ openInterest: string }>("openInterest", { symbol }),
+        get<{ highPrice: string; lowPrice: string; quoteVolume: string; priceChangePercent: string }>("ticker/24hr", { symbol }),
+      ]);
+      return {
+        mark: Number(premium.markPrice), index: Number(premium.indexPrice),
+        fundingRate: Number(premium.lastFundingRate), nextFundingAt: premium.nextFundingTime,
+        openInterestUsd: Number(interest.openInterest) * Number(premium.markPrice),
+        high: Number(day.highPrice), low: Number(day.lowPrice), quoteVolume: Number(day.quoteVolume), changePct: Number(day.priceChangePercent),
+      };
     },
 
     connect(onEvent, onState) {

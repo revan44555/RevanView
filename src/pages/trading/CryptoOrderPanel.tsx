@@ -45,6 +45,7 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
 
   const terms = derivatives.terms(symbol);
   const switchable = Boolean(demoAccounts());
+  const spot = terms.kind === "spot";
   const noAccount = switchable && !accountId;
   const price = (type === "MARKET" ? undefined : positive(level)) ?? (tick ? (tick.bid + tick.ask) / 2 : undefined);
   const entered = positive(amount);
@@ -116,13 +117,24 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
     </label>
   );
 
+  if (terms.kind === "inverse") {
+    return (
+      <div lang="tr" className="space-y-2 p-3 text-xs">
+        <span className="text-sm font-semibold">{symbol} · COIN-M</span>
+        <p className="text-muted-foreground">Coin teminatlı sözleşmelerde demo işlem yok; grafik ve fiyat izlenebilir. İşlem için Spot veya USDT-M paritesi seçin.</p>
+      </div>
+    );
+  }
+
   return (
     <div lang="tr" className="h-full space-y-3 overflow-y-auto p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold">{symbol} · Vadeli</span>
+        <span className="text-sm font-semibold">{symbol.replace(/\.S$/, "")} · {spot ? "Spot" : "Vadeli"}</span>
         <span className="font-mono text-xs text-muted-foreground">{tick ? formatNumber((tick.bid + tick.ask) / 2, digits) : "—"}</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-end gap-2">
+        {!spot && (
+          <>
         <div className="flex overflow-hidden rounded-lg border border-border text-xs">
           {(["cross", "isolated"] as const).map((mode) => (
             <button key={mode} type="button" aria-pressed={terms.marginMode === mode} onClick={() => configure({ marginMode: mode })} className={cn("px-3 py-1.5", terms.marginMode === mode && "bg-secondary font-semibold")}>
@@ -135,6 +147,8 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
             <option key={l} value={l}>{l}x</option>
           ))}
         </select>
+          </>
+        )}
         {onToggleOneClick && (
           <button type="button" aria-pressed={oneClick} onClick={onToggleOneClick} className={cn("rounded-lg border border-border px-2 py-1.5 text-[10px]", oneClick && "bg-secondary font-semibold")}>
             Tek tık
@@ -169,6 +183,12 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
         <p className="mt-1 text-[10px] text-muted-foreground">≈ {quantity} {terms.baseAsset} · Kullanılabilir {formatCurrency(terms.available)}</p>
       </div>
 
+      {spot && terms.positionQuantity > 0 && (
+        <button type="button" onClick={() => { setUnit("base"); setAmount(String(terms.positionQuantity)); }} className="w-full rounded border border-border py-1.5 text-[11px] hover:bg-secondary">
+          Elimdekinin tamamını seç (satış için)
+        </button>
+      )}
+
       {/* Optional settings stay folded so the ticket reads at a glance. */}
       <button type="button" aria-expanded={more} onClick={() => { if (more) { setReduceOnly(false); setPrice({ takeProfit: "", stopLoss: "" }); } setMore(!more); }} className="flex w-full items-center justify-between text-xs text-muted-foreground">
         <span>Kâr al / Zarar durdur{terms.positionQuantity !== 0 ? " · Azaltma" : ""}</span>
@@ -180,7 +200,7 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
           {field("Zarar durdur", stopLoss, (v) => setPrice({ stopLoss: v }))}
         </div>
       )}
-      {more && terms.positionQuantity !== 0 && (
+      {more && !spot && terms.positionQuantity !== 0 && (
         <label className="flex min-h-11 items-center gap-2 text-xs">
           <input type="checkbox" className="h-5 w-5 !min-h-5 !min-w-5 shrink-0" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} />
           Sadece pozisyon azalt ({terms.positionQuantity > 0 ? "Long" : "Short"} {Math.abs(terms.positionQuantity)} {terms.baseAsset})
@@ -189,14 +209,16 @@ export function CryptoOrderPanel({ symbol, symbolInfo, tick, accountId, oneClick
 
       <div className="space-y-1 text-[11px]">
         {row("Teminat · Komisyon", long ? `${formatCurrency(Math.max(long.margin, short?.margin ?? 0))} · ${formatCurrency(long.fee)}` : "—")}
-        {row("Likidasyon Long · Short", `${liq(long?.liquidation)} · ${liq(short?.liquidation)}`)}
+        {spot
+          ? row("Eldeki", `${terms.positionQuantity} ${terms.baseAsset}`)
+          : row("Likidasyon Long · Short", `${liq(long?.liquidation)} · ${liq(short?.liquidation)}`)}
       </div>
 
       {!isFeedConnected && <DisconnectedTradingBanner />}
       <div className="grid grid-cols-2 gap-2">
         {(["BUY", "SELL"] as const).map((side) => (
           <Button key={side} variant={side === "BUY" ? "buy" : "sell"} className="w-full" loading={placeOrder.isPending} disabled={(!accountId && !noAccount) || !isFeedConnected || placeOrder.isPending} onClick={() => submit(side)}>
-            {confirming === pending(side) ? "Onayla" : side === "BUY" ? "Al / Long" : "Sat / Short"}
+            {confirming === pending(side) ? "Onayla" : side === "BUY" ? (spot ? "Al" : "Al / Long") : spot ? "Sat" : "Sat / Short"}
           </Button>
         ))}
       </div>
