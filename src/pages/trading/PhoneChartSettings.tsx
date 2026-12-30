@@ -84,14 +84,14 @@ function Colors({ label, swatches, open, onOpen }: { label: string; swatches: Sw
     <>
       <Row label={label}>
         {swatches.map((s) => (
-          <button key={s.key} type="button" aria-label={`${label}: ${s.name}`} aria-expanded={open === s.key} onClick={() => onOpen(open === s.key ? "" : s.key)} className={cn("h-8 w-8 rounded-md border", open === s.key ? "border-2 border-foreground" : "border-border")} style={{ background: s.value || s.fallback }} />
+          <button key={s.key} type="button" aria-label={`${label}: ${s.name}`} aria-expanded={open === s.key} onClick={() => onOpen(open === s.key ? "" : s.key)} className={cn("h-7 w-7 !min-h-0 !min-w-0 rounded-[10px] border shadow-sm", open === s.key ? "border-2 border-foreground" : "border-border")} style={{ background: s.value || s.fallback }} />
         ))}
       </Row>
       {active && (
-        <div className="mx-4 mb-2 rounded-xl border border-border bg-background p-2">
-          <div className="grid grid-cols-7 gap-1.5">
+        <div className="mx-4 mb-2 rounded-2xl border border-border bg-background p-3">
+          <div className="grid grid-cols-7 gap-y-2">
             {PALETTE.map((color) => (
-              <button key={color} type="button" aria-label={color} onClick={() => set({ [active.key]: color })} className={cn("h-8 rounded-md border", active.value.toUpperCase() === color ? "border-2 border-foreground" : "border-white/10")} style={{ background: color }} />
+              <button key={color} type="button" aria-label={color} onClick={() => set({ [active.key]: color })} className={cn("h-5 w-5 !min-h-0 !min-w-0 justify-self-center rounded-[7px] border shadow-sm", active.value.toUpperCase() === color ? "border-2 border-foreground" : "border-white/10")} style={{ background: color }} />
             ))}
           </div>
           <div className="mt-2 flex items-center justify-between">

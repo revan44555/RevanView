@@ -39,19 +39,19 @@ export function DrawingColorPanel({ label, color, opacity, onColor, onOpacity }:
       aria-label={`Renk ${c}`}
       aria-pressed={color.toUpperCase() === c.toUpperCase()}
       onClick={() => onColor(c)}
-      className={cn("aspect-square w-full !min-h-0 !min-w-0 rounded-[4px] border", color.toUpperCase() === c.toUpperCase() ? "border-2 border-foreground" : "border-white/10")}
+      className={cn("h-5 w-5 !min-h-0 !min-w-0 justify-self-center rounded-[7px] border shadow-sm", color.toUpperCase() === c.toUpperCase() ? "border-2 border-foreground" : "border-white/10")}
       style={{ background: c }}
     />
   );
   const percent = Math.round(opacity * 100);
 
   return (
-    <div role="dialog" aria-label={label} className="mt-1.5 w-[min(19rem,calc(100vw-1rem))] rounded-xl border border-border bg-card p-2.5 shadow-2xl">
-      <div className="grid grid-cols-10 gap-1">{ROWS.flat().map(swatch)}</div>
-      <div className="mt-2.5 grid grid-cols-10 gap-1 border-t border-border pt-2.5">
+    <div role="dialog" aria-label={label} className="mt-1.5 w-[min(16.5rem,calc(100vw-1rem))] rounded-2xl border border-border bg-card p-3 shadow-2xl">
+      <div className="grid grid-cols-10 gap-y-1.5">{ROWS.flat().map(swatch)}</div>
+      <div className="mt-2.5 grid grid-cols-10 gap-y-1.5 border-t border-border pt-2.5">
         {own.map(swatch)}
-        <label className="relative flex aspect-square w-full items-center justify-center rounded-[4px] border border-border" aria-label="Özel renk">
-          <Plus aria-hidden="true" className="h-4 w-4" />
+        <label className="relative flex h-5 w-5 items-center justify-center justify-self-center rounded-[7px] border border-border" aria-label="Özel renk">
+          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
           <input type="color" value={color} onChange={(e) => { onColor(e.target.value); }} onBlur={(e) => keep(e.target.value)} className="absolute inset-0 h-full w-full opacity-0" />
         </label>
       </div>
